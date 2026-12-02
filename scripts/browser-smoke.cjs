@@ -12,13 +12,14 @@ const { chromium, firefox, webkit } = frontend("playwright");
 const inbox = "audit@example.test";
 const password = randomBytes(20).toString("hex");
 const subject = "Your test receipt";
+const adminSettingsPath = "/admin?section=settings";
 Object.assign(process.env, {
   NODE_ENV: "test", JWT_SECRET: randomBytes(32).toString("hex"), ALLOWED_DOMAINS: "example.test",
   SMTP_PORT: "0", TRUST_PROXY: "0", FORCE_HTTPS: "false", VAPID_PRIVATE_KEY: ""
 });
 
-async function signIn(page) {
-  await page.getByLabel("Username", { exact: true }).fill("browseradmin");
+async function signIn(page, username = "browseradmin") {
+  await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
 }
@@ -34,7 +35,10 @@ async function run() {
     backend("./src/config").mongoURL = mongo.getUri();
     await db.connectMongoDB();
     const hashed = await backend("bcrypt").hash(password, 4);
-    await db.getDB().collection("users").insertOne({ username: "browseradmin", password: hashed, role: "admin", allowedDomains: ["example.test"] });
+    await db.getDB().collection("users").insertMany([
+      { username: "browseradmin", password: hashed, role: "admin", allowedDomains: ["example.test"] },
+      { username: "browsermember", password: hashed, role: "user", allowedDomains: ["example.test"] },
+    ]);
     const testServer = backend("express")();
     let previewImageRequests = 0;
     testServer.get("/preview-tracking-pixel.png", (_req, res) => {
@@ -51,12 +55,13 @@ async function run() {
     smtp = await backend("./src/services/smtpService").startSMTPServer();
     if (!smtp.server.listening) await once(smtp.server, "listening");
     browser = await browserType.launch(engine === "chromium" && process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
-    const context = await browser.newContext({
+    const contextOptions = {
       viewport: { width: 390, height: 844 },
       reducedMotion: "reduce",
       // shortcut: Playwright WebKit on macOS can terminate the page after worker registration, re-enable after the browser issue is fixed.
       serviceWorkers: engine === "webkit" && process.platform === "darwin" ? "block" : "allow",
-    });
+    };
+    const context = await browser.newContext(contextOptions);
     page = await context.newPage();
     page.setDefaultTimeout(10000);
     // Capture clipboard and share requests without relying on OS services in a headless browser.
@@ -139,12 +144,23 @@ async function run() {
     await watch.getByRole("heading", { name: subject }).waitFor();
     await watch.getByText("Order complete", { exact: true }).waitFor();
 
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1440, height: 850 });
     await page.goto(origin + "/generate");
-    await page.getByRole("link", { name: "Settings", exact: true }).click();
-    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    const adminLink = page.getByRole("link", { name: "Admin", exact: true });
+    const globalSettings = page.getByRole("link", { name: "Settings", exact: true });
+    await adminLink.waitFor();
+    assert.equal(await globalSettings.count(), 0, "Desktop admin has a redundant Settings link");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await adminLink.waitFor();
+    assert.equal(await globalSettings.count(), 0, "Mobile admin has a redundant Settings link");
+    await adminLink.click();
+    await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    await page.getByRole("tab", { name: "Settings", exact: true }).click();
+    await page.waitForURL(origin + adminSettingsPath);
+    await page.getByRole("heading", { name: "Email Retention", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Mail Domain Setup", exact: true }).waitFor();
     await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
-    assert.equal(new URL(page.url()).pathname, "/settings");
+    await page.getByRole("heading", { name: "Test tools", exact: true }).waitFor();
     await page.getByRole("region", { name: "MCP endpoint" }).getByRole("button", { name: "Copy endpoint" }).click();
     assert.equal(await page.evaluate(() => window.smokeClipboard), origin + "/mcp");
     await page.getByLabel("Inbox address").fill(inbox);
@@ -172,6 +188,11 @@ async function run() {
     await page.getByText("No active connections.", { exact: true }).waitFor();
     assert.equal((await fetch(messageUrl, { headers })).status, 401);
 
+    for (const alias of ["/settings", "/integrations"]) {
+      await page.goto(origin + alias);
+      await page.waitForURL(origin + adminSettingsPath);
+      await page.getByRole("tab", { name: "Settings", exact: true, selected: true }).waitFor();
+    }
     await page.evaluate(() => localStorage.setItem("token", "invalid-session"));
     await page.goto(origin + "/integrations");
     await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
@@ -179,7 +200,7 @@ async function run() {
     await page.getByRole("link", { name: "Sign in", exact: true }).click();
     await signIn(page);
     await page.getByRole("heading", { name: "Create an API key" }).waitFor();
-    assert.equal(new URL(page.url()).pathname, "/settings");
+    await page.waitForURL(origin + adminSettingsPath);
 
     const fileInput = page.getByLabel(".eml file", { exact: true });
     const testMessage = [
@@ -202,6 +223,36 @@ async function run() {
     await page.getByText("Choose an .eml file up to 1 MB.", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Clear file" }).click();
     assert.equal(await fileInput.inputValue(), "");
+
+    const memberContext = await browser.newContext(contextOptions);
+    const member = await memberContext.newPage();
+    member.setDefaultTimeout(10000);
+    member.on("pageerror", error => errors.push(error.message));
+    await member.goto(origin);
+    await signIn(member, "browsermember");
+    await member.getByRole("heading", { name: "Create an address" }).waitFor();
+    const memberSettings = member.getByRole("link", { name: "Settings", exact: true });
+    const memberAdmin = member.getByRole("link", { name: "Admin", exact: true });
+    for (const width of [390, 1440]) {
+      await member.setViewportSize({ width, height: 844 });
+      await memberSettings.waitFor();
+      assert.equal(await memberSettings.count(), 1, "Expected one Settings link for non-admin users");
+      assert.equal(await memberAdmin.count(), 0, "Non-admin user can see an Admin link");
+    }
+    await memberSettings.click();
+    await member.waitForURL(origin + "/settings");
+    await member.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await member.getByRole("heading", { name: "Create an API key" }).waitFor();
+    await member.getByRole("heading", { name: "Test tools", exact: true }).waitFor();
+    assert.equal(await member.getByRole("tab").count(), 0, "Non-admin Settings exposes admin tabs");
+    assert.equal(await member.getByRole("heading", { name: "Email Retention", exact: true }).count(), 0);
+    assert.equal(await member.getByRole("heading", { name: "Mail Domain Setup", exact: true }).count(), 0);
+    for (const restricted of [adminSettingsPath, "/all"]) {
+      await member.goto(origin + restricted);
+      await member.waitForURL(origin + "/");
+      await member.getByRole("heading", { name: "Create an address" }).waitFor();
+    }
+    await memberContext.close();
 
     if (engine === "chromium") {
       await page.evaluate(() => navigator.serviceWorker.ready);
