@@ -21,7 +21,8 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.demo.config.js",
+    "build:demo": "vite build --config vite.demo.config.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

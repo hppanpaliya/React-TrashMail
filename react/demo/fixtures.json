@@ -1,0 +1,51 @@
+{
+  "inboxes": [
+    {
+      "name": "Sample inbox",
+      "address": "studio@demo.example",
+      "messages": [
+        {
+          "_id": "coffee-receipt",
+          "subject": "Your Juniper Coffee receipt",
+          "sender": "Juniper Coffee",
+          "senderAddress": "orders@juniper.example",
+          "receivedHoursAgo": 2,
+          "labels": ["Receipts"],
+          "text": "Juniper Coffee\nOrder JC-1042\n1 × House blend — $14.00\n1 × Paper filters — $5.00\nTotal $19.00\nThanks for your order!",
+          "html": "<table role=\"presentation\" width=\"100%\" style=\"background:#f4eee5;font-family:Arial,sans-serif;color:#2b221a\"><tr><td style=\"padding:24px\"><h2 style=\"margin-top:0\">Juniper Coffee</h2><p>Order <strong>JC-1042</strong></p><table width=\"100%\" cellpadding=\"7\" cellspacing=\"0\"><thead><tr><th align=\"left\">Item</th><th align=\"right\">Price</th></tr></thead><tbody><tr><td>House blend</td><td align=\"right\">$14.00</td></tr><tr><td>Paper filters</td><td align=\"right\">$5.00</td></tr><tr><td><strong>Total</strong></td><td align=\"right\"><strong>$19.00</strong></td></tr></tbody></table><p>Thanks for your order!</p></td></tr></table>"
+        },
+        {
+          "_id": "studio-arrival",
+          "subject": "Saturday studio arrival",
+          "sender": "Mira at Paper Street",
+          "senderAddress": "mira@paperstreet.example",
+          "receivedHoursAgo": 6,
+          "readStatus": true,
+          "text": "Hi,\n\nDoors open at 9:30 on Saturday. Please bring your notebook and check in at the front desk.\n\nSee you there,\nMira"
+        },
+        {
+          "_id": "workshop-plan",
+          "subject": "Workshop schedule attached",
+          "sender": "Paper Street Studio",
+          "senderAddress": "workshops@paperstreet.example",
+          "receivedHoursAgo": 22,
+          "readStatus": true,
+          "labels": ["Planning"],
+          "text": "Here's the schedule for the paper-making workshop. You can save the attached text file.",
+          "attachments": [
+            {
+              "filename": "workshop-schedule.txt",
+              "contentType": "text/plain",
+              "content": "Paper Street Studio – Sample workshop schedule\n10:00 Safety and setup\n10:30 Making pulp\n11:15 Pressing and drying"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Empty inbox",
+      "address": "empty@demo.example",
+      "messages": []
+    }
+  ]
+}

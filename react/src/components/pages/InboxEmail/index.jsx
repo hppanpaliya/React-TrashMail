@@ -59,7 +59,7 @@ const InboxEmail = () => {
   const [loadRemote, setLoadRemote] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const headingRef = useRef(null);
-  const { token, mailListHistory } = useAuth();
+  const { token, mailListHistory, demo } = useAuth();
   const showSnackbar = useSnackbar();
   const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ const InboxEmail = () => {
   };
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token && !demo) return undefined;
 
     const controller = new AbortController();
 
@@ -99,7 +99,7 @@ const InboxEmail = () => {
     fetchEmailData();
 
     return () => controller.abort();
-  }, [messageUrl, token]);
+  }, [messageUrl, token, demo]);
 
   useEffect(() => {
     if (!loading && emailData) headingRef.current?.focus();
@@ -235,7 +235,7 @@ const InboxEmail = () => {
               )}
 
               <div className="ml-auto flex items-center">
-                <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />
+                {!demo && <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />}
                 <IconButton
                   label={showHeaders ? "Hide email headers" : "Show email headers"}
                   size="sm"
@@ -244,6 +244,7 @@ const InboxEmail = () => {
                 >
                   <Info />
                 </IconButton>
+                {!demo && <>
                 <IconButton label="Download raw email (.eml)" size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
@@ -251,6 +252,7 @@ const InboxEmail = () => {
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Delete</span>
                 </Button>}
+                </>}
               </div>
             </motion.div>
 
@@ -290,7 +292,7 @@ const InboxEmail = () => {
               ) : (
                 <>
                   <div className="mb-2 flex flex-wrap justify-between gap-2">
-                    {hasRemoteImages && (
+                    {hasRemoteImages && !demo && (
                       <Button variant="outline" size="sm" onClick={() => setLoadRemote((value) => !value)}>
                         {loadRemote ? "Hide remote images" : "Show remote images"}
                       </Button>
@@ -314,7 +316,7 @@ const InboxEmail = () => {
                         "block w-full border-0",
                         expanded ? "h-[min(115dvh,80rem)]" : compact ? "h-44 sm:h-36" : "h-[clamp(16rem,62dvh,48rem)]"
                       )}
-                      sandbox="allow-popups allow-popups-to-escape-sandbox"
+                      sandbox={demo ? "" : "allow-popups allow-popups-to-escape-sandbox"}
                       referrerPolicy="no-referrer"
                       srcDoc={createEmailDocument(emailData.html, loadRemote)}
                     />

@@ -27,7 +27,7 @@ COPY mailserver/scripts ./scripts
 COPY mailserver/jest.config.js ./
 COPY mailserver/jest-setup.js ./
 
-# React build (prebuilt by GitHub Actions) -> directly into mailserver build dir
+# Prebuilt React app and /demo/ -> directly into mailserver build dir
 COPY react/build ./src/build
 
 # Root-level files

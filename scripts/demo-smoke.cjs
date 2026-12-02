@@ -1,0 +1,131 @@
+const assert = require("node:assert/strict");
+const { once } = require("node:events");
+const { randomBytes } = require("node:crypto");
+const { readFile } = require("node:fs/promises");
+const path = require("node:path");
+const { createRequire } = require("node:module");
+const root = path.resolve(__dirname, "..");
+const frontend = createRequire(path.join(root, "react/package.json"));
+const { chromium, firefox } = frontend("playwright");
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  JWT_SECRET: randomBytes(32).toString("hex"),
+  FORCE_HTTPS: "false",
+});
+const createApp = require("../mailserver/src/app.js");
+const fixtures = require("../react/demo/fixtures.json");
+
+async function run() {
+  const engine = process.argv[2] || "chromium";
+  const browserType = { chromium, firefox }[engine];
+  assert(browserType, "Choose chromium or firefox");
+  const [sample, empty] = fixtures.inboxes;
+  const [receipt, plain, attached] = sample.messages;
+  const server = createApp({ buildPath: path.join(root, "react/build") }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const url = origin + "/demo/";
+  let browser;
+
+  try {
+    browser = await browserType.launch();
+    const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+    const network = [];
+    await context.route("**/*", route => {
+      if (route.request().url().startsWith(url)) return route.continue();
+      network.push(route.request().url());
+      return route.abort();
+    });
+
+    const storageAccesses = [];
+    await context.exposeFunction("reportDemoStorageAccess", type => storageAccesses.push(type));
+    await context.route(url + "seed", route => route.fulfill({ contentType: "text/html", body: "" }));
+    const page = await context.newPage();
+    await page.goto(url + "seed");
+    await page.evaluate(() => {
+      localStorage.setItem("token", "existing-production-session");
+      localStorage.setItem("recentInboxes", '["private@example.test"]');
+      localStorage.setItem("darkMode", "false");
+    });
+    await context.addInitScript(() => {
+      if (window !== window.top || location.pathname !== "/demo/") return;
+      const storage = window.localStorage;
+      window.demoStoredValues = () => ({
+        token: storage.getItem("token"),
+        recentInboxes: storage.getItem("recentInboxes"),
+        darkMode: storage.getItem("darkMode"),
+      });
+      for (const type of ["localStorage", "sessionStorage"]) {
+        Object.defineProperty(window, type, {
+          get() {
+            window.reportDemoStorageAccess(type);
+            throw new Error("The demo cannot access account storage");
+          },
+        });
+      }
+    });
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url);
+    await page.getByText("JSMails demo", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: sample.address, exact: true }).waitFor();
+    const inbox = page.getByRole("list", { name: "Inbox messages" });
+    await inbox.waitFor();
+    assert.equal(await inbox.getByRole("link").count(), sample.messages.length);
+    assert.equal(await page.getByRole("button", { name: /Delete|Webhook|Share address|Save view/ }).count(), 0);
+
+    await page.getByRole("searchbox", { name: "Search emails" }).fill(plain.subject);
+    await page.getByText("Showing 1 of 1 emails (Page 1 of 1)").waitFor();
+    await inbox.getByRole("link").filter({ hasText: plain.subject }).click();
+    await page.getByRole("heading", { name: plain.subject, exact: true }).waitFor();
+    assert.equal(await page.locator("pre").textContent(), plain.text);
+    await page.getByRole("link", { name: "Back to inbox" }).click();
+    await page.getByText("Showing 1 of 1 emails (Page 1 of 1)").waitFor();
+    await page.getByRole("button", { name: "Clear search and filters" }).click();
+
+    await inbox.getByRole("link").filter({ hasText: receipt.subject }).click();
+    await page.getByRole("heading", { name: receipt.subject, exact: true }).waitFor();
+    await page.frameLocator("iframe[title='Email content']").getByRole("heading", { name: receipt.sender }).waitFor();
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    assert.equal(await page.locator("pre").textContent(), receipt.text);
+    await page.getByRole("button", { name: "HTML source", exact: true }).click();
+    assert.equal(await page.locator("pre").textContent(), receipt.html);
+    assert.equal(await page.getByRole("button", { name: /Delete|Message labels|Download raw/ }).count(), 0);
+    await page.getByRole("button", { name: "Show email headers" }).click();
+    await page.getByText(receipt.sender + " <" + receipt.senderAddress + ">").last().waitFor();
+
+    const direct = url + "#/inbox/" + encodeURIComponent(sample.address) + "/" + attached._id;
+    await page.goto(direct);
+    await page.reload();
+    await page.getByRole("heading", { name: attached.subject, exact: true }).waitFor();
+    const [file] = attached.attachments;
+    const downloadEvent = page.waitForEvent("download");
+    await page.getByRole("button", { name: file.filename }).click();
+    const download = await downloadEvent;
+    assert.equal(download.suggestedFilename(), file.filename);
+    assert.equal(await readFile(await download.path(), "utf8"), file.content);
+
+    await page.getByRole("link", { name: empty.name, exact: true }).click();
+    await page.getByRole("heading", { name: empty.address, exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Your inbox is empty" }).waitFor();
+    await page.getByText("There are no sample messages in this inbox.").waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
+    assert.deepEqual(storageAccesses, []);
+    assert.deepEqual(await page.evaluate(() => window.demoStoredValues()), {
+      token: "existing-production-session",
+      recentInboxes: '["private@example.test"]',
+      darkMode: "false",
+    });
+    assert.deepEqual(network, []);
+    assert.deepEqual(errors, []);
+    console.log("PASS " + engine + " demo: shared inbox and reader, deep links, fixture download, no account storage access or production requests");
+  } finally {
+    await browser?.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

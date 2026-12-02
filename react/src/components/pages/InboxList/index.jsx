@@ -45,7 +45,7 @@ const EmailList = () => {
   const [openWebhookDialog, setOpenWebhookDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [emailToDelete, setEmailToDelete] = useState(null);
-  const { token } = useAuth();
+  const { token, demo } = useAuth();
   const showSnackbar = useSnackbar();
 
   const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, labelFilter, setLabelFilter, page, setPage, applyView, linkProps } =
@@ -70,12 +70,12 @@ const EmailList = () => {
 
   // Track this inbox as recently visited.
   useEffect(() => {
-    addRecentInbox(emailId);
-  }, [emailId]);
+    if (!demo) addRecentInbox(emailId);
+  }, [emailId, demo]);
 
   // Unread badge in the document title, driven by fetched data + SSE.
   const unreadCount = emailData.filter((email) => !email.readStatus).length;
-  useUnreadTitle(unreadCount);
+  useUnreadTitle(unreadCount, demo ? "JSMails demo" : undefined);
 
   // Query signature: a query change while on page > 1 resets the page first
   // and skips the fetch for the stale page, so exactly one request fires.
@@ -84,7 +84,7 @@ const EmailList = () => {
 
   // Fetching: keyed on page + query state, with cancellation.
   useEffect(() => {
-    if (!token) return undefined;
+    if (!token && !demo) return undefined;
 
     if (lastSigRef.current !== querySig && page !== 1) {
       lastSigRef.current = querySig;
@@ -142,7 +142,7 @@ const EmailList = () => {
     fetchEmails();
 
     return () => controller.abort();
-  }, [emailId, token, page, debouncedSearch, filterRead, labelFilter, sortBy, querySig, setPage, privateMailbox]);
+  }, [emailId, token, demo, page, debouncedSearch, filterRead, labelFilter, sortBy, querySig, setPage, privateMailbox]);
 
   // SSE lifecycle: keyed on emailId/token only. Token travels in the
   // x-auth-token header (openSSE), never the URL.
@@ -261,7 +261,7 @@ const EmailList = () => {
         <h1 className="min-w-0 break-all font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
           {emailId}
         </h1>
-        <div className="flex flex-wrap items-center gap-0.5">
+        {!demo && <div className="flex flex-wrap items-center gap-0.5">
           <IconButton label="Copy address" size="sm" onClick={handleCopyAddress}>
             <Copy />
           </IconButton>
@@ -291,7 +291,7 @@ const EmailList = () => {
           {canManage && <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
           </IconButton>}
-        </div>
+        </div>}
       </div>
 
       <EmailListControls
@@ -331,12 +331,12 @@ const EmailList = () => {
               email={email}
               href={`${inboxPath(emailId)}/${email._id}`}
               linkProps={linkProps}
-              onDelete={canManage ? () => confirmDeleteEmail(email) : undefined}
+              onDelete={!demo && canManage ? () => confirmDeleteEmail(email) : undefined}
             />
           ))}
         </ul>
       ) : (
-        <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} />
+        <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} demo={demo} />
       )}
 
       {!loading && !error && <Pagination page={page} totalPages={totalPages} onChange={handlePageChange} className="mb-6 mt-8" />}
@@ -369,8 +369,10 @@ const EmailList = () => {
         onCancel={() => setOpenDeleteAllModal(false)}
       />
 
-      <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={emailId} />
-      <WebhookDialog open={openWebhookDialog} onClose={() => setOpenWebhookDialog(false)} emailId={emailId} />
+      {!demo && <>
+        <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={emailId} />
+        <WebhookDialog open={openWebhookDialog} onClose={() => setOpenWebhookDialog(false)} emailId={emailId} />
+      </>}
     </div>
   );
 };

@@ -26,7 +26,8 @@ RUN pnpm install --prod --frozen-lockfile
 # Copy application code (Vite builds from index.html + vite.config.js at the react root)
 COPY react/src /React-TrashMail/react/src
 COPY react/public /React-TrashMail/react/public
-COPY react/index.html react/vite.config.js react/jsconfig.json /React-TrashMail/react/
+COPY react/demo /React-TrashMail/react/demo
+COPY react/index.html react/vite.config.js react/vite.demo.config.js react/jsconfig.json /React-TrashMail/react/
 
 COPY mailserver/server.js /React-TrashMail/mailserver/
 COPY mailserver/src /React-TrashMail/mailserver/src
