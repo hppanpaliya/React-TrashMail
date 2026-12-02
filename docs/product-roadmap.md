@@ -2,7 +2,7 @@
 
 ## Current to-do list
 
-Release candidate `6bcbff4`. The feature matrix below retains the original requests and links to each implementation.
+Production release `6bcbff4` passed CI and is live on jsmails.com. The service reports healthy and SMTP responds. Local verification passed 260 backend tests and 32 frontend tests. [Release checks](https://github.com/hppanpaliya/React-TrashMail/actions/runs/46833025543). The feature matrix below retains the original requests and links to each implementation.
 
 - [x] Publish the static demo with fictional populated and empty inboxes. Check both with production API traffic blocked and inspect Mobile Safari in the iPhone simulator.
 - [x] Refresh both application dependency trees, lockfiles and build tooling. Record the versions still held by the existing release-age policy.
@@ -10,9 +10,10 @@ Release candidate `6bcbff4`. The feature matrix below retains the original reque
 - [x] Implement opt-in forwarding and replies, IMAP, passkeys, team SSO and the browser extension. Exercise local client/relay/identity-provider fixtures.
 - [x] Implement webhook replay, image diagnostics, notification self-test, account theme sync, core Spanish controls and admin health measurements.
 - [x] Run the combined CI test job, including browser, passkey and demo checks.
-- [ ] Roll out the final image and verify the public site, demo, authentication configuration, protected routes, database health and SMTP listener.
+- [x] Roll out the final image and verify the public site, demo, authentication configuration, protected routes, database health and SMTP listener.
 - [ ] **Physical devices:** receive a real push on an installed iPhone and Android app with the device locked, tap through, unsubscribe, and verify VoiceOver/TalkBack with hardware. The simulator and real-worker test results cover separate checks.
-- [ ] **Operator configuration:** supply the intended OIDC tenant, outbound SMTP relay, verified reply path, and trusted public IMAP certificate/listener. Check delivery and sign-in using those real services. These integrations default to disabled when their settings are absent.
+- [x] **Sign-in for jsmails.com:** passkeys are enabled. Team SSO is disabled by the operator’s choice. No SSO tenant or configuration is outstanding for this installation. Individual users enroll their own passkeys.
+- [ ] **Optional mail services:** configure a verified outbound relay/reply path and a public IMAP certificate/listener if those services are wanted on this installation. Confirm external delivery or client access using the configured services.
 - [ ] **Distribution and client checks:** complete store signing if public extension-store distribution is desired. Check each additional named AI or IMAP client before marking it supported.
 - [ ] **Scheduled dependency work:** refresh currently age-gated versions on the dates in the [registry report](dependency-refresh.md); recheck the remaining Windows `cross-spawn` advisory after December 12, 2026 at 18:48 UTC.
 - [ ] **Installation-specific recovery:** rehearse a restore with the operator’s actual secret store, mounts and hostname. The disposable restore test has already compared raw MIME bytes and attachment checksums.
@@ -106,7 +107,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 ## Operating checks that require a particular installation
 
 - Run an external delivery and reply through the operator’s configured SMTP relay. Confirm DNS ownership and return-path policy for the actual sending domain. The app leaves outbound sending off without explicit relay configuration.
-- Configure the intended OIDC tenant and IMAP certificate, then check the intended identity provider and mail client. Local regression uses a disposable issuer, a virtual passkey and TLS loopback IMAP.
+- For installations opting into SSO or IMAP, configure the intended OIDC tenant or IMAP certificate, then check the corresponding provider or client. JSMails uses password and passkey sign-in; SSO is intentionally disabled. Local regression uses a disposable issuer, a virtual passkey and TLS loopback IMAP.
 - Exercise an actual iPhone Home Screen and an Android device with notifications permitted, including locked-device receipt and tap-through. Simulator and browser-engine tests cover layout and navigation.
 - Confirm assistive-technology usability with VoiceOver/TalkBack on physical hardware; automated semantics, focus, wrapping and zoom tests cover different failure modes.
 - Rehearse deployment-specific backups with the operator’s secret storage, attachment path and database. The [restore check](backup-restore.md) restored original raw message bytes and the matching attachment to a fresh database.
