@@ -1,3 +1,4 @@
+const { once } = require("node:events");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 const { connectMongoDB, closeMongoDB, getDB } = require("../../db");
 const { startSMTPServer } = require("../../services/smtpService");
@@ -10,12 +11,14 @@ let smtpServer;
 beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
   config.mongoURL = mongoServer.getUri();
+  config.smtpPort = 0;
   // Make the SMTP recipient-domain gate deterministic regardless of .env
   config.allowedDomainsConfigured = true;
   config.acceptUnknownDomains = false;
   config.allowedDomains = ["myserver.pw"];
   await connectMongoDB();
   smtpServer = await startSMTPServer();
+  if (!smtpServer.server.listening) await once(smtpServer.server, "listening");
 });
 
 afterAll(async () => {
@@ -27,22 +30,19 @@ afterAll(async () => {
 describe("Email Receiving and Storage", () => {
   test("should receive email and store in DB", async () => {
     const transporter = nodemailer.createTransport({
-      host: "localhost",
-      port: config.smtpPort,
+      host: "127.0.0.1",
+      port: smtpServer.server.address().port,
       secure: false,
       tls: { rejectUnauthorized: false },
     });
 
-    const info = await transporter.sendMail({
+    await transporter.sendMail({
       from: "SendTestEmail <noreply@sendtestemail.com>",
       to: "harshal@myserver.pw",
       subject: "SendTestEmail.com - Testing Email ID: test123",
       text: "If you are reading this your email address is working.",
       html: "<html>Congratulations!<br><br>If you are reading this your email address is working.</html>",
     });
-
-    // Wait for email processing
-    await new Promise((resolve) => setTimeout(resolve, 2000));
 
     const db = getDB();
     const emails = await db.collection("emails").find({ emailId: "harshal@myserver.pw" }).toArray();
@@ -61,8 +61,8 @@ describe("Email Receiving and Storage", () => {
 
   test("should reject recipients on domains not in allowedDomains", async () => {
     const transporter = nodemailer.createTransport({
-      host: "localhost",
-      port: config.smtpPort,
+      host: "127.0.0.1",
+      port: smtpServer.server.address().port,
       secure: false,
       tls: { rejectUnauthorized: false },
     });

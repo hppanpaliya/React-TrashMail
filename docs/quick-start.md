@@ -57,3 +57,9 @@ Web Push needs a stable VAPID key pair and a contact address. Generate the keys 
 Install dependencies in both `mailserver` and `react` with `pnpm install --frozen-lockfile`. From `react`, run `pnpm run build` and `pnpm exec playwright install chromium firefox webkit`. From the repository root run `node scripts/browser-smoke.cjs chromium`, then repeat with `firefox` and `webkit`. To use installed Google Chrome set `CHROME_CHANNEL=chrome` for the chromium run. Each run starts a disposable MongoDB, SMTP and web service on loopback. It creates its own account and sends a synthetic message.
 
 On macOS, the Playwright WebKit run disables service worker registration because the browser can terminate and reload the test page after an invalid IPC message. Chromium checks the offline fallback with the worker enabled. Installed PWA behavior on physical devices remains unverified. [Related Playwright report](https://github.com/microsoft/playwright/issues/43010)
+
+## Screens on desktop, phone and watch
+
+These browser captures use synthetic mail delivered over local SMTP. The Watch reader runs with JavaScript disabled.
+
+[Desktop All Mail](screenshots/all-mail.png) · [Phone message reader](screenshots/mobile-reader.png) · [Watch message reader](screenshots/watch.png)
