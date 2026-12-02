@@ -10,7 +10,6 @@ import { cx } from "../../../utils/cx";
 import { watchPath } from "../../../utils/routes";
 
 const POLL_INTERVAL_MS = 30000;
-const LIST_LIMIT = 10;
 
 // "Jane <jane@x.com>" → "Jane"; bare addresses pass through.
 const senderName = (from) => {
@@ -69,10 +68,7 @@ const WatchView = () => {
   const fetchList = useCallback(
     async (signal) => {
       try {
-        const response = await api.get(`/api/emails-list/${encodeURIComponent(emailId)}`, {
-          params: { page: 1, limit: LIST_LIMIT, sortBy: "date", sortOrder: "desc" },
-          signal,
-        });
+        const response = await api.get(`/api/inbox-access/${encodeURIComponent(emailId)}/messages`, { signal });
         setEmails(Array.isArray(response.data) ? response.data : []);
         setError(null);
       } catch (err) {

@@ -12,7 +12,7 @@ Open a signed-in inbox and choose **Watch & RSS access** in the inbox header. Ea
 
 Choose **Create private feed** and copy its URL into your reader. The feed contains the 50 most recent message subjects, senders, and dates. It masks likely numeric codes near verification keywords in subjects. Email subjects and senders can still contain sensitive information, and your reader may retain copies of entries. Anyone with the URL can read the feed until it expires after 30 days or you revoke it.
 
-The dialog shows each pairing code and feed URL when you create it. Use **Revoke** next to any grant to end its access immediately. Reopen the dialog to see whether a pairing code has been used.
+The dialog shows each pairing code and feed URL when you create it. Use **Revoke** next to any grant to end its access immediately. Reopen the dialog to see whether a pairing code has been used. Watch and RSS stop showing messages when the server's retention period ends.
 
 ## Self-hosting
 

@@ -7,6 +7,7 @@ const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { canAccessEmailDomain, emailAccessLimit } = require("../middleware/validationMiddleware");
 const { createGrant, listGrants, revokeGrant, findGrant, exchangePairingCode } = require("../services/inboxAccessService");
+const { getEffectiveRetentionDays } = require("../services/settingsService");
 
 const watchRouter = express.Router();
 const inboxAccessRouter = express.Router();
@@ -28,7 +29,10 @@ function privateResponse(req, res, next) {
 
 function sameOriginForm(req, res, next) {
   const origin = req.get("origin");
-  if (req.get("sec-fetch-site") === "cross-site" || (origin && origin !== `${req.protocol}://${req.get("host")}`)) {
+  const fetchSite = req.get("sec-fetch-site");
+  // Browsers can send Origin: null for same-origin POSTs under no-referrer.
+  const sameOrigin = origin === `${req.protocol}://${req.get("host")}` || (origin === "null" && fetchSite === "same-origin");
+  if ((fetchSite && fetchSite !== "same-origin") || (origin && !sameOrigin)) {
     return page(res, "Pair a watch", "<p>Open the pairing form on this site and try again.</p>", 403);
   }
   next();
@@ -74,12 +78,21 @@ function nearCodeKeyword(text, index, length) {
 }
 
 const watchToken = (req) => req.get("cookie")?.match(/(?:^|;\s*)trashmail_watch=([A-Za-z0-9_-]{43})(?=;|$)/)?.[1];
-const latestEmails = (emailId, limit, skip = 0) => getDB().collection("emails").find({ emailId }, { projection: listProjection }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray();
 
-function findWatchMessage(emailId, id) {
+async function retainedMailbox(emailId) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - await getEffectiveRetentionDays());
+  return { emailId, date: { $not: { $lt: cutoff } } };
+}
+
+async function latestEmails(emailId, limit, skip = 0) {
+  return getDB().collection("emails").find(await retainedMailbox(emailId), { projection: listProjection }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+}
+
+async function findWatchMessage(emailId, id) {
   if (!ObjectId.isValid(id)) return null;
   return getDB().collection("emails").findOne(
-    { _id: new ObjectId(id), emailId },
+    { ...await retainedMailbox(emailId), _id: new ObjectId(id) },
     { projection: { ...listProjection, text: 1, html: 1 } }
   );
 }
@@ -209,6 +222,10 @@ inboxAccessRouter.post("/inbox-access/:emailId", manage, async (req, res) => {
 inboxAccessRouter.delete("/inbox-access/:emailId/:id", manage, async (req, res) => {
   if (!ObjectId.isValid(req.params.id) || !await revokeGrant(req.user.id, req.mailbox, req.params.id)) return res.sendStatus(404);
   return res.sendStatus(204);
+});
+
+inboxAccessRouter.get("/inbox-access/:emailId/messages", manage, async (req, res) => {
+  return res.json(await latestEmails(req.mailbox, WATCH_PAGE_SIZE));
 });
 
 inboxAccessRouter.get("/inbox-access/:emailId/messages/:id", manage, async (req, res) => {

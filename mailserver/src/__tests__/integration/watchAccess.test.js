@@ -17,6 +17,7 @@ let owner;
 let other;
 let messageId;
 let otherMessageId;
+let expiredMessageId;
 
 const send = () => request(app);
 const sign = (userId) => jwt.sign({ id: userId.toHexString() }, config.jwtSecret, { expiresIn: "1h" });
@@ -32,6 +33,7 @@ const cookie = (result) => result.headers["set-cookie"][0].split(";", 1)[0];
 beforeAll(async () => {
   server = await MongoMemoryServer.create();
   config.mongoURL = server.getUri();
+  config.emailRetentionDays = 30;
   await connectMongoDB();
   app = createApp();
   const db = getDB();
@@ -54,13 +56,15 @@ beforeAll(async () => {
       readStatus: false,
     },
     { emailId: OTHER_MAILBOX, subject: "Separate mailbox", date: new Date() },
+    { emailId: MAILBOX, subject: "Expired email", date: new Date(Date.now() - 60 * 86_400_000) },
   ]);
   messageId = messages.insertedIds[0];
   otherMessageId = messages.insertedIds[1];
+  expiredMessageId = messages.insertedIds[2];
   await db.collection("emails").insertMany(Array.from({ length: 10 }, (_, i) => ({
     emailId: MAILBOX,
     subject: `Older message ${i}`,
-    date: new Date(Date.UTC(2025, 0, i + 1)),
+    date: new Date(Date.now() - (10 - i) * 86_400_000),
   })));
 });
 
@@ -88,7 +92,9 @@ test("one-time pairing makes Watch readable without JavaScript or changing read 
   expect(confirmation.headers["set-cookie"]).toBeUndefined();
   expect(confirmation.text).toContain(`<input type="hidden" name="code" value="${code}">`);
   await pair(code).set("Origin", "https://elsewhere.example").expect(403);
-  const results = await Promise.all([pair(code), pair(code)]);
+  await pair(code).set("Origin", "null").set("Sec-Fetch-Site", "same-site").expect(403);
+  const sameOrigin = () => pair(code).set("Origin", "null").set("Sec-Fetch-Site", "same-origin");
+  const results = await Promise.all([sameOrigin(), sameOrigin()]);
   expect(results.map((result) => result.status).sort()).toEqual([303, 400]);
   const success = results.find((result) => result.status === 303);
   expect(success.headers.location).toBe(watchPath);
@@ -104,6 +110,7 @@ test("one-time pairing makes Watch readable without JavaScript or changing read 
   expect(list.text).not.toContain("Older message 0");
   const older = await send().get(`${watchPath}?page=2`).set("Cookie", accessCookie).expect(200);
   expect(older.text).toContain("Older message 0");
+  expect(older.text).not.toContain("Expired email");
   expect(older.text).toContain(`href="${watchPath}">Newer</a>`);
 
   const detail = await send().get(`${watchPath}/${messageId}`).set("Cookie", accessCookie).expect(200);
@@ -111,6 +118,7 @@ test("one-time pairing makes Watch readable without JavaScript or changing read 
   expect(detail.text).toContain("Read this &lt;script&gt; as plain text");
   expect(detail.text).not.toMatch(/<script|tracker\.example|private raw source|private attachment/);
   await send().get(`${watchPath}/${otherMessageId}`).set("Cookie", accessCookie).expect(404);
+  await send().get(`${watchPath}/${expiredMessageId}`).set("Cookie", accessCookie).expect(404);
   await send().get(`/watch/${OTHER_MAILBOX}`).set("Cookie", accessCookie).expect(401);
   await send().get(`/api/email/${encodeURIComponent(MAILBOX)}/${messageId}`).set("Cookie", accessCookie).expect(401);
   const signedIn = await auth(send().get(`${apiPath}/messages/${messageId}`)).expect(200);
@@ -130,7 +138,7 @@ test("feeds use their own scoped credentials and expose recent metadata only", a
   expect(response.text).toContain("Verification code [code hidden] &lt;test&gt;");
   expect(response.text).not.toContain("482913");
   expect(response.text).toContain("Sender &lt;test@watch.example&gt;");
-  expect(response.text).not.toMatch(/Separate mailbox|plain text|tracker\.example|private raw source|private attachment/);
+  expect(response.text).not.toMatch(/Separate mailbox|Expired email|plain text|tracker\.example|private raw source|private attachment/);
   expect(response.text).not.toContain(feedPath);
 });
 
