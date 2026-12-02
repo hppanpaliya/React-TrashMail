@@ -1,9 +1,9 @@
 const { getDB } = require("../db");
-const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { mailboxRole } = require("./privateMailboxService");
 const { addLabel } = require("./messageLabelService");
 
-function canUseInbox(emailId, user) {
-  return !user.disabled && canAccessEmailDomain(emailId, user);
+async function canUseInbox(emailId, user) {
+  return Boolean(await mailboxRole(emailId, user));
 }
 
 const lower = (value) => typeof value === "string" ? value.toLowerCase() : "";

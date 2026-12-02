@@ -81,6 +81,9 @@ test("scopes direct access, delegations and bulk admin surfaces to the mailbox r
   const exportPath = `/api/emails/${encoded}/export`;
 
   try {
+    const rule = { emailId: mailbox.address, label: "Private", subject: "Confidential" };
+    await auth(send().post("/api/message-rules/preview")).send(rule).expect(200);
+    await auth(send().post("/api/message-rules/preview"), admin).send(rule).expect(403);
     await auth(send().get(inbox), reader).expect(404);
     await auth(send().get(detail), admin).expect(404);
     await auth(send().get(attachment), admin).expect(404);
