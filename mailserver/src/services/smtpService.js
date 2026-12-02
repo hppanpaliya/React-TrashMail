@@ -1,3 +1,5 @@
+const { performance } = require("node:perf_hooks");
+const { recordSmtpProcessing } = require("./operatorMetrics");
 const { SMTPServer } = require("smtp-server");
 const { handleIncomingEmail } = require("./emailService");
 const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
@@ -74,6 +76,11 @@ function createSMTPServer() {
       return callback();
     },
     onData(stream, session, callback) {
+      const started = performance.now();
+      const finish = (error) => {
+        recordSmtpProcessing(performance.now() - started, !error).catch(() => console.warn("Could not record SMTP processing metrics"));
+        return callback(error);
+      };
       // Independent byte counter: don't trust clients to honor the advertised
       // SIZE. Overflowing streams are destroyed and rejected with 552.
       let bytes = 0;
@@ -93,20 +100,20 @@ function createSMTPServer() {
       handleIncomingEmail(stream, session)
         .then(() => {
           if (stream.sizeExceeded || bytes > maxMessageSize) {
-            return callback(sizeError());
+            return finish(sizeError());
           }
-          return callback();
+          return finish();
         })
         .catch((error) => {
           // Full detail server-side; only a fixed generic line to the client so
           // internal error text can never leak into the SMTP response.
           console.error("SMTP onData error:", error);
           if (stream.sizeExceeded || bytes > maxMessageSize) {
-            return callback(sizeError());
+            return finish(sizeError());
           }
           const generic = new Error("Message rejected");
           generic.responseCode = 451;
-          return callback(generic);
+          return finish(generic);
         });
     },
   });

@@ -6,6 +6,7 @@ const { domainToASCII } = require("node:url");
 const { isFQDN } = require("validator");
 const config = require("../config");
 const { publicMail } = require("../services/privateMailboxService");
+const { operatorOverview } = require("../services/operatorMetrics");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 
@@ -483,9 +484,15 @@ const adminController = {
 
       const settingsService = require("../services/settingsService");
       const emailRetentionDays = await settingsService.getEffectiveRetentionDays();
-      const attachmentStorageBytes = await getAttachmentStorageBytes();
+      const [attachmentStorageBytes, observability] = await Promise.all([
+        getAttachmentStorageBytes(),
+        operatorOverview(now).catch(() => {
+          console.warn("Could not read operator metrics");
+          return null;
+        }),
+      ]);
 
-      res.json({ totalUsers, disabledUsers, totalEmails, emailsToday, activeInvites, usedInvites, attachmentStorageBytes, emailRetentionDays });
+      res.set("Cache-Control", "no-store").json({ totalUsers, disabledUsers, totalEmails, emailsToday, activeInvites, usedInvites, attachmentStorageBytes, emailRetentionDays, observability });
     } catch (error) {
       console.error("Error fetching stats:", error);
       res.status(500).json({ message: "Server error" });

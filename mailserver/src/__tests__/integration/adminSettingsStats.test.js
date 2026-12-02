@@ -6,6 +6,7 @@ const bcrypt = require("bcrypt");
 const { connectMongoDB, closeMongoDB, getDB } = require("../../db");
 const createApp = require("../../app");
 const config = require("../../config");
+const { recordSmtpProcessing, recordCleanup } = require("../../services/operatorMetrics");
 const settingsService = require("../../services/settingsService");
 
 let mongoServer;
@@ -229,4 +230,39 @@ test("conflicts count recent views by distinct existing, enabled accounts", asyn
   expect(res.body.total).toBe(1);
   expect(res.body.conflicts[0]).toMatchObject({ emailId: "active@test.com", accessCount: 3, users: expect.arrayContaining(["current", "settingsadmin"]) });
   expect(await db.collection("audit_logs").countDocuments({ action: "VIEW_INBOX" })).toBe(7);
+});
+
+test("operator metrics have an empty state and expose only aggregate delivery health to admins", async () => {
+  const db = getDB();
+  const { insertedId: userId } = await db.collection("users").insertOne({ username: "metricsregular" });
+  const get = () => request(app).get("/api/admin/stats");
+  const getAdmin = () => get().set("Authorization", `Bearer ${adminToken}`);
+  await get().expect(401);
+  await get().set("Authorization", `Bearer ${mintToken({ _id: userId, role: "user" })}`).expect(403);
+  await getAdmin().expect(200).expect(({ body }) => {
+    expect(body.observability).toEqual({
+      smtp: { processed: 0, failed: 0, averageMs: null },
+      webhooks: { configured: 0, attempted: 0, failing: 0, disabledAfterFailures: 0 },
+      cleanup: { status: null, lastRunAt: null, lastSucceededAt: null, lagMs: null },
+    });
+  });
+
+  await Promise.all([recordSmtpProcessing(10, true), recordSmtpProcessing(30, false)]);
+  await db.collection("webhooks").insertMany([
+    { emailId: "private-specific@test.example", url: "https://private-destination.example", lastStatus: "failed",
+      disabledReason: "auto-disabled after repeated delivery failures", enabled: false, subject: "Private subject" },
+    { emailId: "awaiting@other.example", lastStatus: null },
+  ]);
+  await recordCleanup("ok");
+  const good = (await getAdmin().expect(200)).body.observability.cleanup;
+  expect(good).toMatchObject({ status: "ok", lastSucceededAt: expect.any(String), lagMs: expect.any(Number) });
+  await recordCleanup("partial");
+  await getAdmin().expect(200).expect("Cache-Control", "no-store").expect(({ body, text }) => {
+    expect(body.observability).toMatchObject({
+      smtp: { processed: 2, failed: 1, averageMs: 20 },
+      webhooks: { configured: 2, attempted: 1, failing: 1, disabledAfterFailures: 1 },
+      cleanup: { status: "partial", lastSucceededAt: good.lastSucceededAt, lagMs: expect.any(Number) },
+    });
+    expect(text).not.toMatch(/private-specific|private-destination|Private subject/);
+  });
 });

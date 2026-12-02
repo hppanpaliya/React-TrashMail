@@ -3,6 +3,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 const { connectMongoDB, closeMongoDB, getDB } = require("../../db");
 const { startSMTPServer } = require("../../services/smtpService");
 const nodemailer = require("nodemailer");
+const { operatorOverview } = require("../../services/operatorMetrics");
 const config = require("../../config");
 
 let mongoServer;
@@ -40,6 +41,7 @@ describe("Email Receiving and Storage", () => {
       from: "SendTestEmail <noreply@sendtestemail.com>",
       to: "harshal@myserver.pw",
       subject: "SendTestEmail.com - Testing Email ID: test123",
+      date: new Date("2001-01-01T00:00:00Z"),
       text: "If you are reading this your email address is working.",
       html: "<html>Congratulations!<br><br>If you are reading this your email address is working.</html>",
     });
@@ -57,6 +59,14 @@ describe("Email Receiving and Storage", () => {
     expect(emails[0].createdAt).toBeDefined();
     // Raw RFC822 source should be stored alongside the parsed email
     expect(emails[0].raw).toBeDefined();
+    let smtp;
+    for (let i = 0; i < 100; i++) {
+      ({ smtp } = await operatorOverview());
+      if (smtp.processed) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(smtp).toMatchObject({ processed: 1, failed: 0, averageMs: expect.any(Number) });
+    expect(smtp.averageMs).toBeLessThan(30_000);
   });
 
   test("should reject recipients on domains not in allowedDomains", async () => {

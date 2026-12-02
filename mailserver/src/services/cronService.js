@@ -2,6 +2,7 @@ const cron = require("node-cron");
 const { getOldEmails, deleteEmailAndAttachments } = require("../controllers/emailController");
 const config = require("../config");
 const { pruneExpiredTestMessages } = require("./testInboxService");
+const { recordCleanup } = require("./operatorMetrics");
 const settingsService = require("./settingsService");
 
 function setupCronJobs() {
@@ -9,7 +10,11 @@ function setupCronJobs() {
     "0 2 * * *",
     async () => {
       console.log("Running a daily check for old emails and attachments...");
-      await pruneExpiredTestMessages().catch((error) => console.error("Test inbox cleanup failed:", error));
+      let status = "ok";
+      await pruneExpiredTestMessages().catch((error) => {
+        status = "partial";
+        console.error("Test inbox cleanup failed:", error);
+      });
       try {
         const oldEmails = (await getOldEmails(await settingsService.getEffectiveRetentionDays())) || [];
         let deleted = 0;
@@ -24,10 +29,13 @@ function setupCronJobs() {
             console.error(`Cleanup: failed to delete email ${email?.emailID}:`, err);
           }
         }
+        if (failed) status = "partial";
         console.log(`Cleanup complete: ${deleted} deleted, ${failed} failed, ${oldEmails.length} total.`);
       } catch (err) {
+        status = "failed";
         console.error("Cleanup cron run failed:", err);
       }
+      await recordCleanup(status).catch(() => console.warn("Could not record cleanup metrics"));
     },
     { timezone: config.cronTimezone }
   );

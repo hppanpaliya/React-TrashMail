@@ -12,7 +12,7 @@ TrashMail is a web application for generating disposable/temporary email address
 - **Role-Based Access Control (RBAC)**: User and Admin roles with different permissions.
 - **[Read-only IMAP](docs/imap.md)**: Optional TLS access to an owned private mailbox.
 - **[Private mailboxes](docs/private-mailboxes.md)**: Create a private address, grant read access to other accounts, and choose an optional expiration.
-- **Admin Dashboard**: Manage users, view audit logs, generate invites, and monitor system activity.
+- **Admin Dashboard**: Manage users, view audit logs, generate invites, and monitor [delivery health](docs/operator-overview.md).
 - **Search, Filter & Sort**: Advanced email management with search, filtering, and sorting capabilities.
 - **Pagination**: Efficient handling of large email lists with pagination support.
 - **Dark Mode**: Toggle between light and dark themes for better user experience.
