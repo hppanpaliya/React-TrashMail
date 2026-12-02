@@ -19,6 +19,7 @@ const MAX_MESSAGES = 100;
 const MAX_UID = 0xffffffff;
 const MAX_COMMANDS = 250;
 const MAIL_QUERY_MS = 3_000;
+const { retainedMail } = require("./mailRetention");
 const emails = () => getDB().collection("emails");
 
 function port(value, fallback) {
@@ -37,7 +38,7 @@ function publicImapSettings() {
 
 async function snapshot(mailbox, credentialId, signal) {
   const messages = await emails().aggregate([
-    { $match: { emailId: mailbox._id } },
+    { $match: { emailId: mailbox._id, ...(await retainedMail()) } },
     { $sort: { _id: -1 } },
     { $limit: MAX_MESSAGES },
     { $project: {
@@ -186,7 +187,7 @@ function attachSession(imap) {
     if (!selected.length) return write(socket, formatTagged(tag, "OK", "FETCH completed"));
 
     const rows = await emails().find(
-      { emailId: mailbox._id, _id: { $in: selected.map(item => item._id) } },
+      { emailId: mailbox._id, _id: { $in: selected.map(item => item._id) }, ...(await retainedMail()) },
       { maxTimeMS: MAIL_QUERY_MS, signal, projection: {
         readStatus: 1, date: 1, from: 1, sender: 1, replyTo: 1, to: 1, cc: 1, bcc: 1, subject: 1, inReplyTo: 1, messageId: 1,
         ...(bodyItems.length ? { raw: 1 } : {}),
@@ -320,6 +321,14 @@ function attachSession(imap) {
       if ((command === "FETCH" || command === "SEARCH") && !selected) return write(socket, formatTagged(tag, "NO", "Select INBOX first"));
       if (command === "FETCH") return fetchMail(socket, tag, args, selected, mailbox, credentialId, isUidCommand, signal);
       if (command === "SEARCH" && /^ALL$/i.test(args.trim())) {
+        const retained = await emails().countDocuments(
+          { emailId: mailbox._id, _id: { $in: selected.messages.map((message) => message._id) }, ...(await retainedMail()) },
+          { maxTimeMS: MAIL_QUERY_MS, signal }
+        );
+        if (retained !== selected.messages.length) {
+          await write(socket, formatBye("Mailbox changed. Reconnect to refresh."));
+          return false;
+        }
         return write(socket, formatSearchResponse(selected.messages.map((row, index) => isUidCommand ? row.uid : index + 1)) + formatTagged(tag, "OK", "SEARCH completed"));
       }
       return write(socket, formatTagged(tag, "BAD", "Unsupported command"));

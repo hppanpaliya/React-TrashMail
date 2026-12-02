@@ -553,3 +553,18 @@ test("the SDK client independently discovers OAuth, completes PKCE and reads a m
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("REST excludes aged messages from list, read and wait before cleanup", async () => {
+  const { token } = await createKey();
+  const headers = (req) => req.set("Authorization", `Bearer ${token}`);
+  const { insertedId } = await getDB().collection("emails").insertOne({
+    emailId: INBOX, subject: "Aged fixture", date: new Date(Date.now() - (config.emailRetentionDays + 1) * 86_400_000),
+  });
+  await headers(api().get(messages)).expect(200).expect(({ body }) => {
+    expect(body.messages.map(({ id }) => id)).toEqual([String(message)]);
+  });
+  await headers(api().get(`${messages}/${insertedId}`)).expect(404);
+  await headers(api().get(waits).query({
+    after: "000000000000000000000000", subject: "Aged fixture", timeoutMs: 100,
+  })).expect(204);
+});

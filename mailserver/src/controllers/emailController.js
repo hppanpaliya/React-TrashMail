@@ -10,6 +10,7 @@ const { attachmentsRoot } = require("../config/paths");
 const { renderEmailHTML } = require("../utils/sanitizer");
 const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
 const { replyRecipient, replyToMessage } = require("../services/mailboxReply");
+const { expirationConditions, retainedMail } = require("../services/mailRetention");
 const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
@@ -92,14 +93,11 @@ async function deleteEmailAndAttachments(emailID, email_id) {
 async function getOldEmails(days) {
   try {
     const db = getDB();
-    const thresholdDate = new Date();
-    thresholdDate.setDate(thresholdDate.getDate() - days);
-
     const oldEmails = await db
       .collection("emails")
       .find(
         {
-          $or: [{ date: { $lt: thresholdDate } }, { privateExpiresAt: { $lte: new Date() } }],
+          $or: expirationConditions(days),
         },
         { projection: { _id: 1, emailId: 1 } }
       )
@@ -136,7 +134,7 @@ const emailController = {
         await auditService.logActivity(new ObjectId(req.user.id), "VIEW_INBOX", { emailId }, req.user.role);
       }
 
-      const query = buildSearchFilterQuery({ emailId: emailId }, { search, filter });
+      const query = buildSearchFilterQuery({ emailId, ...(await retainedMail()) }, { search, filter });
       const sort = buildSort({ sortBy, sortOrder });
 
       const projection = { "from.text": 1, subject: 1, date: 1, readStatus: 1 };
@@ -176,6 +174,7 @@ const emailController = {
       const unreadCount = await db.collection("emails").countDocuments({
         emailId: emailId,
         readStatus: { $ne: true },
+        ...(await retainedMail()),
       });
 
       return res.json({ unreadCount });
@@ -195,7 +194,7 @@ const emailController = {
       const db = getDB();
       const collection = db.collection("emails");
 
-      const query = buildSearchFilterQuery(publicMail(), { search, filter });
+      const query = buildSearchFilterQuery({ ...publicMail(), ...(await retainedMail()) }, { search, filter });
       const sort = buildSort({ sortBy, sortOrder });
 
       // Get total count for pagination (reflects search/filter)
@@ -255,7 +254,7 @@ const emailController = {
 
       // Ensure we only fetch the email if it belongs to the user (emailId).
       // The raw RFC822 source is excluded (it has its own download endpoint).
-      const emails = await collection.find({ _id: email_id, emailId: emailId }, { projection: { raw: 0 } }).toArray();
+      const emails = await collection.find({ _id: email_id, emailId, ...(await retainedMail()) }, { projection: { raw: 0 } }).toArray();
 
       if (emails.length === 0) {
         return res.status(404).json({ message: "No emails found for the provided email ID" });
@@ -327,7 +326,7 @@ const emailController = {
       }
 
       const db = getDB();
-      const email = await db.collection("emails").findOne({ _id: email_id, emailId: emailId }, { projection: { raw: 1, subject: 1 } });
+      const email = await db.collection("emails").findOne({ _id: email_id, emailId, ...(await retainedMail()) }, { projection: { raw: 1, subject: 1 } });
 
       if (!email) {
         return res.status(404).json({ message: "No emails found for the provided email ID" });
@@ -380,7 +379,7 @@ const emailController = {
     try {
       const cursor = getDB()
         .collection("emails")
-        .find({ emailId, ...(selectedIds ? { _id: { $in: selectedIds } } : {}) }, { projection: { raw: 1 }, maxTimeMS: 2000 })
+        .find({ emailId, ...(await retainedMail()), ...(selectedIds ? { _id: { $in: selectedIds } } : {}) }, { projection: { raw: 1 }, maxTimeMS: 2000 })
         .sort({ _id: -1 })
         .limit(EXPORT_MAX_MESSAGES)
         .batchSize(1);

@@ -8,6 +8,7 @@ const { addLabel, parseLabel, finishBulkLabels } = require("../services/messageL
 const { canUseInbox, matchesRule } = require("../services/messageRuleService");
 
 const router = express.Router();
+const { retainedMail } = require("../services/mailRetention");
 const users = () => getDB().collection("users");
 const maximumRules = 20;
 const maximumConditionLength = 120;
@@ -30,7 +31,7 @@ const missing = (res) => res.status(404).json({ error: "Rule not found." });
 const inProgress = (res) => res.status(409).json({ error: "A label change is in progress. Try again shortly." });
 const idleApplication = () => ({ "messageRuleApplication.busyUntil": { $not: { $gt: new Date() } } });
 const applicationProjection = { messageRuleApplication: 1 };
-const recentMessages = (emailId) => getDB().collection("emails").find({ emailId }, {
+const recentMessages = async (emailId) => getDB().collection("emails").find({ emailId, ...(await retainedMail()) }, {
   projection: { subject: 1, "from.text": 1 },
 }).sort({ _id: -1 }).limit(messageLimit).batchSize(previewSamples);
 
@@ -61,7 +62,7 @@ router.post("/preview", emailAccessLimit, validateRule, async (req, res) => {
   let scanned = 0;
   let matched = 0;
   const samples = [];
-  for await (const message of recentMessages(req.rule.emailId)) {
+  for await (const message of await recentMessages(req.rule.emailId)) {
     scanned++;
     if (!matchesRule(req.rule, message)) continue;
     matched++;
@@ -143,7 +144,7 @@ router.post("/:email_id/apply", emailAccessLimit, validateMongoId, handleValidat
   let added = 0;
   let completed = false;
   try {
-    for await (const message of recentMessages(emailId)) {
+    for await (const message of await recentMessages(emailId)) {
       if (Date.now() >= deadline) throw new Error("Message rule application timed out");
       if (!matchesRule(rule, message)) continue;
       const record = await addLabel(owner._id, message._id, emailId, label, { batchId });

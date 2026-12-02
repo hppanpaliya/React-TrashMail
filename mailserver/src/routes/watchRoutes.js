@@ -10,7 +10,7 @@ const { createGrant, listGrants, revokeGrant, findGrant, exchangePairingCode } =
 const { requireMailboxAccess } = require("../services/privateMailboxService");
 const own = requireMailboxAccess("owner");
 const read = requireMailboxAccess();
-const { getEffectiveRetentionDays } = require("../services/settingsService");
+const { retainedMail } = require("../services/mailRetention");
 
 const watchRouter = express.Router();
 const inboxAccessRouter = express.Router();
@@ -82,20 +82,14 @@ function nearCodeKeyword(text, index, length) {
 
 const watchToken = (req) => req.get("cookie")?.match(/(?:^|;\s*)trashmail_watch=([A-Za-z0-9_-]{43})(?=;|$)/)?.[1];
 
-async function retainedMailbox(emailId) {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - await getEffectiveRetentionDays());
-  return { emailId, date: { $not: { $lt: cutoff } } };
-}
-
 async function latestEmails(emailId, limit, skip = 0) {
-  return getDB().collection("emails").find(await retainedMailbox(emailId), { projection: listProjection }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray();
+  return getDB().collection("emails").find({ emailId, ...(await retainedMail()) }, { projection: listProjection }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).toArray();
 }
 
 async function findWatchMessage(emailId, id) {
   if (!ObjectId.isValid(id)) return null;
   return getDB().collection("emails").findOne(
-    { ...await retainedMailbox(emailId), _id: new ObjectId(id) },
+    { emailId, ...(await retainedMail()), _id: new ObjectId(id) },
     { projection: { ...listProjection, text: 1, html: 1 } }
   );
 }

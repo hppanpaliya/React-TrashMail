@@ -5,6 +5,8 @@ const crypto = require("crypto");
 const { getDB } = require("../db");
 const { applyIncomingRules } = require("./messageRuleService");
 const { ObjectId, Binary } = require("mongodb");
+const { retentionCutoff } = require("./mailRetention");
+const { getEffectiveRetentionDays } = require("./settingsService");
 const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
 const { parseAddress, suppressOutbound } = require("./outboundMailService");
 const { forwardMessage } = require("./mailboxForwarding");
@@ -190,6 +192,8 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
 
     // Personal label errors must not roll back an accepted SMTP delivery.
     await applyIncomingRules(emailDoc).catch(() => console.error("Could not apply incoming message rules"));
+
+    if (emailDoc.date instanceof Date && emailDoc.date < retentionCutoff(await getEffectiveRetentionDays())) return;
 
     const updatePayload = {
       _id: emailDoc._id,

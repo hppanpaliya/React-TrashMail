@@ -37,8 +37,8 @@ beforeEach(async () => {
   await getDB().collection("messageLabels").deleteMany({});
   await getDB().collection("emails").deleteMany({});
   const { insertedIds } = await getDB().collection("emails").insertMany([
-    { emailId: inbox, subject: "Ticket ABC", from: { text: "Sender A" }, date: new Date("2026-09-01"), readStatus: false },
-    { emailId: inbox, subject: "Ticket XYZ", from: { text: "Sender B" }, date: new Date("2026-10-01"), readStatus: true },
+    { emailId: inbox, subject: "Ticket ABC", from: { text: "Sender A" }, date: new Date(Date.now() - 1000), readStatus: false },
+    { emailId: inbox, subject: "Ticket XYZ", from: { text: "Sender B" }, date: new Date(), readStatus: true },
   ]);
   [first, second] = [insertedIds[0].toHexString(), insertedIds[1].toHexString()];
 });

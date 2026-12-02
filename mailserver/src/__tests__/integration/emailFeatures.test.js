@@ -54,7 +54,7 @@ const seedInbox = async () => {
       subject: "Your invoice is ready",
       from: { text: "Billing <billing@shop.com>" },
       text: "Please pay the invoice",
-      date: new Date("2026-01-03T10:00:00Z"),
+      date: new Date(),
       readStatus: false,
     },
     {
@@ -62,7 +62,7 @@ const seedInbox = async () => {
       subject: "Welcome aboard",
       from: { text: "Onboarding <hello@service.io>" },
       text: "Great to have you",
-      date: new Date("2026-01-02T10:00:00Z"),
+      date: new Date(Date.now() - 1000),
       readStatus: true,
     },
     {
@@ -70,7 +70,7 @@ const seedInbox = async () => {
       subject: "Another message",
       from: { text: "Invoice Robot <robot@shop.com>" },
       text: "Nothing to see here",
-      date: new Date("2026-01-01T10:00:00Z"),
+      date: new Date(Date.now() - 2000),
       readStatus: false,
     },
   ]);
@@ -462,4 +462,48 @@ describe("attachment download hardening", () => {
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: "Access denied" });
   });
+});
+
+test("cuts off aged messages before deletion and retains undated legacy mail", async () => {
+  const emailId = "retention@myserver.pw";
+  const configDb = getDB();
+  await configDb.collection("settings").updateOne({ _id: "global" }, { $set: { emailRetentionDays: 1 } }, { upsert: true });
+  const emails = configDb.collection("emails");
+  const raw = (subject) => new Binary(Buffer.from(`Subject: ${subject}\r\n\r\nTest content`));
+  const { insertedIds } = await emails.insertMany([
+    { emailId, subject: "Aged fixture", date: new Date(Date.now() - 2 * 86_400_000), raw: raw("Aged fixture") },
+    { emailId, subject: "Current fixture", date: new Date(), raw: raw("Current fixture") },
+    { emailId, subject: "Undated fixture", raw: raw("Undated fixture") },
+  ]);
+  const [old, current, undated] = [0, 1, 2].map((index) => insertedIds[index].toHexString());
+  const paths = [old, current].map((id) => path.join(attachmentsRoot, id));
+  for (const folder of paths) {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "fixture.txt"), "file present");
+  }
+  const auth = (req) => req.set("Authorization", `Bearer ${authToken}`);
+  const detail = (id) => `/api/email/${emailId}/${id}`;
+  const archive = `/api/emails/${emailId}/export`;
+  try {
+    await auth(request(app).get(`/api/emails-list/${emailId}`)).expect(200).expect(({ body }) => {
+      expect(body.map(({ _id }) => _id).sort()).toEqual([current, undated].sort());
+    });
+    await auth(request(app).get(`/api/emails-list/${emailId}/unread-count`)).expect(200, { unreadCount: 2 });
+    await auth(request(app).get(detail(old))).expect(404);
+    await auth(request(app).get(`${detail(old)}/raw`)).expect(404);
+    await auth(request(app).get(`/api/attachment/${old}/fixture.txt`)).expect(404);
+    await auth(request(app).post(`${detail(old)}/labels`)).send({ label: "Aged" }).expect(404);
+    await auth(request(app).post("/api/message-rules/preview")).send({ emailId, label: "Aged", subject: "Aged" }).expect(({ body }) => {
+      expect(body).toMatchObject({ scanned: 2, matched: 0 });
+    });
+    await auth(request(app).post(archive)).send({ ids: [old, current] }).expect(404);
+    await auth(request(app).post(archive)).send({ ids: [current, undated] }).expect(200).expect("X-Exported-Messages", "2");
+    await auth(request(app).get(`/api/attachment/${current}/fixture.txt`)).expect(200);
+    await auth(request(app).get(detail(current))).expect(200);
+    expect(await emails.countDocuments({ _id: new ObjectId(old) })).toBe(1);
+    expect(fs.existsSync(path.join(paths[0], "fixture.txt"))).toBe(true);
+  } finally {
+    for (const folder of paths) fs.rmSync(folder, { recursive: true, force: true });
+    await configDb.collection("settings").deleteOne({ _id: "global" });
+  }
 });

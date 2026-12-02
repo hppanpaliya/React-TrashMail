@@ -72,6 +72,7 @@ beforeAll(async () => {
   ]);
   await getDB().collection("emails").insertMany([
     { emailId: inbox, subject: "Exact bytes", raw: new Binary(raw), readStatus: false },
+    { emailId: inbox, subject: "Aged but not cleaned", date: new Date(Date.now() - (config.emailRetentionDays + 1) * 86_400_000), raw: new Binary(Buffer.from("aged")) },
     { emailId: inbox, subject: "Missing raw", readStatus: false },
     { emailId: inbox, subject: "Oversize", raw: new Binary(Buffer.alloc(2 * 1024 * 1024 + 1)) },
     { emailId: other, subject: "Other mailbox", raw: new Binary(Buffer.from("unavailable")) },

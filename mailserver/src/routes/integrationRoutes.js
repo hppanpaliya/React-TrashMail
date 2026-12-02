@@ -12,6 +12,7 @@ const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { canManageMailbox } = require("../services/privateMailboxService");
 const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { retainedMail } = require("../services/mailRetention");
 const access = require("../services/integrationAccessService");
 const { publicImapSettings } = require("../services/imapService");
 const { escapeRegex } = require("../utils/regex");
@@ -49,7 +50,7 @@ function summary(message) {
 }
 
 async function listMessages(emailId, { limit = 20, before, search }) {
-  const predicate = { emailId };
+  const predicate = { emailId, ...(await retainedMail()) };
   if (before) predicate._id = { $lt: new ObjectId(before) };
   if (search) {
     const text = literal(search);
@@ -64,11 +65,12 @@ async function listMessages(emailId, { limit = 20, before, search }) {
   return { inbox: emailId, messages: rows.slice(0, limit).map(summary), nextBefore };
 }
 
-function findMatchingMessage(emailId, { after, subject, sender }, signal) {
+async function findMatchingMessage(emailId, { after, subject, sender }, signal) {
   return mail().findOne(
     {
       emailId,
       _id: { $gt: after },
+      ...(await retainedMail()),
       ...(subject ? { subject: literal(subject) } : {}),
       ...(sender ? { "from.text": literal(sender) } : {}),
     },
@@ -118,7 +120,7 @@ async function waitForMessage({ timeoutMs = 10000, after, subject, sender }, fin
 
 async function readMessage(emailId, id) {
   const row = await mail().findOne(
-    { emailId, _id: new ObjectId(id) },
+    { emailId, _id: new ObjectId(id), ...(await retainedMail()) },
     { projection: { ...metadata, text: 1, "attachments.filename": 1, "attachments.contentType": 1 } }
   );
   if (!row) return null;

@@ -1,6 +1,7 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../db");
 const auditService = require("./auditService");
+const { retainedMail } = require("./mailRetention");
 const { liveMailbox } = require("./privateMailboxService");
 const { domainOf, outboundRelay, externalRecipient, sendOutbound } = require("./outboundMailService");
 
@@ -35,7 +36,7 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
   if (!relay) return "unconfigured";
   const emails = getDB().collection("emails");
   const identity = { _id: new ObjectId(messageId), emailId };
-  const message = await emails.findOne(identity, {
+  const message = await emails.findOne({ ...identity, ...(await retainedMail()) }, {
     projection: { from: 1, smtpEnvelopeSender: 1, outboundSuppressed: 1, replyAttempt: 1, subject: 1, messageId: 1 },
   });
   if (!message) return "unavailable";
@@ -67,7 +68,7 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
       if (!mailbox?.ownerId.equals(ownerId)) return false;
       // SMTP may have accepted a send before a network failure. Never retry it.
       const result = await emails.updateOne(
-        { ...identity, replyAttempt: { $exists: false } },
+        { ...identity, replyAttempt: { $exists: false }, ...(await retainedMail()) },
         {
           $set: { replyAttempt: { at: attemptAt, status: "sending" } },
         }

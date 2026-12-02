@@ -7,7 +7,7 @@ const dns = require("dns");
 const { fetch: undiciFetch, Agent } = require("undici");
 const { getDB } = require("../db");
 const { ObjectId } = require("mongodb");
-const { getEffectiveRetentionDays } = require("./settingsService");
+const { retainedMail } = require("./mailRetention");
 const config = require("../config");
 
 // Delays (ms) between delivery attempts. MAX_ATTEMPTS total attempts are made,
@@ -469,14 +469,12 @@ async function replayFailedEvent(webhook, eventId) {
   const event = claimed?.deliveryHistory?.[0];
   if (!(event?.messageId instanceof ObjectId)) return null;
 
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - (await getEffectiveRetentionDays()));
   const messages = getDB().collection("emails");
-  const messageQuery = () => ({
+  const messageQuery = async () => ({
     _id: event.messageId, emailId: webhook.emailId,
-    $nor: [{ date: { $lt: cutoff } }, { privateExpiresAt: { $lte: new Date() } }],
+    ...(await retainedMail()),
   });
-  const message = await messages.findOne(messageQuery(), {
+  const message = await messages.findOne(await messageQuery(), {
     projection: { "from.text": 1, subject: 1, date: 1, text: 1, "attachments.filename": 1 },
   });
   if (!message) return null;
@@ -486,7 +484,7 @@ async function replayFailedEvent(webhook, eventId) {
     const status = await attemptDelivery(webhook, buildEmailPayload(webhook.emailId, message), {
       eventId,
       authorize: async () => Date.now() < event.replayUntil.getTime() &&
-        Boolean(await messages.findOne(messageQuery(), { projection: { _id: 1 } })) &&
+        Boolean(await messages.findOne(await messageQuery(), { projection: { _id: 1 } })) &&
         await canDeliverWebhook(webhook),
     });
     if (status === null) return null;

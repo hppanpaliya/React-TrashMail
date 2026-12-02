@@ -1,6 +1,8 @@
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../db");
 
+const { retainedMail } = require("./mailRetention");
+
 const collectionName = "messageLabels";
 const maximumLabels = 10;
 const labelsCollection = () => getDB().collection(collectionName);
@@ -25,7 +27,7 @@ async function updateLabels(req, res) {
   const ownerId = new ObjectId(req.user.id);
   const messageId = new ObjectId(req.params.email_id);
   const emailId = req.params.emailId.toLowerCase();
-  const emailQuery = { _id: messageId, emailId };
+  const emailQuery = { _id: messageId, emailId, ...(await retainedMail()) };
   const emails = getDB().collection("emails");
   if (!(await emails.findOne(emailQuery, { projection: { _id: 1 } }))) return res.status(404).json({ error: "Message not found." });
 
@@ -69,7 +71,7 @@ async function addLabel(ownerId, messageId, emailId, label, { manual = false, ba
     ownerId, emailId: { $literal: emailId }, messageId,
     labels: { $cond: [canAdd, { $setUnion: [current, { $literal: [label] }] }, current] },
   } }], { returnDocument: "after", projection: { labels: 1, bulkAdds: 1 }, upsert: true });
-  const exists = await getDB().collection("emails").findOne({ _id: messageId, emailId }, { projection: { _id: 1 } });
+  const exists = await getDB().collection("emails").findOne({ _id: messageId, emailId, ...(await retainedMail()) }, { projection: { _id: 1 } });
   if (!exists) {
     await collection.deleteOne({ _id });
     return null;

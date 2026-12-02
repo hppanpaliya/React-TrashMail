@@ -20,6 +20,8 @@ Choose **Export inbox as mbox** in the inbox header to download an mboxrd archiv
 
 To include specific emails, check up to 25 rows and choose **Export selected as mbox**. Selection works across pages and filters within the inbox. The same 10 MiB cap applies. Clear the selection to start again. If any checked message has been deleted or has expired, update the selection before exporting.
 
+Mail visibility follows the instance retention cutoff across inbox views, downloads, Watch, RSS, REST, MCP, and IMAP. Cleanup removes expired mail and its attachments separately. Older records without a usable message date keep their existing retention behavior.
+
 ## Preview a test message
 
 Open **Settings → Test tools** and choose a local `.eml` file up to 1 MB. Administrators find **Test tools** in **Admin → Settings**. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.

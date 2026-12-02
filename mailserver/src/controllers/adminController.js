@@ -7,6 +7,8 @@ const { isFQDN } = require("validator");
 const config = require("../config");
 const { publicMail } = require("../services/privateMailboxService");
 const { operatorOverview } = require("../services/operatorMetrics");
+const { retainedMail } = require("../services/mailRetention");
+const { getEffectiveRetentionDays } = require("../services/settingsService");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 
@@ -470,11 +472,13 @@ const adminController = {
       const now = new Date();
       const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
+      const emailRetentionDays = await getEffectiveRetentionDays();
+      const visibleMail = { ...publicMail(), ...(await retainedMail(emailRetentionDays)) };
       const [totalUsers, disabledUsers, totalEmails, emailsToday, activeInvites, usedInvites] = await Promise.all([
         db.collection("users").countDocuments({}),
         db.collection("users").countDocuments({ disabled: true }),
-        db.collection("emails").countDocuments(publicMail()),
-        db.collection("emails").countDocuments({ ...publicMail(), date: { $gte: startOfDay } }),
+        db.collection("emails").countDocuments(visibleMail),
+        db.collection("emails").countDocuments({ ...visibleMail, date: { $gte: startOfDay } }),
         db.collection("invites").countDocuments({
           used: false,
           $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
@@ -482,8 +486,6 @@ const adminController = {
         db.collection("invites").countDocuments({ used: true }),
       ]);
 
-      const settingsService = require("../services/settingsService");
-      const emailRetentionDays = await settingsService.getEffectiveRetentionDays();
       const [attachmentStorageBytes, observability] = await Promise.all([
         getAttachmentStorageBytes(),
         operatorOverview(now).catch(() => {
@@ -512,7 +514,7 @@ const adminController = {
       const systemPrefixes = ["admin", "spam", "abuse", "help", "support", "webmaster", "postmaster", "hostmaster"];
       const regexPattern = `^(${systemPrefixes.join("|")})@`;
 
-      const filter = { emailId: { $regex: regexPattern, $options: "i" } };
+      const filter = { emailId: { $regex: regexPattern, $options: "i" }, ...(await retainedMail()) };
 
       if (search) {
         filter.$or = [
@@ -547,7 +549,7 @@ const adminController = {
       const auditCollection = db.collection("audit_logs");
       const usersCollection = db.collection("users");
 
-      const filter = publicMail();
+      const filter = { ...publicMail(), ...(await retainedMail()) };
       if (search) {
         filter.$or = [
           { subject: { $regex: escapeRegex(search), $options: "i" } },
@@ -646,7 +648,7 @@ const adminController = {
       // Aggregate emails by emailId and count them
       const topEmails = await collection
         .aggregate([
-          { $match: publicMail() },
+          { $match: { ...publicMail(), ...(await retainedMail()) } },
           {
             $group: {
               _id: "$emailId",
@@ -687,6 +689,7 @@ const adminController = {
 
       const filter = {
         ...publicMail(),
+        ...(await retainedMail()),
         attachments: { $exists: true, $ne: [] },
       };
 
