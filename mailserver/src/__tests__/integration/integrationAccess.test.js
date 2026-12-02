@@ -306,24 +306,38 @@ test.each(["revoke", "restrict"])("REST wait detects %s after polling begins, in
   }
 });
 
-test("REST wait limits an account across keys and releases a slot after disconnect", async () => {
+test("REST and MCP share the account wait limit and release the slot after an MCP disconnect", async () => {
   const keys = await Promise.all([createKey(), createKey(), createKey(otherAccountToken)]);
+  const client = await beginAuthorization();
+  const code = await approve(client);
+  const { access_token: oauthToken } = (await tokenRequest(codeExchange(client, code)).expect(200)).body;
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const url = `http://127.0.0.1:${server.address().port}${waits}?after=${message}&subject=Never`;
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const url = `${origin}${waits}?after=${message}&subject=Never`;
   const fetchWait = (key, options = {}) => fetch(url, { headers: { Authorization: `Bearer ${key.token}` }, ...options });
+  const mcpParams = { name: "wait_for_message", arguments: { after: message.toHexString(), subject: "Never" } };
+  const fetchMcpWait = (signal) =>
+    fetch(`${origin}/mcp`, {
+      method: "POST",
+      headers: { ...MIME, Authorization: `Bearer ${oauthToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: mcpParams }),
+      signal,
+    }).then((response) => response.text());
   const observed = observeWaitQueries(4);
   const controllers = Array.from({ length: 4 }, () => new AbortController());
-  const pending = controllers.map(({ signal }, i) => fetchWait(keys[i % 2], { signal }).catch((error) => error));
+  const pending = controllers.map(({ signal }, i) => (i === 3 ? fetchMcpWait(signal) : fetchWait(keys[i % 2], { signal })).catch((error) => error));
   try {
     const signals = await observed.ready;
     expect((await fetchWait(keys[0])).status).toBe(429);
+    const blocked = await rpc(oauthToken, "tools/call", mcpParams).expect(200);
+    expect(blocked.body.result).toMatchObject({ isError: true, content: [{ type: "text", text: "Too many active waits. Try again shortly." }] });
     const independent = await fetch(`${url}&timeoutMs=100`, { headers: { Authorization: `Bearer ${keys[2].token}` } });
     expect(independent.status).toBe(204);
     const disconnected = Promise.race(signals.map((signal) => new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))));
-    controllers[0].abort();
+    controllers[3].abort();
     await disconnected;
-    expect((await pending[0]).name).toBe("AbortError");
+    expect((await pending[3]).name).toBe("AbortError");
     const replacement = await fetch(`${url}&timeoutMs=100`, { headers: { Authorization: `Bearer ${keys[1].token}` } });
     expect(replacement.status).toBe(204);
   } finally {
@@ -380,6 +394,7 @@ test("OAuth approval and exchange require a registered redirect, PKCE, the exact
   expect(list.body.result.tools.map(({ name, annotations }) => [name, annotations.readOnlyHint])).toEqual([
     ["list_messages", true],
     ["read_message", true],
+    ["wait_for_message", true],
   ]);
   await bearer(api().post("/mcp").set(MIME).set("Origin", "https://elsewhere.example"), access_token).send({}).expect(403);
 
@@ -400,13 +415,27 @@ test("OAuth approval and exchange require a registered redirect, PKCE, the exact
         },
       });
   const modernList = await current("tools/list").expect(200);
-  expect(modernList.body.result.tools).toHaveLength(2);
+  expect(modernList.body.result.tools).toHaveLength(3);
   const modernRead = await current("tools/call", { name: "read_message", arguments: { id: message.toHexString() } })
     .set("Mcp-Name", "read_message")
     .expect(200);
   expect(modernRead.body.result.structuredContent.id).toBe(message.toHexString());
   const denied = await rpc(access_token, "tools/call", { name: "read_message", arguments: { id: unrelated.toHexString() } }).expect(200);
   expect(denied.body.result.isError).toBe(true);
+  const waitParams = {
+    name: "wait_for_message",
+    arguments: { after: "000000000000000000000000", subject: "test message" },
+  };
+  const waited = await current("tools/call", waitParams).set("Mcp-Name", "wait_for_message").expect(200);
+  expect(waited.body.result.structuredContent).toEqual({
+    inbox: INBOX,
+    message: { id: message.toHexString(), subject: "Test message", from: "Sender <sender@example.org>", date: null, read: false },
+  });
+  const timeout = await rpc(access_token, "tools/call", {
+    ...waitParams,
+    arguments: { after: "000000000000000000000000", sender: "outside@other.example", timeoutMs: 150 },
+  }).expect(200);
+  expect(timeout.body.result.structuredContent).toEqual({ inbox: INBOX, message: null });
 
   const refresh = {
     grant_type: "refresh_token",
@@ -425,7 +454,20 @@ test("OAuth approval and exchange require a registered redirect, PKCE, the exact
   await tokenRequest(refresh).expect(400);
   await rpc(access_token, "tools/list").expect(401);
   await rpc(rotated.body.access_token, "tools/list").expect(200);
-  await bearer(api().delete(`${grants}/${saved.id}`)).expect(204);
+  const observed = observeWaitQueries(1, async () => {
+    await bearer(api().delete(`${grants}/${saved.id}`)).expect(204);
+  });
+  try {
+    const revokedWait = await rpc(rotated.body.access_token, "tools/call", waitParams).expect(200);
+    expect(revokedWait.body.result).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: "Current access to this inbox is required." }],
+    });
+    expect(revokedWait.body.result).not.toHaveProperty("structuredContent");
+  } finally {
+    observed.restore();
+  }
+  await rpc(rotated.body.access_token, "tools/call", waitParams).expect(401);
   await rpc(rotated.body.access_token, "tools/list").expect(401);
   await tokenRequest({ ...refresh, refresh_token: rotated.body.refresh_token }).expect(400);
   const audit = await getDB()
@@ -501,7 +543,7 @@ test("the SDK client independently discovers OAuth, completes PKCE and reads a m
     expect(authorizationCode).toBeTruthy();
     await first.finishAuth(authorizationCode);
     await client.connect(transport());
-    expect((await client.listTools()).tools).toHaveLength(2);
+    expect((await client.listTools()).tools).toHaveLength(3);
     const result = await client.callTool({ name: "list_messages", arguments: { search: "Test Message" } });
     expect(result.structuredContent.messages.map(({ id }) => id)).toEqual([message.toHexString()]);
     const detail = await client.callTool({ name: "read_message", arguments: { id: message.toHexString() } });

@@ -37,7 +37,7 @@ curl -fsS -H "Authorization: Bearer $JSMAILS_KEY" \
 | --- | --- | --- |
 | List or search messages | `list_messages` | `GET /api/integrations/messages` |
 | Read a message by ID | `read_message` | `GET /api/integrations/messages/{id}` |
-| Wait for a matching message | | `GET /api/integrations/messages/wait` |
+| Wait for a matching message | `wait_for_message` | `GET /api/integrations/messages/wait` |
 
 Listing accepts `limit` from 1 to 50 and defaults to 20. Pass `search` for a case-insensitive literal match on the sender or subject, up to 80 characters. When `nextBefore` is present, pass it back as `before` with the same search to continue.
 
@@ -58,4 +58,6 @@ curl -fsS --get -H "Authorization: Bearer $JSMAILS_KEY" \
 
 Supply `subject`, `sender`, or both. Each filter is a case-insensitive literal substring up to 80 characters. If both are supplied, both must match. A sender match uses the stored From header, which is sender-controlled. The API returns `200` and `{ "inbox": "…", "message": { "id": "…", "subject": "…", "from": "…", "date": "…", "read": false } }` for the first matching message in ID order. Pass the returned ID as `after` for the next wait, or fetch the message detail separately.
 
-The request defaults to 10 seconds and accepts `timeoutMs` from 1 to 25,000. It returns `204` if the deadline passes after initial authorization and before delivery, or `503` if it passes during initial authorization. The server rechecks access before each poll and before sending a match. An invalid or newly restricted key returns `401` when detected. Disconnecting the client cancels the wait. A server process allows up to 4 simultaneous waits per account and 32 total. A request above either limit returns `429` with `Retry-After: 1`.
+In an MCP client, call `wait_for_message` with the same fields as tool arguments. Pass `timeoutMs` as a JSON number. The tool returns matching message metadata or `{ "inbox": "…", "message": null }` when the wait times out. The tool reports an error if access is lost or the wait limit is reached.
+
+Both transports default to 10 seconds and accept `timeoutMs` from 1 to 25,000. REST returns `204` if the deadline passes after initial authorization and before delivery, or `503` if it passes during initial authorization. The server rechecks access before each poll and before sending a match. An invalid or newly restricted REST key returns `401` when detected. Disconnecting the client cancels the wait. A server process shares a limit of 4 simultaneous waits per account and 32 total across both transports. A REST request above either limit returns `429` with `Retry-After: 1`.
