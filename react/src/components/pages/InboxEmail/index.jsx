@@ -124,8 +124,9 @@ const InboxEmail = () => {
   const availableModes = VIEW_MODES.filter((mode) => {
     if (mode.value === "text") return Boolean(emailData?.text);
     if (mode.value === "original") return Boolean(emailData?.htmlOriginal);
-    return true;
+    return Boolean(emailData?.html);
   });
+  const activeMode = availableModes.find((mode) => mode.value === viewMode)?.value ?? availableModes[0]?.value;
 
   return (
     <div className="pt-2">
@@ -171,25 +172,27 @@ const InboxEmail = () => {
               variants={childVariants}
               className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-hairline bg-raised px-4 py-2.5 sm:px-6"
             >
-              <div role="group" aria-label="View mode" className="flex overflow-hidden rounded-lg border border-hairline">
-                {availableModes.map((mode) => (
-                  <button
-                    key={mode.value}
-                    type="button"
-                    onClick={() => setViewMode(mode.value)}
-                    aria-pressed={viewMode === mode.value}
-                    className={cx(
-                      "cursor-pointer px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-ring",
-                      viewMode === mode.value ? "bg-accent text-accent-ink" : "text-muted hover:bg-raised hover:text-ink",
-                      mode.value === "original" && viewMode !== "original" && "text-warning"
-                    )}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
+              {availableModes.length > 0 && (
+                <div role="group" aria-label="View mode" className="flex overflow-hidden rounded-lg border border-hairline">
+                  {availableModes.map((mode) => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      onClick={() => setViewMode(mode.value)}
+                      aria-pressed={activeMode === mode.value}
+                      className={cx(
+                        "cursor-pointer px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-ring",
+                        activeMode === mode.value ? "bg-accent text-accent-ink" : "text-muted hover:bg-raised hover:text-ink",
+                        mode.value === "original" && activeMode !== "original" && "text-warning"
+                      )}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              <div className="flex items-center gap-1">
+              <div className="ml-auto flex items-center gap-1">
                 <IconButton
                   label={showHeaders ? "Hide email headers" : "Show email headers"}
                   size="sm"
@@ -237,9 +240,9 @@ const InboxEmail = () => {
 
             {/* Email content */}
             <motion.div variants={childVariants} className="min-h-52 p-3 sm:p-6">
-              {viewMode !== "html" || !emailData?.html ? (
+              {activeMode !== "html" ? (
                 <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-4 font-mono text-[13px] leading-relaxed text-ink">
-                  {(viewMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
+                  {(activeMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
                 </pre>
               ) : (
                 <>

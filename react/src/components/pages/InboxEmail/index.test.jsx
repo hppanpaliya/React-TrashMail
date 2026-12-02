@@ -45,6 +45,8 @@ test("preserves line breaks when the message only has plain text", async () => {
   const body = await screen.findByText(/First line/);
   expect(body.tagName).toBe("PRE");
   expect(body.textContent).toBe("First line\nSecond line");
+  expect(screen.getByRole("button", { name: "Text", pressed: true })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "HTML", exact: true })).not.toBeInTheDocument();
   expect(screen.queryByTitle("Email content")).not.toBeInTheDocument();
 });
 
