@@ -17,6 +17,12 @@ Object.assign(process.env, {
   SMTP_PORT: "0", TRUST_PROXY: "0", FORCE_HTTPS: "false", VAPID_PRIVATE_KEY: ""
 });
 
+async function signIn(page) {
+  await page.getByLabel("Username", { exact: true }).fill("browseradmin");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+}
+
 async function run() {
   const engine = process.argv[2] || "chromium";
   const browserType = { chromium, firefox, webkit }[engine];
@@ -32,10 +38,11 @@ async function run() {
     const testServer = backend("express")();
     // Override local Vite API URLs exactly as the production container overrides them.
     testServer.get("/env.js", (_req, res) => res.type("js").send('window.env={REACT_APP_API_URL:"",REACT_APP_DOMAINS:["example.test"]};'));
-    testServer.use(backend("./src/app")({ buildPath: path.join(root, "react/build") }));
     http = testServer.listen(0, "127.0.0.1");
     await once(http, "listening");
     const origin = "http://127.0.0.1:" + http.address().port;
+    process.env.INTEGRATIONS_ORIGIN = origin;
+    testServer.use(backend("./src/app")({ buildPath: path.join(root, "react/build") }));
     smtp = await backend("./src/services/smtpService").startSMTPServer();
     if (!smtp.server.listening) await once(smtp.server, "listening");
     browser = await browserType.launch(engine === "chromium" && process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
@@ -47,12 +54,16 @@ async function run() {
     });
     page = await context.newPage();
     page.setDefaultTimeout(10000);
+    // Capture clipboard writes without relying on OS permissions in a headless browser.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async text => { window.smokeClipboard = text; } },
+      });
+    });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(origin);
-    await page.getByLabel("Username", { exact: true }).fill("browseradmin");
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await signIn(page);
     await page.getByRole("heading", { name: "Create an address" }).waitFor();
     assert(await page.getByLabel("Username").inputValue(), "Fresh login should have an address ready to copy");
     await page.getByLabel("Username").fill("audit");
@@ -95,6 +106,49 @@ async function run() {
     await inboxRow.click();
     await watch.getByRole("heading", { name: subject }).waitFor();
     await watch.getByText("Order complete", { exact: true }).waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + "/generate");
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/settings");
+    await page.getByRole("region", { name: "MCP endpoint" }).getByRole("button", { name: "Copy endpoint" }).click();
+    assert.equal(await page.evaluate(() => window.smokeClipboard), origin + "/mcp");
+    await page.getByLabel("Inbox address").fill(inbox);
+    const keyName = "Browser smoke reader";
+    await page.getByLabel("Key name").fill(keyName);
+    await page.getByRole("button", { name: "Create read-only key" }).click();
+    const revoke = page.getByRole("button", { name: `Revoke ${keyName} for ${inbox}` });
+    await revoke.waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Settings overflows at phone width");
+    await page.getByRole("button", { name: "Copy API key" }).click();
+    const apiKey = await page.evaluate(() => window.smokeClipboard);
+    assert(/^[A-Za-z0-9_-]{32,}$/.test(apiKey), "Copy API key should write a bearer credential");
+    const headers = { Authorization: `Bearer ${apiKey}` };
+    const messagesUrl = origin + "/api/integrations/messages";
+    const list = await fetch(messagesUrl, { headers });
+    assert.equal(list.status, 200);
+    const { messages } = await list.json();
+    const message = messages.find(item => item.subject === subject);
+    assert(message, "The REST grant should list the test message");
+    const messageUrl = `${messagesUrl}/${message.id}`;
+    const read = await fetch(messageUrl, { headers });
+    assert.equal(read.status, 200);
+    assert.equal((await read.json()).text.trim(), "Order complete");
+    await revoke.click();
+    await page.getByText("No active connections.", { exact: true }).waitFor();
+    assert.equal((await fetch(messageUrl, { headers })).status, 401);
+
+    await page.evaluate(() => localStorage.setItem("token", "invalid-session"));
+    await page.goto(origin + "/integrations");
+    await page.getByRole("heading", { name: "Integrations", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/settings");
+    await page.getByRole("link", { name: "Sign in", exact: true }).click();
+    await signIn(page);
+    await page.getByRole("heading", { name: "Create an API key" }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/settings");
+
     if (engine === "chromium") {
       await page.evaluate(() => navigator.serviceWorker.ready);
       await page.reload();
@@ -104,7 +158,7 @@ async function run() {
       await page.getByRole("heading", { name: "You’re offline" }).waitFor();
     }
     assert.deepEqual(errors, []);
-    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail and script-free Watch");
+    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail, script-free Watch, and Settings integrations");
   } catch (error) {
     if (page && !page.isClosed()) console.error("Failed at", new URL(page.url()).pathname, (await page.locator("main").innerText({ timeout: 2000 }).catch(() => "")).slice(0, 350));
     throw error;
