@@ -2,7 +2,7 @@
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.mode !== "navigate" || event.request.method !== "GET" || url.origin !== self.location.origin ||
-      !/^\/(?:$|(?:login|signup|generate|inbox|all|admin)(?:\/|$))/.test(url.pathname)) return;
+      !/^\/(?:$|(?:login|signup|generate|inbox|all|admin|settings)(?:\/|$))/.test(url.pathname)) return;
   event.respondWith(fetch(event.request).catch(() => new Response(
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JSMails offline</title><main><h1>You’re offline</h1><p>Reconnect to read your inbox.</p><a href="">Try again</a></main></html>',
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
