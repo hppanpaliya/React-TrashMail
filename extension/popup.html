@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JSMails</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.png" width="30" height="30" alt="">
+        <h1>JSMails</h1>
+      </header>
+      <form id="generator">
+        <label for="origin">JSMails site URL</label>
+        <input id="origin" type="url" placeholder="https://mail.example.com" required spellcheck="false" autocomplete="off">
+        <label for="domain">Mail domain</label>
+        <input id="domain" placeholder="example.com" required maxlength="241" spellcheck="false" autocomplete="off" aria-describedby="domain-help">
+        <small id="domain-help">Choose a domain available on your JSMails Generate page.</small>
+        <button type="submit" class="primary">Generate address</button>
+      </form>
+      <section id="result" hidden>
+        <label for="address">Disposable address</label>
+        <input id="address" readonly spellcheck="false">
+        <div class="actions">
+          <button id="copy" type="button">Copy address</button>
+          <a id="inbox" target="_blank" rel="noopener noreferrer">Open inbox</a>
+        </div>
+      </section>
+      <p id="status" role="status"></p>
+    </main>
+  </body>
+</html>
