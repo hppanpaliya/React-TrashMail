@@ -163,7 +163,7 @@ async function run() {
     await page.getByRole("heading", { name: "Test tools", exact: true }).waitFor();
     await page.getByRole("region", { name: "MCP endpoint" }).getByRole("button", { name: "Copy endpoint" }).click();
     assert.equal(await page.evaluate(() => window.smokeClipboard), origin + "/mcp");
-    await page.getByLabel("Inbox address").fill(inbox);
+    await page.getByRole("region", { name: "Create an API key" }).getByLabel("Inbox address").fill(inbox);
     const keyName = "Browser smoke reader";
     await page.getByLabel("Key name").fill(keyName);
     await page.getByRole("button", { name: "Create read-only key" }).click();
