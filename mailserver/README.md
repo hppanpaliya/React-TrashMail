@@ -186,7 +186,10 @@ Per-inbox webhooks: when an email arrives for an address that has an enabled web
     "hasSecret": true,
     "lastStatus": "success",
     "lastError": null,
-    "lastDeliveredAt": "2026-07-12T10:00:00.000Z"
+    "lastDeliveredAt": "2026-07-12T10:00:00.000Z",
+    "lastAttemptAt": "2026-07-12T10:00:00.000Z",
+    "lastAttempts": 2,
+    "lastDeliveryKind": "email"
   }
   ```
 
@@ -198,7 +201,7 @@ Per-inbox webhooks: when an email arrives for an address that has an enabled web
   - `enabled` (optional boolean): defaults to `true` on create, unchanged on update.
   - Responds with the same shape as `GET`.
 - `DELETE /webhooks/:emailId` - Removes the webhook (`404` if none is configured).
-- `POST /webhooks/:emailId/test` - Sends a single test delivery (event `webhook.test`, no retries) through the exact same delivery path (headers, signature, SSRF checks). Responds `{ "ok": true, "status": 200 }` or `{ "ok": false, "error": "..." }` and updates `lastStatus`/`lastError`/`lastDeliveredAt`.
+- `POST /webhooks/:emailId/test` sends a single `webhook.test` event through the same delivery path and updates the last delivery summary. It responds with `{ "ok": true }` or `{ "ok": false, "error": "Webhook test delivery failed" }`.
 
 ##### Delivery payload
 
@@ -224,7 +227,7 @@ X-TrashMail-Signature: sha256=<hex>        (only when a secret is set)
 }
 ```
 
-Delivery is fire-and-forget from the email-save path: webhook failures never fail or slow down email ingestion. Failed deliveries are retried up to 5 attempts total with jittered exponential backoff (roughly 1s, 5s, 25s, 60s between attempts) and a 10 second timeout per attempt. HTTP redirects are not followed. The final outcome is recorded on the webhook (`lastStatus`, `lastError`, `lastDeliveredAt`).
+Delivery is asynchronous from the email-save path. Failed deliveries are retried up to 5 attempts total with jittered exponential backoff (roughly 1s, 5s, 25s, 60s between attempts) and a 10 second timeout per attempt. The webhook records the final outcome, attempt count and completion timestamp. The settings response uses a generic failure message. `lastDeliveredAt` is the most recent successful delivery, while `lastAttemptAt` covers both outcomes.
 
 ##### Signature verification
 

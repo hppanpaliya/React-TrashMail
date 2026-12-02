@@ -9,6 +9,7 @@ const { connectMongoDB, closeMongoDB, getDB } = require("../../db");
 const createApp = require("../../app");
 const config = require("../../config");
 const { handleIncomingEmail } = require("../../services/emailService");
+const { deliverForEmail } = require("../../services/webhookService");
 
 let mongoServer;
 let app;
@@ -118,6 +119,9 @@ describe("Webhook CRUD endpoints", () => {
       lastStatus: null,
       lastError: null,
       lastDeliveredAt: null,
+      lastAttemptAt: null,
+      lastAttempts: null,
+      lastDeliveryKind: null,
     });
     expect(JSON.stringify(response.body)).not.toContain(SECRET);
 
@@ -227,6 +231,8 @@ describe("POST /api/webhooks/:emailId/test", () => {
     expect(status.body.lastStatus).toBe("success");
     expect(status.body.lastError).toBeNull();
     expect(status.body.lastDeliveredAt).not.toBeNull();
+    expect(status.body).toMatchObject({ lastAttempts: 1, lastDeliveryKind: "test" });
+    expect(Date.parse(status.body.lastAttemptAt)).not.toBeNaN();
   });
 
   test("reports failure (no retries) when the endpoint errors", async () => {
@@ -243,7 +249,9 @@ describe("POST /api/webhooks/:emailId/test", () => {
 
     const status = await auth(api().get(`/api/webhooks/${INBOX}`));
     expect(status.body.lastStatus).toBe("failed");
-    expect(status.body.lastError).toMatch(/HTTP 500/);
+    expect(status.body.lastError).toBe("Webhook delivery failed");
+    expect(status.body).toMatchObject({ lastAttempts: 1, lastDeliveryKind: "test", lastDeliveredAt: null });
+    expect(Date.parse(status.body.lastAttemptAt)).not.toBeNaN();
   });
 });
 
@@ -289,6 +297,27 @@ describe("Incoming email triggers webhook delivery", () => {
       const webhook = await db.collection("webhooks").findOne({ emailId: INBOX });
       return webhook.lastStatus === "success";
     });
+  });
+
+  test("records the final retry result and clears it when the endpoint changes", async () => {
+    await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl(), secret: SECRET });
+    const fetchImpl = jest.fn().mockResolvedValue({ status: 503, ok: false });
+    await deliverForEmail(INBOX, { text: "Private email payload" }, { fetchImpl, schedule: [0], maxAttempts: 3 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+
+    const status = await auth(api().get(`/api/webhooks/${INBOX}`)).expect("Cache-Control", "private, no-store");
+    expect(status.body).toMatchObject({
+      lastStatus: "failed",
+      lastError: "Webhook delivery failed",
+      lastAttempts: 3,
+      lastDeliveryKind: "email",
+      lastDeliveredAt: null,
+    });
+    expect(Date.parse(status.body.lastAttemptAt)).not.toBeNaN();
+    expect(JSON.stringify(status.body)).not.toMatch(/HTTP 503|Private email payload|integration-secret/);
+
+    const updated = await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl("/different") });
+    expect(updated.body).toMatchObject({ lastStatus: null, lastAttemptAt: null, lastAttempts: null });
   });
 
   test("does not deliver when the webhook is disabled", async () => {

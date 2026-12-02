@@ -333,27 +333,34 @@ async function deliverWithRetries(webhook, payload, options = {}) {
 }
 
 /** Persist the final outcome of a delivery on the webhook document. */
-async function recordOutcome(emailId, outcome) {
+async function recordOutcome(webhook, outcome, kind) {
+  const query = { _id: webhook._id, url: webhook.url };
+  const summary = {
+    lastStatus: outcome.ok ? "success" : "failed",
+    lastError: outcome.ok ? null : "Webhook delivery failed",
+    lastAttempts: outcome.attempts,
+    lastDeliveryKind: kind,
+  };
   if (outcome.ok) {
     await getWebhooksCollection().updateOne(
-      { emailId },
-      { $set: { lastStatus: "success", lastError: null, lastDeliveredAt: new Date(), consecutiveFailures: 0 } }
+      query,
+      { $set: { ...summary, consecutiveFailures: 0 }, $currentDate: { lastAttemptAt: true, lastDeliveredAt: true } }
     );
     return;
   }
   // mongodb driver v6+: findOneAndUpdate resolves to the document itself.
   const updated = await getWebhooksCollection().findOneAndUpdate(
-    { emailId },
-    { $set: { lastStatus: "failed", lastError: outcome.error }, $inc: { consecutiveFailures: 1 } },
+    query,
+    { $set: summary, $currentDate: { lastAttemptAt: true }, $inc: { consecutiveFailures: 1 } },
     { returnDocument: "after" }
   );
   const failures = updated && (updated.consecutiveFailures ?? (updated.value && updated.value.consecutiveFailures));
   if (failures >= FAILURE_DISABLE_THRESHOLD) {
     await getWebhooksCollection().updateOne(
-      { emailId },
+      { ...query, consecutiveFailures: { $gte: FAILURE_DISABLE_THRESHOLD } },
       { $set: { enabled: false, disabledReason: "auto-disabled after repeated delivery failures" } }
     );
-    console.error(`Webhook for ${emailId} auto-disabled after ${failures} consecutive failures`);
+    console.error(`Webhook for ${webhook.emailId} auto-disabled after ${failures} consecutive failures`);
   }
 }
 
@@ -375,7 +382,7 @@ async function deliverForEmail(emailId, emailDoc, options = {}) {
       const target = process.env.LOG_LEVEL === "debug" ? emailId : `${String(emailId).slice(0, 3)}…`;
       console.error(`Webhook delivery failed for ${target} after ${outcome.attempts} attempts: ${outcome.error}`);
     }
-    await recordOutcome(emailId, outcome);
+    await recordOutcome(webhook, outcome, "email");
     return outcome;
   } catch (err) {
     // Absolutely never let webhook problems affect email ingestion.
@@ -399,7 +406,7 @@ async function sendTestDelivery(webhook, options = {}) {
     outcome = { ok: false, error: message, attempts: 1 };
   }
   try {
-    await recordOutcome(webhook.emailId, outcome);
+    await recordOutcome(webhook, outcome, "test");
   } catch (err) {
     console.error("Failed to record webhook test outcome:", err);
   }

@@ -9,8 +9,11 @@ const toResponse = (doc) => ({
   enabled: doc.enabled,
   hasSecret: Boolean(doc.secret),
   lastStatus: doc.lastStatus || null,
-  lastError: doc.lastError || null,
+  lastError: doc.lastStatus === "failed" ? "Webhook delivery failed" : null,
   lastDeliveredAt: doc.lastDeliveredAt || null,
+  lastAttemptAt: doc.lastAttemptAt || (doc.lastStatus === "success" ? doc.lastDeliveredAt : null) || null,
+  lastAttempts: doc.lastAttempts || null,
+  lastDeliveryKind: doc.lastDeliveryKind || null,
 });
 
 const webhookController = {
@@ -21,7 +24,7 @@ const webhookController = {
       if (!webhook) {
         return res.status(404).json({ message: "No webhook configured" });
       }
-      res.status(200).json(toResponse(webhook));
+      res.set("Cache-Control", "private, no-store").status(200).json(toResponse(webhook));
     } catch (error) {
       console.error("Error fetching webhook:", error);
       res.status(500).json({ message: "Internal server error" });
@@ -50,13 +53,21 @@ const webhookController = {
         },
       };
 
+      const unset = {};
+      if (existing && existing.url !== url) {
+        Object.assign(unset, {
+          lastStatus: "", lastError: "", lastDeliveredAt: "", lastAttemptAt: "", lastAttempts: "",
+          lastDeliveryKind: "", consecutiveFailures: "", disabledReason: "",
+        });
+      }
       // Secret semantics: omitted -> keep existing, empty string -> clear,
       // non-empty string -> replace.
       if (secret === "") {
-        update.$unset = { secret: "" };
+        unset.secret = "";
       } else if (typeof secret === "string") {
         set.secret = secret;
       }
+      if (Object.keys(unset).length) update.$unset = unset;
 
       await collection.updateOne({ emailId }, update, { upsert: true });
       const saved = await collection.findOne({ emailId });

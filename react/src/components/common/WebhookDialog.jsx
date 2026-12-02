@@ -7,7 +7,7 @@ import Switch from "../ui/Switch";
 import Spinner from "../ui/Spinner";
 import api, { isCanceled } from "../../api";
 import { useSnackbar } from "../../context/SnackbarContext";
-import { formatAbsoluteTime, formatRelativeTime } from "../../utils/time";
+import { formatAbsoluteTime } from "../../utils/time";
 
 const EMPTY_FORM = { url: "", secret: "", enabled: true };
 
@@ -38,9 +38,10 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
   const [configured, setConfigured] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [hasSecret, setHasSecret] = useState(false);
-  const [status, setStatus] = useState(null); // { lastStatus, lastError, lastDeliveredAt }
-  const [testResult, setTestResult] = useState(null); // { ok, status?, error? }
+  const [status, setStatus] = useState(null);
+  const [testResult, setTestResult] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
+  const endpoint = `/api/webhooks/${encodeURIComponent(emailId)}`;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -51,13 +52,13 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
     setUnavailable(false);
 
     api
-      .get(`/api/webhooks/${emailId}`, { signal: controller.signal })
-      .then((response) => {
-        const { url, enabled, hasSecret: secretSet, lastStatus, lastError, lastDeliveredAt } = response.data || {};
+      .get(endpoint, { signal: controller.signal })
+      .then(({ data }) => {
+        const { url, enabled, hasSecret: secretSet } = data || {};
         setConfigured(true);
         setForm({ url: url || "", secret: "", enabled: Boolean(enabled) });
         setHasSecret(Boolean(secretSet));
-        setStatus({ lastStatus, lastError, lastDeliveredAt });
+        setStatus(data);
         setLoading(false);
       })
       .catch((error) => {
@@ -75,7 +76,7 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
       });
 
     return () => controller.abort();
-  }, [open, emailId]);
+  }, [open, endpoint]);
 
   const handleSave = async () => {
     const url = form.url.trim();
@@ -88,7 +89,8 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
     try {
       const body = { url, enabled: form.enabled };
       if (form.secret) body.secret = form.secret;
-      await api.put(`/api/webhooks/${emailId}`, body);
+      const { data } = await api.put(endpoint, body);
+      setStatus(data);
       setConfigured(true);
       if (form.secret) setHasSecret(true);
       setForm((prev) => ({ ...prev, secret: "" }));
@@ -104,7 +106,7 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
   const handleDelete = async () => {
     setSaving(true);
     try {
-      await api.delete(`/api/webhooks/${emailId}`);
+      await api.delete(endpoint);
       setConfigured(false);
       setForm(EMPTY_FORM);
       setHasSecret(false);
@@ -123,10 +125,11 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
     setTesting(true);
     setTestResult(null);
     try {
-      const response = await api.post(`/api/webhooks/${emailId}/test`);
-      setTestResult(response.data || { ok: false, error: "No response" });
-    } catch (error) {
-      setTestResult({ ok: false, error: error.response?.data?.error || "Test request failed" });
+      const response = await api.post(`${endpoint}/test`);
+      setTestResult({ ok: response.data?.ok === true });
+      await api.get(endpoint).then(({ data }) => setStatus(data)).catch(() => {});
+    } catch {
+      setTestResult({ ok: false });
     } finally {
       setTesting(false);
     }
@@ -166,16 +169,25 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
 
           <Switch checked={form.enabled} onChange={(enabled) => setForm((prev) => ({ ...prev, enabled }))} label="Deliveries enabled" />
 
-          {status && (status.lastStatus != null || status.lastError || status.lastDeliveredAt) && (
+          {configured && (
             <div className="rounded-xl border border-hairline bg-raised px-3 py-2.5 text-xs text-muted">
-              <p className="font-medium text-ink">Last delivery</p>
-              {status.lastDeliveredAt && (
-                <p className="mt-1 tabular-nums" title={formatAbsoluteTime(status.lastDeliveredAt)}>
-                  {formatRelativeTime(status.lastDeliveredAt)}
-                </p>
+              <p className="font-medium text-ink">Last delivery attempt</p>
+              {status?.lastStatus ? (
+                <>
+                  <p className={`mt-1 font-medium ${status.lastStatus === "success" ? "text-success" : "text-danger"}`}>
+                    {status.lastStatus === "success" ? "Delivered" : "Failed"}
+                    {status.lastDeliveryKind === "test" && " · Test delivery"}
+                    {status.lastAttempts && ` · ${status.lastAttempts} ${status.lastAttempts === 1 ? "attempt" : "attempts"}`}
+                  </p>
+                  {status.lastAttemptAt && (
+                    <time className="mt-1 block tabular-nums" dateTime={status.lastAttemptAt}>
+                      {formatAbsoluteTime(status.lastAttemptAt)}
+                    </time>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1">No delivery attempts recorded yet.</p>
               )}
-              {status.lastStatus != null && <p className="mt-0.5 tabular-nums">HTTP {status.lastStatus}</p>}
-              {status.lastError && <p className="mt-0.5 break-words text-danger">{status.lastError}</p>}
             </div>
           )}
 
@@ -191,17 +203,13 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
               ) : (
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               )}
-              <span className="break-words">
-                {testResult.ok
-                  ? `Test delivery succeeded${testResult.status ? ` (HTTP ${testResult.status})` : ""}`
-                  : `Test failed${testResult.status ? ` (HTTP ${testResult.status})` : ""}${testResult.error ? `: ${testResult.error}` : ""}`}
-              </span>
+              <span>{testResult.ok ? "Test delivery succeeded" : "Test delivery failed"}</span>
             </div>
           )}
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             {configured ? (
-              <Button variant="dangerOutline" size="sm" onClick={handleDelete} disabled={saving}>
+              <Button variant="dangerOutline" size="sm" onClick={handleDelete} disabled={saving || testing}>
                 <Trash2 aria-hidden="true" className="h-4 w-4" />
                 Remove
               </Button>
@@ -209,11 +217,11 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
               <span />
             )}
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleTest} disabled={testing || !configured}>
+              <Button variant="outline" size="sm" onClick={handleTest} disabled={saving || testing || !configured}>
                 <Send aria-hidden="true" className="h-4 w-4" />
                 {testing ? "Testing…" : "Send test"}
               </Button>
-              <Button variant="primary" size="sm" onClick={handleSave} disabled={saving}>
+              <Button variant="primary" size="sm" onClick={handleSave} disabled={saving || testing}>
                 {saving ? "Saving…" : "Save"}
               </Button>
             </div>
