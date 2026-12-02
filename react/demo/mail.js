@@ -2,6 +2,7 @@ import fixtures from "./fixtures.json";
 import { adminInboxes } from "./admin";
 import { isPrivateMailbox } from "../src/utils/routes";
 import sampleFeed from "./sample-feed.xml?url&no-inline";
+import sampleImage from "./workshop-swatches.png?inline";
 
 const now = Date.now();
 const day = 86_400_000;
@@ -13,6 +14,8 @@ const access = new Map();
 const demoReaders = ["samdemo", "alexdemo"];
 const demoCode = "DEMO12345678901234567890";
 const domains = ["demo.example", "team.demo.example"];
+const sampleImageBase64 = sampleImage.split(",")[1];
+const sampleImageBytes = Uint8Array.from(atob(sampleImageBase64), char => char.charCodeAt(0));
 
 for (const { address, messages = [], role, expiresInDays } of [...fixtures.inboxes, ...adminInboxes]) {
   if (role) {
@@ -34,13 +37,22 @@ for (const { address, messages = [], role, expiresInDays } of [...fixtures.inbox
       if (element.localName === "meta") element.remove();
       else element.removeAttribute("href");
     });
+    const remote = template.content.querySelector('img[src="https://images.paperstreet.example/workshop-swatches.png"]');
+    remote?.removeAttribute("src");
+    for (const image of template.content.querySelectorAll('img[src^="cid:"]')) {
+      if (image.getAttribute("src") === "cid:workshop-swatches@paperstreet.example") image.src = sampleImage;
+      else image.removeAttribute("src");
+    }
+    const displayHtml = template.innerHTML;
+    if (remote) remote.src = sampleImage;
     return {
       ...mail,
       emailId: address,
       date,
       from,
       to,
-      html: template.innerHTML,
+      html: displayHtml,
+      demoImageHtml: remote ? template.innerHTML : undefined,
       htmlOriginal: html,
       headerLines: [
         { line: "From: " + from.text },
@@ -48,10 +60,13 @@ for (const { address, messages = [], role, expiresInDays } of [...fixtures.inbox
         { line: "Subject: " + message.subject },
         { line: "Date: " + new Date(date).toUTCString() },
       ],
-      attachments: files.map(({ content, ...file }) => {
+      attachments: files.map(({ content, demoSampleImage, ...file }) => {
         const directory = address + ":" + message._id;
-        attachments.set(`/api/attachment/${encodeURIComponent(directory)}/${encodeURIComponent(file.filename)}`, { ...file, content, address, id: message._id });
-        return { ...file, directory, size: new Blob([content]).size };
+        const blob = new Blob([demoSampleImage ? sampleImageBytes : content], { type: file.contentType });
+        const mimeBody = demoSampleImage ? sampleImageBase64.match(/.{1,76}/g).join("\r\n") : content;
+        const encoding = demoSampleImage ? "base64" : "8bit";
+        attachments.set(`/api/attachment/${encodeURIComponent(directory)}/${encodeURIComponent(file.filename)}`, { blob, mimeBody, encoding, address, id: message._id });
+        return { ...file, directory, size: blob.size };
       }),
     };
   }));
@@ -112,8 +127,8 @@ function rawMessage(message) {
   headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
   const parts = [`--${boundary}`, ...body];
   for (const file of message.attachments) {
-    const { content } = attachments.get(`/api/attachment/${encodeURIComponent(file.directory)}/${encodeURIComponent(file.filename)}`);
-    parts.push(`--${boundary}`, `Content-Type: ${file.contentType}`, `Content-Disposition: attachment; filename="${file.filename}"`, "Content-Transfer-Encoding: 8bit", "", content);
+    const { mimeBody, encoding } = attachments.get(`/api/attachment/${encodeURIComponent(file.directory)}/${encodeURIComponent(file.filename)}`);
+    parts.push(`--${boundary}`, `Content-Type: ${file.contentType}`, `Content-Disposition: attachment; filename="${file.filename}"`, `Content-Transfer-Encoding: ${encoding}`, "", mimeBody);
   }
   return [...headers, "", ...parts, `--${boundary}--`].join("\r\n");
 }
@@ -243,7 +258,7 @@ export async function mailRequest(method, path, body = {}, { params = {}, signal
     if (!file) fail(404, "Attachment unavailable.");
     requireMailbox(file.address);
     if (!mailboxes.get(file.address)?.some(message => message._id === file.id)) fail(404, "Attachment unavailable.");
-    return response(new Blob([file.content], { type: file.contentType }));
+    return response(file.blob);
   }
   if (!["emails-list", "emails", "email"].includes(endpoint)) return;
   const role = requireMailbox(address, (method === "delete" && action !== "labels") || action === "reply");

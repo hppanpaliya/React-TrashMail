@@ -68,6 +68,23 @@
           "receivedHoursAgo": 25,
           "visibleTo": ["spring-workshop-registration-and-logistics@paperstreet.example", "studio+classes@demo.example"],
           "text": "The updated schedule is ready for everyone coordinating the spring workshop."
+        },
+        {
+          "_id": "workshop-swatches",
+          "subject": "Color swatches for Saturday’s workshop",
+          "sender": "Paper Street Studio",
+          "senderAddress": "workshops@paperstreet.example",
+          "receivedHoursAgo": 13,
+          "text": "Our workshop palette uses linen, ochre, clay, and indigo. The full-size swatch sheet is attached.",
+          "html": "<div style=\"padding:16px;font-family:Arial,sans-serif;color:#28201b\"><h2>Saturday’s paper workshop</h2><p>Our palette uses linen, ochre, clay, and indigo.</p><p><img src=\"cid:workshop-swatches@paperstreet.example\" alt=\"Embedded swatch thumbnail\" width=\"160\" height=\"61\"></p><p><img src=\"https://images.paperstreet.example/workshop-swatches.png\" alt=\"Full workshop swatch sheet\" width=\"420\"></p><p><img src=\"cid:missing-layout@paperstreet.example\" alt=\"Workshop layout unavailable\"></p></div>",
+          "imageDetails": { "remote": true, "inline": 1, "unresolved": 1 },
+          "attachments": [
+            {
+              "filename": "workshop-swatches.png",
+              "contentType": "image/png",
+              "demoSampleImage": true
+            }
+          ]
         }
       ]
     },

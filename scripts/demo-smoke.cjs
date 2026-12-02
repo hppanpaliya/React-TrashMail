@@ -19,8 +19,9 @@ async function run() {
   const engine = process.argv[2] || "chromium";
   const browserType = { chromium, firefox }[engine];
   assert(browserType, "Choose chromium or firefox");
-  const [sample, empty] = fixtures.inboxes;
+  const [sample, empty, delivery] = fixtures.inboxes;
   const [receipt, plain, attached] = sample.messages;
+  const swatches = delivery.messages.find(message => message._id === "workshop-swatches");
   const server = createApp({ buildPath: path.join(root, "react/build") }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = "http://127.0.0.1:" + server.address().port;
@@ -111,6 +112,41 @@ async function run() {
     const download = await downloadEvent;
     assert.equal(download.suggestedFilename(), file.filename);
     assert.equal(await readFile(await download.path(), "utf8"), file.content);
+
+    await page.getByLabel("Open sample inbox").selectOption(delivery.address);
+    await inbox.getByRole("link").filter({ hasText: swatches.subject }).click();
+    const imageFrame = page.locator("iframe[title='Email content']");
+    const imageContent = imageFrame.contentFrame();
+    const thumbnail = imageContent.getByAltText("Embedded swatch thumbnail");
+    const fullSwatches = imageContent.getByAltText("Full workshop swatch sheet");
+    await page.getByText("Image details", { exact: true }).click();
+    await page.getByText("Remote images are blocked for privacy.").waitFor();
+    await page.getByText("1 CID image reference could not be resolved.").waitFor();
+    await page.getByText("1 embedded image is available.").waitFor();
+    assert.equal(await thumbnail.evaluate(async image => { await image.decode(); return image.naturalWidth; }), 420);
+    assert.equal(await fullSwatches.getAttribute("src"), null);
+    const checkDemoImagePolicy = async () => {
+      const source = await imageFrame.getAttribute("srcdoc");
+      assert.match(source, /img-src data:;/);
+      assert.doesNotMatch(source, /https?:\/\//);
+    };
+    await checkDemoImagePolicy();
+    await page.getByRole("button", { name: "Show remote images" }).click();
+    await imageContent.locator('img[alt="Full workshop swatch sheet"][src^="data:image/png;base64,"]').waitFor();
+    assert.equal(await fullSwatches.evaluate(async image => { await image.decode(); return image.naturalWidth; }), 420);
+    await checkDemoImagePolicy();
+    await page.getByRole("button", { name: "Hide remote images" }).click();
+    await imageContent.locator('img[alt="Full workshop swatch sheet"]:not([src])').waitFor({ state: "attached" });
+    await checkDemoImagePolicy();
+    await page.getByRole("button", { name: "Preview workshop-swatches.png" }).click();
+    const imagePreview = page.getByRole("dialog", { name: "workshop-swatches.png" });
+    assert.equal(await imagePreview.getByRole("img").evaluate(async image => { await image.decode(); return image.naturalWidth; }), 420);
+    const imageDownloadEvent = page.waitForEvent("download");
+    await imagePreview.getByRole("button", { name: "Download", exact: true }).click();
+    const imageDownload = await imageDownloadEvent;
+    assert.equal(imageDownload.suggestedFilename(), "workshop-swatches.png");
+    assert.deepEqual(await readFile(await imageDownload.path()), await readFile(path.join(root, "react/demo/workshop-swatches.png")));
+    await imagePreview.getByRole("button", { name: "Close" }).click();
 
     await page.getByLabel("Open sample inbox").selectOption(empty.address);
     await page.getByRole("heading", { name: empty.address, exact: true }).waitFor();

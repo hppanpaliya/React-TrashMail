@@ -112,6 +112,7 @@ const InboxEmail = () => {
   const emailAttachments = emailData?.attachments || [];
   const emailHeaders = emailData?.headerLines;
   const toHeader = emailData?.to?.text?.trim();
+  const demoImageHtml = demo && emailData?.demoImageHtml;
   const { compact, hasRemoteImages } = useMemo(
     () => inspectEmailDocument(emailData?.html, emailData?.imageDetails?.remote),
     [emailData?.html, emailData?.imageDetails?.remote],
@@ -309,11 +310,12 @@ const InboxEmail = () => {
               ) : (
                 <>
                   <div className="mb-2 flex flex-wrap justify-between gap-2">
-                    {hasRemoteImages && !demo && (
+                    {hasRemoteImages && (!demo || demoImageHtml) && (
                       <Button variant="outline" size="sm" onClick={() => setLoadRemote((value) => !value)}>
                         {t(loadRemote ? "Hide remote images" : "Show remote images")}
                       </Button>
                     )}
+                    {demoImageHtml && <span className="self-center text-xs text-muted">Demo loads a bundled image.</span>}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -336,7 +338,7 @@ const InboxEmail = () => {
                       )}
                       sandbox={demo ? "" : "allow-popups allow-popups-to-escape-sandbox"}
                       referrerPolicy="no-referrer"
-                      srcDoc={createEmailDocument(emailData.html, loadRemote)}
+                      srcDoc={createEmailDocument((loadRemote && demoImageHtml) || emailData.html, loadRemote && !demo)}
                     />
                   </div>
                 </>
