@@ -67,6 +67,17 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         console.error("Passkeys are unavailable: could not create passkey indexes:", indexErr.message);
       }
 
+      config.oidcIndexesReady = false;
+      try {
+        await db.collection("users").createIndex({
+          "ssoIdentity.issuer": 1, "ssoIdentity.subject": 1,
+        }, { unique: true, partialFilterExpression: { "ssoIdentity.subject": { $type: "string" } } });
+        await db.collection("ssoFlows").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+        config.oidcIndexesReady = true;
+      } catch (indexErr) {
+        console.error("Team SSO is unavailable: could not create identity indexes:", indexErr.message);
+      }
+
       // Idempotent inbound delivery: SMTP retries must not duplicate emails.
       // sparse so pre-existing documents without a dedupeKey are excluded.
       try {

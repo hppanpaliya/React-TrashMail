@@ -13,3 +13,24 @@ If a device is lost, sign in with your password or another passkey and select **
 Set `PASSKEY_ORIGIN` to one exact HTTPS origin where users open JSMails, such as `https://mail.example.com`, with no path or trailing slash. The origin hostname is the relying party ID. Every browser must use the configured origin. Development allows an exact `http://localhost` origin including its port, if any. Leave `PASSKEY_ORIGIN` unset to disable passkey enrollment and sign-in. Changing the hostname requires new passkeys.
 
 After building the React app and installing Chromium with Playwright, run `node scripts/passkey-smoke.cjs` from the repository root. The smoke test enrolls, signs in and revokes using a virtual authenticator and disposable local data.
+
+## Team SSO
+
+If your server offers **Team SSO**, first sign in to your JSMails account with your username and password. In **Settings → Team SSO**, select **Link team account** and sign in to your team's identity provider. Once linked, select **Sign in with team SSO** on the JSMails sign-in page.
+
+Team SSO uses your provider's issuer and permanent account ID. Each team identity links to one existing, invite-created JSMails account. To disconnect it, select **Unlink team account** in Settings. Unlinking ends sessions created with that team identity on their next authenticated request. You can still sign in with your password or another enrolled method.
+
+### Server configuration
+
+Register a confidential web client with one OpenID Connect issuer. Enable the authorization-code grant with PKCE S256, signed ID tokens and `client_secret_basic` token endpoint authentication. Use the callback URL `https://mail.example.com/api/auth/sso/callback`, replacing the origin with the exact HTTPS address where you host both the app and API.
+
+Set these values in the mailserver environment.
+
+| Variable | Value |
+| --- | --- |
+| `OIDC_ORIGIN` | The exact app origin, such as `https://mail.example.com`, without a path or trailing slash |
+| `OIDC_ISSUER` | The exact issuer from the provider's OpenID discovery metadata |
+| `OIDC_CLIENT_ID` | The client ID from the provider |
+| `OIDC_CLIENT_SECRET` | The confidential client secret, stored on the server |
+
+Leave the variables unset to keep team SSO disabled. If you change the issuer or client ID, users can sign in with their password and unlink the previous identity before linking a new one. The disposable provider tests run with `pnpm test --runInBand src/__tests__/integration/oidc.test.js` in `mailserver`.

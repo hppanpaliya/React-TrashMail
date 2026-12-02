@@ -38,6 +38,7 @@
     "mongodb": "^7.9.0",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.0",
+    "openid-client": "6.9.0",
     "parse5": "^8.1.1",
     "sanitize-html": "^2.18.2",
     "smtp-server": "^3.21.6",

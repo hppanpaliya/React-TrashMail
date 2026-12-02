@@ -136,7 +136,7 @@ const authController = {
 
       const user = await usersCollection.findOne(
         { _id: new ObjectId(req.user.id) },
-        { projection: { password: 0, passkeys: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } }
+        { projection: { password: 0, passkeys: 0, ssoIdentity: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } }
       );
 
       if (!user) {
@@ -170,7 +170,7 @@ const authController = {
       const sort = { [sortField]: sortOrder === "asc" ? 1 : -1 };
 
       const users = await usersCollection
-        .find(filter, { projection: { password: 0, passkeys: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } })
+        .find(filter, { projection: { password: 0, passkeys: 0, ssoIdentity: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } })
         .sort(sort)
         .skip(skip)
         .limit(limit)

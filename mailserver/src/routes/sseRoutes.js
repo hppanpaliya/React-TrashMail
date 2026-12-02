@@ -31,7 +31,7 @@ router.get("/sse/:emailId", sseLimiter, authMiddleware, validateEmailId, handleV
   const canReceive = isPrivateMailbox(emailId) ? async () => {
     if (tokenExpiry && tokenExpiry <= Date.now() / 1000) return false;
     const user = await getDB().collection("users").findOne(
-      { _id: new ObjectId(userId) }, { projection: { disabled: 1, allowedDomains: 1, "passkeys._id": 1 } }
+      { _id: new ObjectId(userId) }, { projection: { disabled: 1, allowedDomains: 1, "passkeys._id": 1, "ssoIdentity.id": 1, "ssoIdentity.issuer": 1, "ssoIdentity.clientId": 1 } }
     );
     return Boolean(user && hasCurrentCredential(req.sessionClaims, user) && await mailboxRole(emailId, user));
   } : undefined;

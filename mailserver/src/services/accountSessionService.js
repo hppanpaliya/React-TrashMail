@@ -9,8 +9,15 @@ function issueAccountToken(user, credential = {}) {
 }
 
 function hasCurrentCredential(claims, user) {
-  return !claims.passkey || (Boolean(config.passkeyOrigin) &&
-    user.passkeys?.some(({ _id }) => _id.toString() === claims.passkey));
+  if (claims.passkey) {
+    return Boolean(config.passkeyIndexesReady && config.passkeyOrigin) && user.passkeys?.some(({ _id }) => _id.toString() === claims.passkey);
+  }
+  if (claims.sso) {
+    const identity = user.ssoIdentity;
+    return Boolean(config.oidcIndexesReady && config.oidcOrigin && config.oidcClientSecret && identity?.id?.toString() === claims.sso &&
+      identity.issuer === config.oidcIssuer && identity.clientId === config.oidcClientId);
+  }
+  return true;
 }
 
 module.exports = { issueAccountToken, hasCurrentCredential };

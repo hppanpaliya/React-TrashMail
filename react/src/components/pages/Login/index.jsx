@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { LogIn, Eye, EyeOff, AlertCircle } from "lucide-react";
+import api from "../../../api";
 import { useAuth } from "../../../context/AuthContext";
 import { useAuthMethodConfig } from "../../../hooks/useAuthMethodConfig";
 import Input from "../../ui/Input";
@@ -16,6 +17,7 @@ const Login = () => {
   const [submitting, setSubmitting] = useState(false);
   const { login, loginWithPasskey } = useAuth();
   const passkeyConfig = useAuthMethodConfig("/api/auth/passkeys/config");
+  const ssoConfig = useAuthMethodConfig("/api/auth/sso/config");
   const reduceMotion = useReducedMotion();
 
   const signIn = async (action) => {
@@ -30,6 +32,16 @@ const Login = () => {
       setSubmitting(false);
     }
   };
+
+  const startSso = () => signIn(async () => {
+    try {
+      const { data } = await api.post("/api/auth/sso/login/start");
+      window.location.assign(data.redirectUrl);
+      return { success: true };
+    } catch (failure) {
+      return { success: false, message: failure.response?.data?.error || "Could not start team SSO. Try again or use your password." };
+    }
+  });
 
   return (
     <div className="mx-auto w-full max-w-sm px-4 pt-10 sm:pt-16">
@@ -96,6 +108,10 @@ const Login = () => {
         </form>
         {passkeyConfig?.enabled && window.PublicKeyCredential && (
           <Button disabled={submitting} className="mt-3 w-full" onClick={() => signIn(loginWithPasskey)}>Sign in with a passkey</Button>
+        )}
+
+        {ssoConfig?.enabled && (
+          <Button disabled={submitting} className="mt-3 w-full" onClick={startSso}>Sign in with team SSO</Button>
         )}
 
         <p className="mt-5 text-center text-[13px] text-muted">

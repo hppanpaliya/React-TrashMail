@@ -110,6 +110,7 @@ function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
 
   // Define routes
   app.use("/api/auth/passkeys", require("./routes/passkeyRoutes"));
+  app.use("/api/auth/sso", require("./routes/oidcRoutes"));
   app.use("/api/auth", authRoutes);
   app.use("/api/private-mailboxes", require("./routes/privateMailboxRoutes"));
   app.use("/api/pinned-inboxes", require("./routes/pinnedInboxRoutes"));

@@ -6,6 +6,7 @@ import InboxEmail from "./components/pages/InboxEmail";
 import InboxList from "./components/pages/InboxList";
 import AllEmailList from "./components/pages/AllEmailList";
 import Login from "./components/pages/Login";
+import SsoComplete from "./components/pages/Login/SsoComplete";
 import Signup from "./components/pages/Signup";
 import Settings from "./components/pages/Settings";
 
@@ -86,6 +87,7 @@ const MailRoutes = () => {
           </PublicOnlyRoute>
         }
       />
+      <Route path="/sso/complete" element={<SsoComplete />} />
       <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/integrations" element={<Navigate to="/settings" replace />} />
       <Route

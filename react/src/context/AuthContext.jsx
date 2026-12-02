@@ -123,12 +123,16 @@ export const AuthProvider = ({ children }) => {
     }
   }, [authenticate]);
 
+  const completeSsoLogin = useCallback(
+    () => authenticate("/api/auth/sso/login/finish", {}, "Team SSO could not be completed."), [authenticate]
+  );
+
   const signup = useCallback(
     (username, password, inviteCode) => authenticate("/api/auth/signup", { username, password, inviteCode }, "Signup failed"),
     [authenticate]
   );
 
-  const value = useMemo(() => ({ user, token, loading, login, loginWithPasskey, signup, logout, mailListHistory }), [user, token, loading, login, loginWithPasskey, signup, logout, mailListHistory]);
+  const value = useMemo(() => ({ user, token, loading, login, loginWithPasskey, completeSsoLogin, signup, logout, mailListHistory }), [user, token, loading, login, loginWithPasskey, completeSsoLogin, signup, logout, mailListHistory]);
 
   if (verificationFailed && token) {
     return <main className="mx-auto max-w-md px-5 py-12">

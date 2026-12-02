@@ -24,7 +24,7 @@ Baseline production release for this checklist is `ada8fc9`. “Live” means de
 | Persistent imports into account-owned test inboxes; selectable exports | Queued after ownership | Imports are private and do not deliver via SMTP or trigger notifications/webhooks. Confirm export boundaries and cleanup. |
 | Forwarding and replies | Forwarding implemented; replies in progress | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
 | IMAP access | Queued after ownership | Start with read-only mailbox listing and fetching, scoped revocable credentials, TLS, and a real client round trip. |
-| Passkeys and SSO | Passkeys implemented, SSO queued | The optional passkey flow supports enrollment, sign-in and revocation. An issuer-bound SSO link is the next identity increment. |
+| Passkeys and SSO | Implemented, operator opt-in | Passkeys support enrollment, sign-in and revocation. Team SSO links a verified issuer and subject to an existing account. Both retain password recovery. |
 | Localization, accessibility, rendering diagnostics and observability | Queued / partially verified | Define supported locales, test fallback and RTL, explain blocked vs missing images, measure actual delivery/cleanup lag and browser usability. |
 | Parallel GPT-6.2 Sol implementation, review, repository updates and rollout | Active delivery process | Agents work on separate branches. Integrate and test each feature, publish immutable releases and check the deployed routes before marking items live. |
 
@@ -96,7 +96,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 | Implemented / later | Import/export and attachment inspection | Settings accepts a bounded temporary .eml upload for a private preview. Raw .eml download is available in the reader. The inbox can export available raw mail from its latest 25 messages as a bounded mboxrd file. Persistent import into a private test inbox remains planned. |
 | Implemented | Saved views, message rules and labels | Named saved views are available for Inbox and All Mail. You can label messages privately and filter an inbox by exact label. Account-private rules apply labels to incoming messages based on sender or subject and offer a match preview. An explicit bulk apply labels matching recent mail and offers undo. |
 | Explore | Forwarding, replies, IMAP, browser extension and mobile share actions | Prioritize by user demand. Forwarding/reply needs sender verification, delivery feedback, quotas and abuse handling. Native clients need revocable credentials and explicit deletion semantics. |
-| Explore | Localization, passkeys and team SSO | Prioritize languages and authentication providers from actual users. Test fallback sign-in, recovery and invite behavior before rollout. |
+| Explore | Localization | Prioritize languages and terminology from actual users. Test locale fallback and right-to-left layout. |
 
 ## Delivery sequence for the remaining work
 
@@ -108,7 +108,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 | Ownership and teams | Add explicit ownership to newly created private inboxes, then grants and account-level preferences. | Inventory existing catch-all addresses. Preserve existing domain access until an operator deliberately migrates it. Exercise owner removal, shared reads, revocation and expiry. |
 | Retention and export | Let owners choose lifetimes within operator limits. Add export of selected messages with an explicit size cap. | One cutoff applies to browser, Watch, RSS and API access. Verify attachment cleanup, active connections and restore on a disposable installation. |
 | Mail clients and sending | Test a read-only external-client adapter. Design opt-in forwarding and replies after ownership and verified return addresses are available. | Credentials can be revoked individually. Verify destination ownership, loop suppression, rate limits, bounces and operator controls before enabling delivery. |
-| Platform and identity | Validate physical iPhone, Android and Watch flows; prioritize extension/share actions and localizations from those results. Add passkeys and SSO with recovery. | Test real permission prompts, locked-device notifications, sign-out, keyboard and screen reader use. For identity, verify recovery, unlinking and account isolation. |
+| Platform and identity | Validate physical iPhone, Android and Watch flows and real-device passkey prompts. Prioritize extension/share actions and localization from those results. | Test real permission prompts, locked-device notifications, sign-out, keyboard and screen reader use. For identity, verify recovery, unlinking and account isolation. |
 
 Independent work runs on separate branches. Merge the reviewed diffs against the same revision, run the combined frontend/backend suites and browser journey, then publish the image for both CPU architectures. The release check uses the deployed site and the previous container remains available for rollback.
 
