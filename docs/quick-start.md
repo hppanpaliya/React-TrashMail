@@ -14,6 +14,10 @@ Addresses on an allowed catch-all domain can be viewed by other accounts authori
 
 Set the search, read filter and sort order, then open **Saved views (this device)**, enter a name and choose **Save view**. Select a saved name to apply those settings and return to page one, or choose **Remove** to delete the preset. Each inbox and the administrator’s **All Mail** have separate saved views for your account. The browser stores view names and search text on this device. Clearing site data removes those views.
 
+## Export an inbox
+
+Choose **Export inbox as mbox** in the inbox header to download an mboxrd archive. The export considers the 25 most recently stored emails in that address. It skips messages whose original source is unavailable or whose encoded record would exceed the 10 MiB archive limit. The inbox reports the number skipped among those 25. Each exported record includes the original MIME content, with line endings converted to LF and mboxrd quoting added. The export preserves read status. Open the file in an mbox-compatible mail reader.
+
 ## Preview a test message
 
 Open **Settings → Test tools** and choose a local `.eml` file up to 1 MB. Administrators find **Test tools** in **Admin → Settings**. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.

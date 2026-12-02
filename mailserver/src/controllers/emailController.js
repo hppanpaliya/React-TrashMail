@@ -1,7 +1,8 @@
 const { getDB } = require("../db");
-const { ObjectId } = require("mongodb");
+const { Binary, ObjectId } = require("mongodb");
 const fs = require("fs");
 const path = require("path");
+const { finished } = require("node:stream/promises");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 const { attachmentsRoot } = require("../config/paths");
@@ -10,6 +11,25 @@ const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
 const clampLimit = (value) => Math.min(Math.max(parseInt(value) || 50, 1), 100);
+const EXPORT_MAX_BYTES = 10 * 1024 * 1024;
+let activeExports = 0;
+
+function rawBytes(raw) {
+  if (Buffer.isBuffer(raw)) return raw;
+  if (raw instanceof Binary) {
+    const bytes = raw.value();
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+  return null;
+}
+
+function mboxRecord(id, raw) {
+  const [weekday, day, month, year, time] = id.getTimestamp().toUTCString().replace(",", "").split(" ");
+  const separator = `From MAILER-DAEMON ${weekday} ${month} ${String(Number(day)).padStart(2, " ")} ${time} ${year}\n`;
+  // Latin-1 round-trips the raw MIME bytes while adding mboxrd quoting.
+  const body = raw.toString("latin1").replace(/\r\n/g, "\n").replace(/(^|\n)(>*From )/g, "$1>$2");
+  return Buffer.from(`${separator}${body}${body.endsWith("\n") ? "\n" : "\n\n"}`, "latin1");
+}
 
 // Build the MongoDB query fragment for the shared search/filter params.
 // search: case-insensitive substring match on subject, from.text and text body.
@@ -291,12 +311,10 @@ const emailController = {
         return res.status(404).json({ message: "No emails found for the provided email ID" });
       }
 
-      if (!email.raw) {
+      const rawBuffer = rawBytes(email.raw);
+      if (!rawBuffer) {
         return res.status(404).json({ message: "Raw source not available" });
       }
-
-      // BSON Binary exposes the bytes via .buffer
-      const rawBuffer = Buffer.isBuffer(email.raw) ? email.raw : Buffer.from(email.raw.buffer);
 
       // Build a safe download filename from the subject (fall back to the id).
       let baseName = typeof email.subject === "string" ? email.subject : "";
@@ -318,6 +336,62 @@ const emailController = {
     } catch (error) {
       console.error("Error retrieving raw email:", error);
       return res.status(500).json({ message: "Internal server error" });
+    }
+  },
+
+  exportInbox: async (req, res) => {
+    const { emailId } = req.params;
+    res.set("Cache-Control", "private, no-store");
+    if (activeExports >= 4) return res.set("Retry-After", "1").status(429).json({ message: "Too many active exports." });
+    activeExports++;
+    try {
+      const cursor = getDB()
+        .collection("emails")
+        .find({ emailId }, { projection: { raw: 1 }, maxTimeMS: 2000 })
+        .sort({ _id: -1 })
+        .limit(25)
+        .batchSize(1);
+      const records = [];
+      let skipped = 0;
+      let sizeLimited = 0;
+      let bytes = 0;
+      for await (const row of cursor) {
+        if (res.destroyed) return;
+        const raw = rawBytes(row.raw);
+        if (!raw?.length) {
+          skipped++;
+          continue;
+        }
+        const record = raw.length <= EXPORT_MAX_BYTES ? mboxRecord(row._id, raw) : null;
+        if (!record || bytes + record.length > EXPORT_MAX_BYTES) {
+          skipped++;
+          sizeLimited++;
+          continue;
+        }
+        records.push(record);
+        bytes += record.length;
+      }
+      if (!records.length) {
+        if (sizeLimited) return res.status(413).json({ message: "Available messages exceed the 10 MiB export limit." });
+        return res.status(404).json({ message: "No raw messages are available among the latest 25 emails." });
+      }
+
+      await auditService.logActivity(new ObjectId(req.user.id), "DOWNLOAD_MAILBOX", { emailId, count: records.length, skipped }, req.user.role);
+      res.append("Access-Control-Expose-Headers", "X-Exported-Messages, X-Skipped-Messages");
+      res.set({
+        "Content-Type": "application/mbox",
+        "Content-Disposition": 'attachment; filename="inbox.mbox"',
+        "X-Exported-Messages": String(records.length),
+        "X-Skipped-Messages": String(skipped),
+      });
+      res.send(Buffer.concat(records, bytes));
+      await finished(res, { cleanup: true });
+    } catch (error) {
+      if (res.destroyed) return;
+      console.error("Error exporting inbox:", error);
+      if (!res.headersSent) res.status(500).json({ message: "Could not export inbox." });
+    } finally {
+      activeExports--;
     }
   },
 

@@ -1,7 +1,7 @@
 import PushButton from "../../common/PushButton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Copy, QrCode, Trash2, Webhook, Watch } from "lucide-react";
+import { Copy, Download, QrCode, Trash2, Webhook, Watch } from "lucide-react";
 import SingleEmailItem from "../../common/SingleEmailItem";
 import InboxAccessButton from "../../common/InboxAccessButton";
 import ConfirmModal from "../../common/ConfirmModal";
@@ -22,8 +22,9 @@ import { openSSE } from "../../../sse";
 import useMailListState from "../../../hooks/useMailListState";
 import useUnreadTitle from "../../../hooks/useUnreadTitle";
 import { copyText } from "../../../utils/clipboard";
+import { downloadBlob } from "../../../utils/download";
 import { addRecentInbox } from "../../../utils/recentInboxes";
-import { inboxPath, watchPath } from "../../../utils/routes";
+import { inboxExportPath, inboxPath, watchPath } from "../../../utils/routes";
 
 const ITEMS_PER_PAGE = 50;
 
@@ -36,6 +37,7 @@ const EmailList = () => {
   const [openDeleteAllModal, setOpenDeleteAllModal] = useState(false);
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [openWebhookDialog, setOpenWebhookDialog] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [emailToDelete, setEmailToDelete] = useState(null);
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
@@ -214,6 +216,29 @@ const EmailList = () => {
     setLabelFilter("");
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const { data, headers } = await api.get(inboxExportPath(emailId), { responseType: "blob" });
+      downloadBlob(data, `${emailId}.mbox`);
+      const exported = Number(headers["x-exported-messages"]);
+      const skipped = Number(headers["x-skipped-messages"]);
+      if (skipped > 0) {
+        showSnackbar(
+          `Exported ${exported}. Skipped ${skipped} because raw source was unavailable or adding the message would exceed 10 MiB.`,
+          "info"
+        );
+      }
+    } catch (error) {
+      const status = error.response?.status;
+      if (status === 404) showSnackbar("No raw messages are available among the latest 25 emails.", "info");
+      else if (status === 413) showSnackbar("Available messages exceed the 10 MiB export limit.", "info");
+      else showSnackbar("Could not export inbox. Try again shortly.", "error");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handlePageChange = (value) => {
     setPage(value);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -245,6 +270,15 @@ const EmailList = () => {
             <Watch />
           </IconButton>
           <InboxAccessButton key={emailId} emailId={emailId} />
+          <IconButton
+            label={exporting ? "Exporting inbox" : "Export inbox as mbox"}
+            title="Export latest 25 emails as mbox (up to 10 MiB)"
+            size="sm"
+            disabled={exporting}
+            onClick={handleExport}
+          >
+            <Download />
+          </IconButton>
           <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
           </IconButton>

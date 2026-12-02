@@ -11,11 +11,12 @@ const canAccessEmailDomain = (emailId, user) => {
 };
 
 // Enhanced email validation middleware
-const validateEmailId = [
+const emailAddressParam = () =>
   param('emailId')
     .isEmail()
-    .withMessage('Invalid email format')
-    .normalizeEmail()
+    .withMessage('Invalid email format');
+const validateInboxDomain = (address) =>
+  address
     .isLength({ max: 254 })
     .withMessage('Email too long')
     .custom((value, { req }) => {
@@ -34,8 +35,9 @@ const validateEmailId = [
         throw new Error(`Email domain '${domain}' is not allowed for your account.`);
       }
       return true;
-    }),
-];
+    });
+const validateEmailId = [validateInboxDomain(emailAddressParam().normalizeEmail())];
+const validateExactEmailId = [validateInboxDomain(emailAddressParam().customSanitizer((value) => value.toLowerCase()))];
 
 const validateMongoId = [
   param('email_id')
@@ -155,6 +157,7 @@ const handleValidationErrors = (req, res, next) => {
 module.exports = {
   canAccessEmailDomain,
   validateEmailId,
+  validateExactEmailId,
   validateMongoId,
   validateSignup,
   validateLogin,

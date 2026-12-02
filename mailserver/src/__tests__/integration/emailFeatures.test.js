@@ -30,7 +30,7 @@ beforeAll(async () => {
     username: "featureuser",
     password: hashedPassword,
     role: "admin",
-    allowedDomains: ["myserver.pw", "example.com"],
+    allowedDomains: ["myserver.pw", "example.com", "gmail.com"],
     createdAt: new Date(),
   };
   const result = await db.collection("users").insertOne(testUser);
@@ -297,6 +297,67 @@ describe("GET /api/email/:emailId/:email_id/raw", () => {
 
     expect(response.status).toBe(200);
     expect(response.body[0].raw).toBeUndefined();
+  });
+});
+
+describe("GET /api/emails/:emailId/export", () => {
+  const exportPath = (emailId) => `/api/emails/${encodeURIComponent(emailId)}/export`;
+  const download = (emailId) =>
+    request(app)
+      .get(exportPath(emailId))
+      .set("Authorization", `Bearer ${authToken}`)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => callback(null, Buffer.concat(chunks)));
+      });
+
+  test("exports only the latest exact-inbox messages and round-trips mboxrd escaping and bytes", async () => {
+    const emailId = "mbox.test+case@gmail.com";
+    const emails = getDB().collection("emails");
+    const first = "Subject: Escaping\r\n\r\nFrom first\r\n>From second\r\n>>From third\r\n\xff\r\n";
+    const second = "Subject: Newest\r\n\r\nNo final newline";
+    const raw = (text) => new Binary(Buffer.from(text, "latin1"));
+    await emails.insertMany([
+      { emailId, raw: raw("Too old") },
+      ...Array.from({ length: 23 }, () => ({ emailId, readStatus: false })),
+      { emailId, raw: raw(first), readStatus: false },
+      { emailId, raw: raw(second), readStatus: false },
+      { emailId: "mboxtest@gmail.com", raw: raw("Different address") },
+    ]);
+    await request(app).get(exportPath(emailId)).expect(401);
+    await download("someone@other.example").expect(400);
+    const response = await download(emailId).expect(200);
+    expect(response.headers["content-type"]).toMatch(/^application\/mbox/);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.headers["content-disposition"]).toContain(".mbox");
+    expect(response.headers["x-exported-messages"]).toBe("2");
+    expect(response.headers["x-skipped-messages"]).toBe("23");
+    const mbox = response.body.toString("latin1");
+    expect(mbox).toContain("\n>From first\n>>From second\n>>>From third\n");
+    const recovered = mbox
+      .split(/^From MAILER-DAEMON [^\n]+\n/gm)
+      .slice(1)
+      .map((record) => record.slice(0, -1).replace(/(^|\n)>(>*From )/g, "$1$2"));
+    expect(recovered).toEqual([second.replace(/\r\n/g, "\n") + "\n", first.replace(/\r\n/g, "\n")]);
+    expect(await emails.countDocuments({ emailId, readStatus: true })).toBe(0);
+  });
+
+  test("enforces the archive byte cap and handles unavailable raw source", async () => {
+    const emailId = "bulk-export@myserver.pw";
+    await download(emailId).expect(404);
+    const emails = getDB().collection("emails");
+    const payload = new Binary(Buffer.alloc(5 * 1024 * 1024, "x"));
+    await emails.insertMany([{ emailId, raw: payload }, { emailId, raw: payload }]);
+    const response = await download(emailId).expect(200);
+    expect(response.headers["x-exported-messages"]).toBe("1");
+    expect(response.headers["x-skipped-messages"]).toBe("1");
+    expect(response.body.length).toBeLessThanOrEqual(10 * 1024 * 1024);
+
+    const tooLarge = "bulk-export-oversize@myserver.pw";
+    await emails.insertOne({ emailId: tooLarge, raw: new Binary(Buffer.alloc(10 * 1024 * 1024, "x")) });
+    await download(tooLarge).expect(413);
   });
 });
 

@@ -1,7 +1,14 @@
 const express = require("express");
 const { emailController } = require("../controllers/emailController");
 const { configController } = require("../controllers/configController");
-const { validateEmailId, validateMongoId, sanitizeInput, emailAccessLimit, handleValidationErrors } = require("../middleware/validationMiddleware");
+const {
+  validateEmailId,
+  validateExactEmailId,
+  validateMongoId,
+  sanitizeInput,
+  emailAccessLimit,
+  handleValidationErrors,
+} = require("../middleware/validationMiddleware");
 const { authMiddleware, checkRole } = require("../middleware/authMiddleware");
 const { updateLabels } = require("../services/messageLabelService");
 
@@ -23,6 +30,7 @@ router.get("/emails-list/:emailId/unread-count", emailAccessLimit, validateEmail
 
 // Delete ALL emails (and attachment folders) for an inbox
 router.delete("/emails/:emailId", emailAccessLimit, validateEmailId, handleValidationErrors, emailController.deleteAllEmails);
+router.get("/emails/:emailId/export", emailAccessLimit, validateExactEmailId, handleValidationErrors, emailController.exportInbox);
 
 // Admin only: Get all emails in the system
 router.get("/all-emails", checkRole(["admin"]), emailAccessLimit, emailController.getAllEmails);
