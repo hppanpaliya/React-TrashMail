@@ -129,7 +129,7 @@ export default function EmlPreview() {
         <h3 className="font-semibold text-ink">{t("Preview an .eml file")}</h3>
         <p className="mt-1 text-sm text-muted">
           {demo ? "Preview a test message up to 1 MB in this browser. Saved previews are available in the test inbox for this demo session."
-            : "Upload a test message up to 1 MB to this JSMails instance for a temporary preview. JSMails blocks remote images. Save a preview to keep it in your test inbox for seven days."}
+            : "Upload a test message up to 1 MB to this React Trash Mail instance for a temporary preview. React Trash Mail blocks remote images. Save a preview to keep it in your test inbox for seven days."}
         </p>
         <form className="mt-4 grid gap-3" onSubmit={previewFile} onReset={clearPreview}>
           <Input

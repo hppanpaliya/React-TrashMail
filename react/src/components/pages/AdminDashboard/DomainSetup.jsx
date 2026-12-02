@@ -90,10 +90,10 @@ export default function DomainSetup() {
               hostname. Use priority 10 for a single server.
             </li>
             <li>
-              Give the SMTP hostname an A or AAAA record. Route public TCP port 25 to the JSMails receiver, which listens on port {settings.smtpPort}{" "}
+              Give the SMTP hostname an A or AAAA record. Route public TCP port 25 to the React Trash Mail receiver, which listens on port {settings.smtpPort}{" "}
               on this installation.
             </li>
-            <li>Send a message from an external mailbox and confirm that it arrives in JSMails.</li>
+            <li>Send a message from an external mailbox and confirm that it arrives in React Trash Mail.</li>
           </ol>
           <div role="status" className="mt-3 text-sm text-muted">
             {checking && <p>Checking MX records for {domain}…</p>}

@@ -19,7 +19,7 @@ function ShowcaseControls() {
   return (
     <section aria-label="Demo controls" className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-hairline pb-3 text-sm">
       <div>
-        <strong className="text-ink">JSMails demo</strong>
+        <strong className="text-ink">React Trash Mail demo</strong>
         <p className="mt-0.5 text-xs text-muted">Fictional workspace. Changes reset on reload.</p>
       </div>
       <label className="flex items-center gap-2 text-muted">

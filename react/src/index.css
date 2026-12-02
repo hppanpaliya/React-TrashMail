@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------------------------------------------------------------------------
-   TrashMail design tokens
+   React Trash Mail design tokens
    Neutral monochrome: background layers (base / raised / overlay), hairline
    borders, single blue accent, semantic colors. Values swap per theme.
 --------------------------------------------------------------------------- */

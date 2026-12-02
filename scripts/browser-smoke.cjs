@@ -75,6 +75,8 @@ async function run() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(origin);
+    await page.getByRole("link", { name: "React Trash Mail", exact: true }).waitFor();
+    assert.equal(await page.title(), "React Trash Mail");
     await signIn(page);
     await page.getByRole("heading", { name: "Create an address" }).waitFor();
     assert(await page.getByLabel("Username").inputValue(), "Fresh login should have an address ready to copy");
@@ -261,6 +263,7 @@ async function run() {
       await context.setOffline(true);
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.getByRole("heading", { name: "You’re offline" }).waitFor();
+      assert.equal(await page.title(), "React Trash Mail offline");
     }
     assert.deepEqual(errors, []);
     console.log("PASS " + engine + ": login, SMTP delivery, responsive reader, message labels, All Mail, script-free Watch, Settings, .eml preview and native sharing");

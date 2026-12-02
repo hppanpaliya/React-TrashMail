@@ -27,7 +27,7 @@ export default {
   "Already have an account?": "¿Ya tienes una cuenta?",
   "Try the demo": "Probar la demostración",
   "Create Account": "Crear una cuenta",
-  "Join TrashMail with your invite code": "Únete a TrashMail con tu código de invitación",
+  "Join React Trash Mail with your invite code": "Únete a React Trash Mail con tu código de invitación",
   "Creating account…": "Creando la cuenta…",
   "Invite Code": "Código de invitación",
   "Invalid Credentials": "Nombre de usuario o contraseña incorrectos",

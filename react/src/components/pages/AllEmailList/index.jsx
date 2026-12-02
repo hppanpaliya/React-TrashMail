@@ -42,7 +42,7 @@ const AllEmailList = () => {
   }, [emailData]);
 
   const unreadCount = emailData.filter((email) => !email.readStatus).length;
-  useUnreadTitle(unreadCount, demo ? "JSMails demo" : undefined);
+  useUnreadTitle(unreadCount, demo ? "React Trash Mail demo" : undefined);
 
   // Query signature: a query change while on page > 1 resets the page first
   // and skips the fetch for the stale page, so exactly one request fires.

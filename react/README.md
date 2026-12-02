@@ -1,8 +1,8 @@
-# TrashMail Frontend
+# React Trash Mail Frontend
 
-[Try the full JSMails demo](https://jsmails.com/demo/) · [Open Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [Edit demo fixtures](../docs/static-demo.md)
+[Try the full React Trash Mail demo](https://jsmails.com/demo/) · [Open Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [Edit demo fixtures](../docs/static-demo.md)
 
-React frontend for the TrashMail disposable-email application.
+React frontend for the React Trash Mail disposable-email application.
 
 ## Stack
 

@@ -20,7 +20,7 @@ export const Backdrop = () => (
 
 const Wordmark = ({ className }) => (
   <Link to="/" className={cx("font-display text-2xl font-bold leading-none text-ink focus-ring rounded-md", className)}>
-    TrashMail
+    React Trash Mail
   </Link>
 );
 
@@ -114,7 +114,7 @@ const AppShell = ({ children, onOpenPalette }) => {
       {/* Desktop nav rail */}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-56 flex-col border-e border-hairline bg-raised/60 backdrop-blur-xl md:flex">
         <div className="px-5 pb-2 pt-5">
-          <Wordmark />
+          <Wordmark className="text-xl" />
         </div>
         <nav aria-label={t("Primary")} className="flex flex-1 flex-col gap-1 px-3 pt-4">
           {nav.map((item) => (

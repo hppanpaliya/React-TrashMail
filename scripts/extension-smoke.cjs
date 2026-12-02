@@ -16,11 +16,13 @@ async function run() {
   try {
     const page = context.pages()[0];
     await page.goto("chrome://extensions");
-    const extensionId = await page.locator("extensions-item").filter({ hasText: "JSMails" }).getAttribute("id");
+    const extensionId = await page.locator("extensions-item").filter({ hasText: "React Trash Mail" }).getAttribute("id");
     const popupUrl = "chrome-extension://" + extensionId + "/popup.html";
     await page.goto(popupUrl);
+    assert.equal(await page.title(), "React Trash Mail");
+    await page.getByRole("heading", { name: "React Trash Mail", exact: true }).waitFor();
 
-    const site = page.getByLabel("JSMails site URL");
+    const site = page.getByLabel("React Trash Mail site URL");
     const mailDomain = page.getByLabel("Mail domain");
     const generate = page.getByRole("button", { name: "Generate address" });
     const address = page.getByLabel("Disposable address");

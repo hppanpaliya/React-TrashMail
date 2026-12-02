@@ -56,7 +56,7 @@ const Signup = () => {
             <UserPlus aria-hidden="true" className="h-5 w-5" />
           </div>
           <h1 className="mt-4 text-xl font-semibold text-ink">{t("Create Account")}</h1>
-          <p className="mt-1 text-[13px] text-muted">{t("Join TrashMail with your invite code")}</p>
+          <p className="mt-1 text-[13px] text-muted">{t("Join React Trash Mail with your invite code")}</p>
         </div>
 
         {error && (

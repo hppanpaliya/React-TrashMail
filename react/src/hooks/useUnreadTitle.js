@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const BASE_TITLE = "TrashMail";
+const BASE_TITLE = "React Trash Mail";
 
 // Reflect an unread count in the document title while mounted,
 // restoring the base title on unmount.

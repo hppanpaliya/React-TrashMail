@@ -113,7 +113,7 @@ export default function ClientExamples() {
                 <img src={icon} alt="" width="24" height="24" className="mt-0.5 rounded" />
                 <div>
                   <p className="font-medium text-ink">New mail</p>
-                  <p>Open JSMails to read your message.</p>
+                  <p>Open React Trash Mail to read your message.</p>
                   <Link className={exampleLink} to={messagePath}>Open sample message</Link>
                 </div>
               </div>

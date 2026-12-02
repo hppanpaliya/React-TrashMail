@@ -70,6 +70,8 @@ async function run() {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url);
     await page.getByRole("heading", { name: "All Mail", exact: true }).waitFor();
+    await page.getByText("React Trash Mail demo", { exact: true }).waitFor();
+    assert.match(await page.title(), /^(?:\(\d+\) )?React Trash Mail demo$/);
     await page.getByLabel("View as").selectOption("member");
     await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     assert.equal(await page.getByRole("link", { name: "Admin", exact: true }).count(), 0);

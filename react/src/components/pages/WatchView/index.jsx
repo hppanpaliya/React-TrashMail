@@ -135,7 +135,7 @@ const WatchView = () => {
   if (authLoading) {
     content = <CenteredNote>Loading…</CenteredNote>;
   } else if (!token) {
-    content = <CenteredNote>Open TrashMail on your phone to sign in first.</CenteredNote>;
+    content = <CenteredNote>Open React Trash Mail on your phone to sign in first.</CenteredNote>;
   } else if (!emailId) {
     const recent = getRecentInboxes();
     content = (
@@ -214,7 +214,7 @@ const WatchView = () => {
           </TapRow>
         ) : (
           <Link to="/" className="flex min-h-11 w-full items-center px-3 text-[12px] font-semibold text-accent focus-ring">
-            TrashMail
+            React Trash Mail
           </Link>
         )}
       </header>

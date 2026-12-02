@@ -43,6 +43,8 @@ async function run() {
 
     const page = await browser.newPage({ locale: "es-MX", viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(10_000);
+    await page.goto(`${origin}/signup`);
+    await page.getByText("Únete a React Trash Mail con tu código de invitación", { exact: true }).waitFor();
     await page.goto(`${origin}/login`);
     await page.getByRole("heading", { name: "Te damos la bienvenida" }).waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), "es");

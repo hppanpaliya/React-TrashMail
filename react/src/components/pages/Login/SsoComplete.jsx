@@ -18,7 +18,7 @@ export default function SsoComplete() {
     async function finish() {
       if (isLink) {
         if (!token) {
-          setError("Sign in to JSMails before linking your team account.");
+          setError("Sign in to React Trash Mail before linking your team account.");
           return;
         }
         await api.post("/api/auth/sso/link/finish");
@@ -26,7 +26,7 @@ export default function SsoComplete() {
         return;
       }
       if (token) {
-        setError("You are already signed in to JSMails.");
+        setError("You are already signed in to React Trash Mail.");
         return;
       }
       const result = await completeSsoLogin();

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>JSMails demo inbox</title>
+    <title>React Trash Mail demo inbox</title>
     <description>Fictional message subjects and senders from the browser demo.</description>
     <link>https://demo.example/</link>
     <item>

@@ -174,7 +174,7 @@ export const SettingsSections = () => {
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         {!config && !error && <p className="text-sm text-muted" role="status">{t("Loading integration settings…")}</p>}
         {config && !config.mcpUrl && (
-          <p className={`${cardClass} text-sm text-muted`}>This JSMails instance has disabled MCP and API access.</p>
+          <p className={`${cardClass} text-sm text-muted`}>This React Trash Mail instance has disabled MCP and API access.</p>
         )}
         {config?.imap && !loading && token && <ImapSettings key={token} server={config.imap} />}
         {config?.mcpUrl && (

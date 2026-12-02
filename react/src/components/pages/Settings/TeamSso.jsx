@@ -52,7 +52,7 @@ function TeamSsoManager() {
     <section className="mt-8 grid gap-4" aria-labelledby="team-sso-heading">
       <h2 id="team-sso-heading" className="text-xl font-semibold text-ink">Team SSO</h2>
       <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
-        <p className="text-sm text-muted">Link your team account to sign in with your team’s identity provider. Your JSMails password remains available for recovery.</p>
+        <p className="text-sm text-muted">Link your team account to sign in with your team’s identity provider. Your React Trash Mail password remains available for recovery.</p>
         {identity?.linked && <p className="mt-3 text-sm text-ink">Team account linked {new Date(identity.linkedAt).toLocaleDateString()}.</p>}
         {identity?.stale && <p className="mt-3 text-sm text-muted">Your server’s SSO configuration changed. Unlink your team account to link it again.</p>}
         {identity && (
