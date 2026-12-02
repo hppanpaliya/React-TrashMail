@@ -23,7 +23,7 @@ RUN corepack enable
 #  — pnpm 11 ignores non-auth settings in .npmrc)
 WORKDIR /React-TrashMail/mailserver
 COPY mailserver/package.json mailserver/pnpm-lock.yaml mailserver/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --prod --frozen-lockfile
 
 # ---------- Copy app source ----------
 # Mailserver source

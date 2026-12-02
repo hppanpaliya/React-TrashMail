@@ -27,7 +27,7 @@ RUN pnpm install --frozen-lockfile
 # Copy and install mailserver deps
 COPY mailserver/package.json mailserver/pnpm-lock.yaml mailserver/pnpm-workspace.yaml /React-TrashMail/mailserver/
 WORKDIR /React-TrashMail/mailserver
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --prod --frozen-lockfile
 
 # Copy application code (Vite builds from index.html + vite.config.js at the react root)
 COPY react/src /React-TrashMail/react/src
