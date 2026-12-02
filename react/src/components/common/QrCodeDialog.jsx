@@ -1,41 +1,62 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useState } from "react";
+import api, { serviceUrl } from "../../api";
+import { useSnackbar } from "../../context/SnackbarContext";
+import { copyText } from "../../utils/clipboard";
+import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import Switch from "../ui/Switch";
-import { watchPath } from "../../utils/routes";
+import MailQrCode from "./MailQrCode";
 
-const QRCodeSVG = lazy(() => import("qrcode.react").then(module => ({ default: module.QRCodeSVG })));
-
-// QR code for an email address, scannable on a phone.
-// Optionally encodes the /watch/:emailId URL instead — handy for opening
-// the ultra-compact watch view on a wearable or another device.
-const QrCodeDialog = ({ open, onClose, value, title = "Scan email address" }) => {
+function OpenQrCodeDialog({ onClose, value, title }) {
   const [watchMode, setWatchMode] = useState(false);
+  const [pairing, setPairing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const showSnackbar = useSnackbar();
 
-  // Reset the toggle whenever the dialog opens or the target value changes,
-  // so a mode chosen for one email never leaks to the next.
-  useEffect(() => {
-    setWatchMode(false);
-  }, [open, value]);
+  const createPairing = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    setPairing(null);
+    try {
+      const { data } = await api.post("/api/inbox-access/" + encodeURIComponent(value), { kind: "pairing" });
+      setPairing({ url: serviceUrl(data.pairingPath), expiresAt: data.expiresAt });
+    } catch { setError(true); }
+    finally { setBusy(false); }
+  };
 
-  const isAddress = typeof value === "string" && value.includes("@");
-  const showWatchMode = watchMode && isAddress;
-  const encoded = showWatchMode ? `${window.location.origin}${watchPath(value)}` : value || "";
+  const toggle = (on) => {
+    setWatchMode(on);
+    if (on && (!pairing || Date.parse(pairing.expiresAt) <= Date.now())) createPairing();
+  };
 
+  const encoded = watchMode ? pairing?.url : value;
   return (
-    <Dialog open={open} onClose={onClose} title={showWatchMode ? "Scan to open watch view" : title} maxWidth="max-w-xs">
+    <Dialog open onClose={onClose} title={watchMode ? "Pair a watch" : title} maxWidth="max-w-xs">
       <div className="flex flex-col items-center gap-4 pt-1">
-        <div className="rounded-2xl bg-white p-3 leading-none shadow-card">
-          <Suspense fallback={<div className="h-52 w-52" role="status" aria-label="Loading QR code" />}>
-            <QRCodeSVG value={encoded} size={208} bgColor="#ffffff" fgColor="#000000" marginSize={1} />
-          </Suspense>
-        </div>
-        <p className="max-w-full break-all text-center text-xs text-muted">{encoded}</p>
-        {isAddress && (
-          <Switch checked={watchMode} onChange={setWatchMode} label={<span className="text-[13px] text-muted">Encode watch view link</span>} />
-        )}
+        {encoded && <MailQrCode value={encoded} label={watchMode ? "Watch pairing QR code" : "Email address QR code"} />}
+        {watchMode ? (
+          <>
+            {busy && <p role="status">Creating pairing link…</p>}
+            {error && <p role="alert">Could not create a pairing link.</p>}
+            {pairing && <>
+              <a href={pairing.url} rel="noreferrer" target="_blank" className="break-all text-xs text-accent underline">{pairing.url}</a>
+              <p className="text-center text-xs text-muted">Scan or open this link and tap Pair watch. One use, valid until {new Date(pairing.expiresAt).toLocaleTimeString()}.</p>
+              <Button size="sm" onClick={async () => {
+                const copied = await copyText(pairing.url);
+                showSnackbar(copied ? "Pairing link copied" : "Could not copy link", copied ? "success" : "error");
+              }}>Copy pairing link</Button>
+            </>}
+            {(error || pairing) && <Button variant="ghost" size="sm" onClick={createPairing}>Create another link</Button>}
+          </>
+        ) : <p className="max-w-full break-all text-center text-xs text-muted">{value}</p>}
+        {value?.includes("@") && <Switch checked={watchMode} onChange={toggle} label="Include Watch pairing link" />}
       </div>
     </Dialog>
   );
-};
+}
 
-export default QrCodeDialog;
+export default function QrCodeDialog({ open, value, title = "Scan email address", onClose }) {
+  return open ? <OpenQrCodeDialog key={value} value={value} title={title} onClose={onClose} /> : null;
+}

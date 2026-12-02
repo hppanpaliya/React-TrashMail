@@ -55,4 +55,6 @@ api.interceptors.response.use(
 // True when a request was canceled via AbortController — not a real error.
 export const isCanceled = (error) => axios.isCancel(error) || error?.code === "ERR_CANCELED" || error?.name === "CanceledError";
 
+export const serviceUrl = (path) => new URL(path, new URL(api.defaults.baseURL || "/", window.location.href)).href;
+
 export default api;

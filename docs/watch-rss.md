@@ -4,7 +4,7 @@ Open a signed-in inbox and choose **Watch & RSS access** in the inbox header. Ea
 
 ## Pair a watch
 
-1. Choose **Create pairing code** and copy the pairing link. Open the link in the watch browser and tap **Pair watch**. To enter the code manually, open `/watch` on the watch.
+1. Choose **Create pairing code** and scan the QR or copy the pairing link. You can also open **Show QR code** on the inbox or address screen and turn on **Include Watch pairing link**. Both the Watch QR and its URL contain the one-time code. Open the link in the watch browser and tap **Pair watch**. To enter the code manually, open `/watch` on the watch.
 2. Use the link or code within 10 minutes. It can pair one browser. The browser keeps a read-only session for 30 days. Pairing another inbox in the same browser switches which inbox it shows.
 3. Use **Refresh**, **Older**, or **Newer** to move through the inbox. Open a message to see its plain text and any likely verification code. Reading messages this way leaves their read status untouched.
 

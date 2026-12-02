@@ -12,7 +12,6 @@ import { TableSearch, formatDate } from "./shared";
 
 const logColumns = [
   { id: "timestamp", label: "Time", sortable: true, format: formatDate },
-  { id: "userId", label: "User ID", sortable: true },
   {
     id: "role",
     label: "Role",
@@ -20,7 +19,14 @@ const logColumns = [
     format: (value) => <Chip tone={value === "admin" ? "accent" : "neutral"}>{value}</Chip>,
   },
   { id: "action", label: "Action", sortable: true },
-  { id: "details", label: "Details", format: (value) => <span className="break-all font-mono text-[11px]">{JSON.stringify(value)}</span> },
+  {
+    id: "details",
+    label: "Details",
+    format: (value) => {
+      const text = JSON.stringify(value, (key, item) => key === "userId" || key === "targetUserId" ? undefined : item);
+      return <span className="break-all font-mono text-[11px]">{text && text !== "{}" ? text : "—"}</span>;
+    },
+  },
 ];
 
 const AuditLogsTab = ({ subscribeSSE }) => {

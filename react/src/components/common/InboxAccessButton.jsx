@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Rss } from "lucide-react";
-import api, { isCanceled } from "../../api";
+import api, { isCanceled, serviceUrl } from "../../api";
 import { useSnackbar } from "../../context/SnackbarContext";
 import { copyText } from "../../utils/clipboard";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import IconButton from "../ui/IconButton";
 import Input from "../ui/Input";
+import MailQrCode from "./MailQrCode";
 
 const labels = { pairing: "Pairing code", watch: "Paired watch", rss: "Private RSS feed" };
-const serviceUrl = (path) => new URL(path, new URL(api.defaults.baseURL || "/", window.location.href)).href;
+
 
 const InboxAccessDialog = ({ onClose, emailId }) => {
   const showSnackbar = useSnackbar();
@@ -66,7 +67,7 @@ const InboxAccessDialog = ({ onClose, emailId }) => {
     <Dialog open onClose={onClose} title="Watch & RSS access">
       <div className="flex max-h-[65dvh] flex-col gap-4 overflow-y-auto text-sm text-muted">
         <p>Use a pairing code to open this inbox on a watch. Subscribe to a private RSS link to receive new message subjects and senders.</p>
-        <a href={serviceUrl("/watch")} target="_blank" rel="noreferrer" className="self-start text-accent underline">Open watch pairing page</a>
+
         {error && <p role="alert" className="text-danger">{error}</p>}
         {!grants && !error && <p role="status">Loading access…</p>}
         {grants && (
@@ -77,6 +78,10 @@ const InboxAccessDialog = ({ onClose, emailId }) => {
         )}
         {secret && (
           <div className="flex flex-col gap-2 rounded-lg border border-hairline p-3">
+            {pairingUrl && <>
+              <MailQrCode value={pairingUrl} label="Watch pairing QR code" />
+              <a href={pairingUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline">Open Watch pairing link</a>
+            </>}
             <Input label={created.code ? "One-time pairing code" : "Private RSS URL"} readOnly value={secret} onFocus={(event) => event.target.select()} />
             <p>{created.code ? "Open the pairing link or enter the code on your watch within 10 minutes." : "Anyone with this URL can read the feed until it expires or you revoke it."}</p>
             <div className="flex flex-wrap gap-2">
