@@ -1,5 +1,22 @@
 # JSMails product and release plan
 
+## Current to-do list
+
+Release candidate `6bcbff4`. The feature matrix below retains the original requests and links to each implementation.
+
+- [x] Publish the static demo with fictional populated and empty inboxes. Check both with production API traffic blocked and inspect Mobile Safari in the iPhone simulator.
+- [x] Refresh both application dependency trees, lockfiles and build tooling. Record the versions still held by the existing release-age policy.
+- [x] Implement private ownership, sharing, expiration, rules with undo, selected export and isolated test imports. Verify account isolation and retention before cleanup.
+- [x] Implement opt-in forwarding and replies, IMAP, passkeys, team SSO and the browser extension. Exercise local client/relay/identity-provider fixtures.
+- [x] Implement webhook replay, image diagnostics, notification self-test, account theme sync, core Spanish controls and admin health measurements.
+- [x] Run the combined CI test job, including browser, passkey and demo checks.
+- [ ] Roll out the final image and verify the public site, demo, authentication configuration, protected routes, database health and SMTP listener.
+- [ ] **Physical devices:** receive a real push on an installed iPhone and Android app with the device locked, tap through, unsubscribe, and verify VoiceOver/TalkBack with hardware. The simulator and real-worker test results cover separate checks.
+- [ ] **Operator configuration:** supply the intended OIDC tenant, outbound SMTP relay, verified reply path, and trusted public IMAP certificate/listener. Check delivery and sign-in using those real services. These integrations default to disabled when their settings are absent.
+- [ ] **Distribution and client checks:** complete store signing if public extension-store distribution is desired. Check each additional named AI or IMAP client before marking it supported.
+- [ ] **Scheduled dependency work:** refresh currently age-gated versions on the dates in the [registry report](dependency-refresh.md); recheck the remaining Windows `cross-spawn` advisory after December 12, 2026 at 18:48 UTC.
+- [ ] **Installation-specific recovery:** rehearse a restore with the operator’s actual secret store, mounts and hostname. The disposable restore test has already compared raw MIME bytes and attachment checksums.
+
 ## Execution checklist
 
 This checklist began with production release `ada8fc9` and is updated with each delivery. “Live” means deployed and checked. “Implemented” refers to code in this checkout. Operator-dependent and physical-device tests are tracked separately.
