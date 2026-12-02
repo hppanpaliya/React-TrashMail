@@ -50,7 +50,7 @@ Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity an
 
 ## Current implementation
 
-The repository includes the renderer/list fixes, recent-conflicts report, named pins, pairing, RSS, REST, MCP, Web Push and the independent-browser smoke harness. The initial MCP tools list/search a selected inbox and read a message with bounded attachment metadata. Settings groups API keys, OAuth connections and the MCP URL under Integrations. Both personal API keys and OAuth connections can be revoked. Saved views retain named search and sort presets for the signed-in account on the current device. Watch QR codes contain the one-time pairing link. Detailed client instructions are in the [integration guide](integrations.md).
+The repository includes the renderer/list fixes, recent-conflicts report, named pins, pairing, RSS, REST, MCP, Web Push and the independent-browser smoke harness. The initial MCP tools list/search a selected inbox and read a message with bounded attachment metadata. Settings groups API keys, OAuth connections and the MCP URL under Integrations. Both personal API keys and OAuth connections can be revoked. Saved views retain named search and sort presets for the signed-in account on the current device. Watch QR codes contain the one-time pairing link. Supported devices can also share the link or mailbox address through their native share sheet. Detailed client instructions are in the [integration guide](integrations.md).
 
 Physical-device acceptance is tracked separately from browser-engine checks. Opt-in delivery on iPhone and Android still needs testing with a real device subscription. A standards-client test cannot certify that every commercial AI provider accepts a custom remote connector.
 
@@ -61,14 +61,28 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 | Implemented | Pinned and named inboxes | Saved on the account, with a 20-pin cap. Test opening, renaming and unpinning after login, as well as changed domain permissions. |
 | Implemented / next | Webhook delivery status | Webhook settings show the latest ten test and email delivery results, including completion time and attempt count. Manual replay still requires persisted event IDs and deduplication. |
 | Implemented / next | Bounded REST wait and developer test inbox | The scoped wait endpoint supports a cursor, literal sender/subject filters, timeout, cancellation and concurrency limits. Creating and managing a dedicated test mailbox lifecycle remains planned. |
-| Next | Custom domain setup | Guided MX/hostname and external SMTP reachability checks, confirmed domain ownership and a test receipt with actionable failure details. |
+| Implemented / next | Custom domain setup | Admin Settings shows MX and optional verification of DNS control with TXT. Confirm delivery separately with an external test receipt; the app never edits public DNS. |
 | Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |
 | Later | Mailbox-specific lifetimes and explicit ownership | Introduce a mailbox record and migration for existing catch-all addresses. Decide address reuse and export/deletion semantics before exposing permanent addresses or team sharing. |
 | Later | Team roles, shared inboxes, account-scoped preferences | Define owner/reader roles, audit sharing/revocation and test two people opening the same message. Distinguish shared and per-user read state. |
-| Later | Import/export and attachment inspection | Start with local .eml import into a test inbox and existing raw download. Bound file sizes, stream large downloads and keep dangerous attachment formats download-only. |
-| Implemented / later | Saved views, message rules and labels | Named saved views are available for Inbox and All Mail. Rule previews, labels and undoable bulk operations remain planned. |
+| Implemented / later | Import/export and attachment inspection | Settings accepts a bounded temporary .eml upload for a private preview. Raw .eml download is available in the reader. Persistent import to a private test inbox and bulk export remain planned. |
+| Implemented / later | Saved views, message rules and labels | Named saved views are available for Inbox and All Mail. You can label messages privately and filter an inbox by exact label. Automatic rules and undoable bulk operations remain planned. |
 | Explore | Forwarding, replies, IMAP, browser extension and mobile share actions | Prioritize by user demand. Forwarding/reply needs sender verification, delivery feedback, quotas and abuse handling. Native clients need revocable credentials and explicit deletion semantics. |
 | Explore | Localization, passkeys and team SSO | Prioritize languages and authentication providers from actual users. Test fallback sign-in, recovery and invite behavior before rollout. |
+
+## Delivery sequence for the remaining work
+
+| Workstream | First usable increment | Acceptance before enabling |
+| --- | --- | --- |
+| Developer tools | Inspect a user-selected .eml file. Then add explicit, account-owned test inboxes for repeatable imports. | Bounded upload, private preview, safe HTML and attachment metadata. Previewing a file cannot deliver a message to another account or trigger a webhook. |
+| Domain operations | Show MX answers for configured domains. Verify control using a generated DNS TXT challenge. | Admin chooses an allowed domain. Missing, rotated and mismatched records have distinct outcomes. A DNS check never changes mailbox permissions. Verify inbound delivery separately with a real external message. |
+| Personal organization | Manual labels private to each account, alongside saved searches. Add sender/subject rules with a match preview after label semantics are stable. | Two users viewing one mailbox retain separate labels; updating or filtering a label cannot reveal another user’s data. Rules need limits and an undo path before bulk changes. |
+| Ownership and teams | Add explicit ownership to newly created private inboxes, then grants and account-level preferences. | Inventory existing catch-all addresses. Preserve existing domain access until an operator deliberately migrates it. Exercise owner removal, shared reads, revocation and expiry. |
+| Retention and export | Let owners choose lifetimes within operator limits. Add export of selected messages with an explicit size cap. | One cutoff applies to browser, Watch, RSS and API access. Verify attachment cleanup, active connections and restore on a disposable installation. |
+| Mail clients and sending | Test a read-only external-client adapter. Design opt-in forwarding and replies after ownership and verified return addresses are available. | Credentials can be revoked individually. Verify destination ownership, loop suppression, rate limits, bounces and operator controls before enabling delivery. |
+| Platform and identity | Validate physical iPhone, Android and Watch flows; prioritize extension/share actions and localizations from those results. Add passkeys and SSO with recovery. | Test real permission prompts, locked-device notifications, sign-out, keyboard and screen reader use. For identity, verify recovery, unlinking and account isolation. |
+
+Independent work runs on separate branches. Merge the reviewed diffs against the same revision, run the combined frontend/backend suites and browser journey, then publish the image for both CPU architectures. The release check uses the deployed site and the previous container remains available for rollback.
 
 ## Release verification and operations
 
