@@ -33,7 +33,7 @@ const isAuthRequest = (config) => typeof config?.url === "string" && config.url.
 
 api.interceptors.request.use((config) => {
   const token = getToken();
-  if (token) {
+  if (token && !config.headers.has("Authorization")) {
     config.headers["x-auth-token"] = token;
   }
   return config;

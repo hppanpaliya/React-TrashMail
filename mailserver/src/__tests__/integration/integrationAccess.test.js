@@ -141,8 +141,9 @@ test("public discovery advertises the canonical OAuth and MCP URLs and the scope
     const disabled = request(createApp());
     await disabled
       .get("/integrations")
-      .expect(503)
-      .expect(/INTEGRATIONS_ORIGIN/);
+      .expect(302)
+      .expect("Location", "/settings");
+    await disabled.get("/api/integrations/config").expect(200, { mcpUrl: null });
     await disabled.post("/mcp").expect(404);
   } finally {
     process.env.INTEGRATIONS_ORIGIN = unavailable;
@@ -160,8 +161,9 @@ test("public discovery advertises the canonical OAuth and MCP URLs and the scope
   });
   await api()
     .get("/integrations")
-    .expect(200)
-    .expect(/Create a/);
+    .expect(302)
+    .expect("Location", "/settings");
+  await api().get("/api/integrations/config").expect("Cache-Control", "no-store").expect(200, { mcpUrl: RESOURCE });
   await api()
     .get("/integrations/ui.js")
     .expect(200)

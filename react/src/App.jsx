@@ -7,6 +7,7 @@ import InboxList from "./components/pages/InboxList";
 import AllEmailList from "./components/pages/AllEmailList";
 import Login from "./components/pages/Login";
 import Signup from "./components/pages/Signup";
+import Settings from "./components/pages/Settings";
 
 import WatchView from "./components/pages/WatchView";
 import AppShell from "./components/layout/AppShell";
@@ -50,10 +51,11 @@ const AdminRoute = ({ children }) => {
 // Keep authenticated users out of the auth pages.
 const PublicOnlyRoute = ({ children }) => {
   const { token, loading } = useAuth();
+  const { pathname, state } = useLocation();
 
   if (loading) return <CenteredLoader />;
 
-  return token ? <Navigate to="/" replace /> : children;
+  return token ? <Navigate to={pathname === "/login" && state?.returnTo === "/settings" ? "/settings" : "/"} replace /> : children;
 };
 
 // Remount the reader on navigation so image consent stays with the open message.
@@ -78,6 +80,8 @@ const MailRoutes = () => {
           </PublicOnlyRoute>
         }
       />
+      <Route path="/settings" element={<Settings />} />
+      <Route path="/integrations" element={<Navigate to="/settings" replace />} />
       <Route
         path="/admin"
         element={

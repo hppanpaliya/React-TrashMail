@@ -134,7 +134,7 @@ const handleMcp = toNodeHandler(
   )
 );
 
-function page(res, title, body, enabled = true) {
+function page(res, title, body) {
   res.set({
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -149,9 +149,7 @@ label { display: block; margin-block: .75rem; }
 input, button { font: inherit; padding: .45rem .6rem; }
 input { display: block; width: 100%; box-sizing: border-box; }
 button { margin: .25rem .25rem .25rem 0; }
-li { margin-block: .5rem; overflow-wrap: anywhere; }
-output { overflow-wrap: anywhere; display: block; }
-</style>${enabled ? '<script src="/integrations/ui.js" defer></script>' : ""}</head>
+</style><script src="/integrations/ui.js" defer></script></head>
 <body><main><a href="/">JSMails</a><h1>${title}</h1>${body}
 <p role="status" id="status"></p>
 </main></body></html>`);
@@ -199,20 +197,16 @@ function readOrigin(value) {
 
 function attachIntegrationRoutes(app, limiter, allowedOrigins) {
   const origin = readOrigin(process.env.INTEGRATIONS_ORIGIN);
+  app.get("/integrations", (_req, res) => res.set("Cache-Control", "no-store").redirect("/settings"));
+  app.get("/settings", (_req, res, next) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    next();
+  });
   if (!origin) {
     app.all("/mcp", (_req, res) => res.status(404).json({ error: "MCP is disabled on this instance." }));
     app.get("/api/integrations/config", (_req, res) =>
-      res.set("Cache-Control", "no-store").status(503).json({ error: "This JSMails instance has disabled MCP and API access." })
+      res.set("Cache-Control", "no-store").json({ mcpUrl: null })
     );
-    app.get("/integrations", (_req, res) => {
-      res.status(503);
-      page(
-        res,
-        "Integrations unavailable",
-        "<p>This JSMails instance has disabled MCP and API access. The operator can enable it with <code>INTEGRATIONS_ORIGIN</code>.</p>",
-        false
-      );
-    });
     return;
   }
 
@@ -278,10 +272,6 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
     (req, res) => handleMcp(req, res, req.body)
   );
 
-  router.get("/integrations", (_req, res, next) => {
-    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-    next();
-  });
   router.get("/integrations/ui.js", (_req, res) => res.sendFile(path.join(__dirname, "integrationUi.js")));
   router.use("/api/integrations", requireOrigin, uncached);
   router.get("/api/integrations/config", (_req, res) => res.json({ mcpUrl: mcpResource.href }));

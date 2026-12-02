@@ -184,8 +184,6 @@ const Generate = () => {
         </motion.div>
       )}
 
-      <a className="mt-6 inline-flex min-h-11 items-center rounded-md text-sm font-medium text-accent underline focus-ring" href="/integrations">Connect an API client or AI assistant</a>
-
       <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={fullEmail} />
     </div>
   );

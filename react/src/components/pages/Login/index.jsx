@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { LogIn, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
@@ -13,16 +13,8 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { login, user, loading } = useAuth();
-  const navigate = useNavigate();
+  const { login } = useAuth();
   const reduceMotion = useReducedMotion();
-
-  // Redirect to home if user is already logged in
-  useEffect(() => {
-    if (!loading && user) {
-      navigate("/");
-    }
-  }, [user, loading, navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -30,9 +22,7 @@ const Login = () => {
     setSubmitting(true);
     try {
       const result = await login(username, password);
-      if (result.success) {
-        navigate("/");
-      } else {
+      if (!result.success) {
         setError(result.message);
       }
     } finally {

@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { PenLine, Inbox, Mails, ShieldCheck, SunMedium, MoonStar, LogOut, Command } from "lucide-react";
+import { PenLine, Inbox, Mails, ShieldCheck, SunMedium, MoonStar, LogOut, Command, Settings } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import IconButton from "../ui/IconButton";
@@ -56,6 +56,21 @@ const ThemeToggle = ({ size = "md" }) => {
     </IconButton>
   );
 };
+
+const SettingsLink = ({ active }) => (
+  <Link
+    to="/settings"
+    title="Settings"
+    aria-label="Settings"
+    aria-current={active ? "page" : undefined}
+    className={cx(
+      "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors focus-ring",
+      active ? "bg-accent-soft text-accent" : "text-muted hover:bg-raised hover:text-ink"
+    )}
+  >
+    <Settings aria-hidden="true" className="h-[18px] w-[18px]" />
+  </Link>
+);
 
 // App chrome: desktop nav rail + mobile sticky header and bottom tab bar.
 // Renders minimal chrome (wordmark + theme toggle) when signed out.
@@ -116,6 +131,7 @@ const AppShell = ({ children, onOpenPalette }) => {
           )}
           <div className="flex items-center justify-between px-1 pt-1">
             <ThemeToggle />
+            <SettingsLink active={pathname === "/settings"} />
             <IconButton label="Sign out" onClick={handleLogout}>
               <LogOut />
             </IconButton>
@@ -128,6 +144,7 @@ const AppShell = ({ children, onOpenPalette }) => {
         <Wordmark className="text-xl" />
         <div className="flex items-center gap-1">
           <ThemeToggle size="sm" />
+          <SettingsLink active={pathname === "/settings"} />
           <IconButton label="Sign out" size="sm" onClick={handleLogout}>
             <LogOut />
           </IconButton>

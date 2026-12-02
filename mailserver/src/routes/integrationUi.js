@@ -3,7 +3,6 @@
   const account = document.getElementById("account");
   const consent = document.getElementById("consent");
   const deny = document.getElementById("deny");
-  const grants = document.getElementById("grants");
   const status = document.getElementById("status");
   const display = (message) => {
     status.textContent = message;
@@ -26,38 +25,6 @@
     return body;
   }
 
-  async function reloadGrants() {
-    const entries = await request("/api/integrations/grants");
-    const list = document.getElementById("grant-list");
-    list.replaceChildren();
-    if (!entries.length) {
-      const item = document.createElement("li");
-      item.textContent = "No active connections.";
-      list.append(item);
-    }
-    for (const { id, kind, name, emailId, expiresAt } of entries) {
-      const item = document.createElement("li");
-      item.textContent = `${name} · ${kind === "rest" ? "API key" : "MCP"} · ${emailId} · expires ${new Date(expiresAt).toLocaleDateString()} `;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "Revoke";
-      button.setAttribute("aria-label", `Revoke ${name} for ${emailId}`);
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        try {
-          await request(`/api/integrations/grants/${id}`, { method: "DELETE" });
-          await reloadGrants();
-          display("Access revoked.");
-        } catch (error) {
-          display(error.message);
-          button.disabled = false;
-        }
-      });
-      item.append(button);
-      list.append(item);
-    }
-  }
-
   async function showAccount() {
     if (!token) {
       login.hidden = false;
@@ -75,10 +42,6 @@
     account.textContent = `Signed in as ${user.username}`;
     account.hidden = false;
     if (consent) consent.hidden = false;
-    if (grants) {
-      grants.hidden = false;
-      await reloadGrants();
-    }
   }
 
   async function submitForm(event, callback) {
@@ -123,17 +86,6 @@
       display(error.message);
     }
   });
-
-  const create = document.getElementById("create-key");
-  create?.addEventListener("submit", (event) =>
-    submitForm(event, async (data) => {
-      const { token: apiKey, emailId } = await request("/api/integrations/grants", { method: "POST", data });
-      document.getElementById("key-output").textContent = `Copy this key for ${emailId}. It is only shown once. ${apiKey}`;
-      create.reset();
-      await reloadGrants();
-      display("API key created.");
-    })
-  );
 
   showAccount().catch((error) => display(error.message));
 })();

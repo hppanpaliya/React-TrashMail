@@ -2,7 +2,7 @@
 
 ## Enable on a self-hosted instance
 
-Set `INTEGRATIONS_ORIGIN=https://mail.example.com` in the mailserver environment to the public origin of JSMails. For Docker Compose, set it in the project’s `.env`. Use the same public URL for the browser and client, with no path or query. Use a trusted HTTPS certificate and route `/mcp`, `/.well-known/*`, `/authorize`, `/register`, `/token`, `/revoke`, `/integrations`, and `/api/integrations/*` to JSMails. HTTP is available on `localhost` or `127.0.0.1` for local development.
+Set `INTEGRATIONS_ORIGIN=https://mail.example.com` in the mailserver environment to the public origin of JSMails. For Docker Compose, set it in the project’s `.env`. Use the same public URL for the browser and client, with no path or query. Use a trusted HTTPS certificate and route `/mcp`, `/.well-known/*`, `/authorize`, `/register`, `/token`, `/revoke`, `/settings`, `/integrations`, `/integrations/ui.js`, and `/api/integrations/*` to JSMails. HTTP is available on `localhost` or `127.0.0.1` for local development.
 
 For a browser-based MCP client, add its exact origin to the same deployment’s `ALLOWED_ORIGINS`. Desktop or server clients typically send requests without an Origin header.
 
@@ -15,11 +15,11 @@ For a browser-based MCP client, add its exact origin to the same deployment’s 
 
 The endpoint serves the 2026-07-28 MCP revision and 2025-era Streamable HTTP clients. Your client needs OAuth authorization-code flow with S256 PKCE, OAuth discovery and dynamic client registration. Supported registration methods are `none` and `client_secret_post`. The scope is `inbox:read`. A client that requires Client ID Metadata Documents, a manually provisioned client ID or a different transport needs additional support. Management and consent run on the JSMails origin.
 
-OAuth access tokens expire after one hour. Refresh tokens rotate and the connection expires 30 days after the connection is established. Open **Developer access** at `/integrations` to revoke a connection. An account’s current domain permissions apply to every request. A grant covers only the address selected at approval, under JSMails’ existing domain-level access model.
+OAuth access tokens expire after one hour. Refresh tokens rotate and the connection expires 30 days after the connection is established. Open **Settings → Integrations** to revoke a connection. An account’s current domain permissions apply to every request. A grant covers only the address selected at approval, under JSMails’ existing domain-level access model.
 
 ## Read an inbox from a script
 
-Open `https://mail.example.com/integrations`. Sign in, enter an address and create a read-only API key. Copy the key when it appears. It expires after 30 days and can be revoked on the same page.
+Open **Settings → Integrations** at `https://mail.example.com/settings`. Sign in, enter an address and create a read-only API key. Copy the key when it appears. It expires after 30 days and can be revoked on the same page.
 
 Set `JSMAILS_KEY` in the calling shell or secret manager, then fetch the list and use a returned message ID.
 
