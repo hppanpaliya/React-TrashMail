@@ -4,14 +4,16 @@ const validator = require("validator");
 const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { emailAccessLimit, validateMongoId, handleValidationErrors } = require("../middleware/validationMiddleware");
-const { parseLabel } = require("../services/messageLabelService");
+const { addLabel, parseLabel, finishBulkLabels } = require("../services/messageLabelService");
 const { canUseInbox, matchesRule } = require("../services/messageRuleService");
 
 const router = express.Router();
 const users = () => getDB().collection("users");
 const maximumRules = 20;
 const maximumConditionLength = 120;
-const previewLimit = 100;
+const messageLimit = 100;
+const applicationWindow = 60_000;
+const applicationLease = 300_000;
 const previewSamples = 10;
 const projection = { messageRules: 1 };
 const sampleText = (value) => typeof value === "string" ? value.slice(0, 300) : "";
@@ -25,6 +27,12 @@ const accountQuery = (req) => ({ _id: new ObjectId(req.user.id), disabled: { $ne
 
 const unavailable = (res) => res.status(403).json({ error: "This inbox is unavailable for your account." });
 const missing = (res) => res.status(404).json({ error: "Rule not found." });
+const inProgress = (res) => res.status(409).json({ error: "A label change is in progress. Try again shortly." });
+const idleApplication = () => ({ "messageRuleApplication.busyUntil": { $not: { $gt: new Date() } } });
+const applicationProjection = { messageRuleApplication: 1 };
+const recentMessages = (emailId) => getDB().collection("emails").find({ emailId }, {
+  projection: { subject: 1, "from.text": 1 },
+}).sort({ _id: -1 }).limit(messageLimit).batchSize(previewSamples);
 
 async function validateRule(req, res, next) {
   const { emailId, label, sender = "", subject = "" } = req.body || {};
@@ -50,13 +58,10 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/preview", emailAccessLimit, validateRule, async (req, res) => {
-  const rows = getDB().collection("emails").find({ emailId: req.rule.emailId }, {
-    projection: { subject: 1, "from.text": 1 },
-  }).sort({ _id: -1 }).limit(previewLimit).batchSize(previewSamples);
   let scanned = 0;
   let matched = 0;
   const samples = [];
-  for await (const message of rows) {
+  for await (const message of recentMessages(req.rule.emailId)) {
     scanned++;
     if (!matchesRule(req.rule, message)) continue;
     matched++;
@@ -107,5 +112,79 @@ router.delete("/:email_id", emailAccessLimit, validateMongoId, handleValidationE
   );
   return user ? res.json(user.messageRules) : missing(res);
 });
+
+router.get("/application", async (req, res) => {
+  const user = await users().findOne(accountQuery(req), { projection: applicationProjection });
+  return res.json(user?.messageRuleApplication || null);
+});
+
+router.post("/:email_id/apply", emailAccessLimit, validateMongoId, handleValidationErrors, async (req, res) => {
+  const owner = accountQuery(req);
+  const ruleId = new ObjectId(req.params.email_id);
+  const ruleQuery = { ...owner, "messageRules._id": ruleId };
+  const ruleOwner = await users().findOne(ruleQuery, { projection: { messageRules: { $elemMatch: { _id: ruleId } } } });
+  if (!ruleOwner) return missing(res);
+  const rule = ruleOwner.messageRules[0];
+  const { emailId, label } = rule;
+  if (!(await canUseInbox(emailId, req.user))) return unavailable(res);
+
+  const batchId = new ObjectId();
+  // Save the undo target before any write, including runs interrupted by a restart.
+  const application = { batchId, emailId, label };
+  const lock = { ...application, busyUntil: new Date(Date.now() + applicationLease) };
+  const claimed = await users().updateOne(
+    { ...ruleQuery, messageRuleApplication: { $exists: false } }, { $set: { messageRuleApplication: lock } },
+  );
+  if (!claimed.matchedCount) {
+    return res.status(409).json({ error: "Undo or keep your previous batch before applying another rule." });
+  }
+
+  const deadline = lock.busyUntil.getTime() - applicationLease + applicationWindow;
+  let added = 0;
+  let completed = false;
+  try {
+    for await (const message of recentMessages(emailId)) {
+      if (Date.now() >= deadline) throw new Error("Message rule application timed out");
+      if (!matchesRule(rule, message)) continue;
+      const record = await addLabel(owner._id, message._id, emailId, label, { batchId });
+      if (record?.bulkAdds?.some((entry) => entry.batchId.equals(batchId))) added++;
+    }
+    completed = true;
+  } finally {
+    await users().updateOne(
+      { ...owner, "messageRuleApplication.batchId": batchId, "messageRuleApplication.busyUntil": lock.busyUntil },
+      { $unset: completed && !added ? { messageRuleApplication: "" } : { "messageRuleApplication.busyUntil": "" } },
+    );
+  }
+  return res.json({ added, application: added ? application : null });
+});
+
+async function finishApplication(req, res) {
+  const owner = accountQuery(req);
+  const query = { ...owner, "messageRuleApplication.batchId": new ObjectId(req.params.email_id) };
+  const busyUntil = new Date(Date.now() + applicationLease);
+  const locked = await users().findOneAndUpdate(
+    { ...query, ...idleApplication() },
+    { $set: { "messageRuleApplication.busyUntil": busyUntil } },
+    { projection: applicationProjection, returnDocument: "after" },
+  );
+  if (!locked) {
+    if (await users().findOne(query, { projection: { _id: 1 } })) return inProgress(res);
+    return res.status(404).json({ error: "Label application not found." });
+  }
+  const lockQuery = { ...query, "messageRuleApplication.busyUntil": busyUntil };
+  let removed;
+  try {
+    removed = await finishBulkLabels(owner._id, locked.messageRuleApplication, req.method === "DELETE");
+  } finally {
+    await users().updateOne(lockQuery, {
+      $unset: removed === undefined ? { "messageRuleApplication.busyUntil": "" } : { messageRuleApplication: "" },
+    });
+  }
+  return res.json({ removed });
+}
+
+router.delete("/application/:email_id", emailAccessLimit, validateMongoId, handleValidationErrors, finishApplication);
+router.post("/application/:email_id/keep", emailAccessLimit, validateMongoId, handleValidationErrors, finishApplication);
 
 module.exports = router;

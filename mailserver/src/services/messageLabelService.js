@@ -33,31 +33,58 @@ async function updateLabels(req, res) {
   const collection = labelsCollection();
   const options = { returnDocument: "after", projection: { labels: 1 } };
   if (req.method === "DELETE") {
-    const record = await collection.findOneAndUpdate({ _id }, { $pull: { labels: label } }, options);
+    const record = await collection.findOneAndUpdate({ _id }, { $pull: { labels: label, bulkAdds: { label } } }, options);
     await collection.deleteOne({ _id, labels: { $size: 0 } });
     return res.json(record?.labels || []);
   }
 
-  const labels = await addLabel(ownerId, messageId, emailId, label);
+  const record = await addLabel(ownerId, messageId, emailId, label, { manual: true });
+  const labels = record?.labels;
   if (!labels) return res.status(404).json({ error: "Message not found." });
   if (!labels.includes(label)) return res.status(409).json({ error: `You can add up to ${maximumLabels} labels to a message.` });
   return res.json(labels);
 }
 
-async function addLabel(ownerId, messageId, emailId, label) {
+async function addLabel(ownerId, messageId, emailId, label, { manual = false, batchId } = {}) {
   const _id = labelKey(ownerId, messageId);
   const collection = labelsCollection();
   const current = { $ifNull: ["$labels", []] };
+  const canAdd = { $lt: [{ $size: current }, maximumLabels] };
+  const bulkAdds = { $ifNull: ["$bulkAdds", []] };
+  const changes = {};
+  if (batchId) {
+    changes.bulkAdds = { $cond: [
+      { $and: [canAdd, { $not: [{ $in: [{ $literal: label }, current] }] }] },
+      { $concatArrays: [bulkAdds, { $literal: [{ label, batchId }] }] },
+      bulkAdds,
+    ] };
+  }
+  // An explicit add keeps the label even if it already came from a bulk run.
+  if (manual) {
+    changes.bulkAdds = { $filter: { input: bulkAdds, cond: { $ne: ["$$this.label", { $literal: label }] } } };
+  }
+
   const record = await collection.findOneAndUpdate({ _id }, [{ $set: {
+    ...changes,
     ownerId, emailId: { $literal: emailId }, messageId,
-    labels: { $cond: [{ $lt: [{ $size: current }, maximumLabels] }, { $setUnion: [current, { $literal: [label] }] }, current] },
-  } }], { returnDocument: "after", projection: { labels: 1 }, upsert: true });
+    labels: { $cond: [canAdd, { $setUnion: [current, { $literal: [label] }] }, current] },
+  } }], { returnDocument: "after", projection: { labels: 1, bulkAdds: 1 }, upsert: true });
   const exists = await getDB().collection("emails").findOne({ _id: messageId, emailId }, { projection: { _id: 1 } });
   if (!exists) {
     await collection.deleteOne({ _id });
     return null;
   }
-  return record.labels;
+  return record;
+}
+
+async function finishBulkLabels(ownerId, { emailId, label, batchId }, undo) {
+  const collection = labelsCollection();
+  const { modifiedCount } = await collection.updateMany(
+    { ownerId, emailId, labels: label, bulkAdds: { $elemMatch: { label, batchId } } },
+    { $pull: { ...(undo ? { labels: label } : {}), bulkAdds: { label, batchId } } },
+  );
+  if (undo) await collection.deleteMany({ ownerId, emailId, labels: { $size: 0 } });
+  return undo ? modifiedCount : 0;
 }
 
 async function filterMessages({ ownerId, emailId, label, query, projection, sort, skip, limit }) {
@@ -91,4 +118,4 @@ async function removeOrphanedInboxLabels(emailId) {
   for await (const { _id } of orphans) await collection.deleteOne({ _id });
 }
 
-module.exports = { collectionName, parseLabel, getLabels, updateLabels, addLabel, filterMessages, removeOrphanedInboxLabels };
+module.exports = { collectionName, parseLabel, getLabels, updateLabels, addLabel, finishBulkLabels, filterMessages, removeOrphanedInboxLabels };

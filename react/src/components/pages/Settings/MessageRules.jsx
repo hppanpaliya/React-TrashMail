@@ -4,19 +4,25 @@ import Button from "../../ui/Button";
 import Input from "../../ui/Input";
 
 const path = "/api/message-rules";
+const applicationPath = `${path}/application`;
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
 
 export default function MessageRules() {
   const [rules, setRules] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [application, setApplication] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(path, { signal: controller.signal })
-      .then(({ data }) => setRules(data))
+    const options = { signal: controller.signal };
+    Promise.all([api.get(path, options), api.get(applicationPath, options)])
+      .then(([ruleList, latestApplication]) => {
+        setRules(ruleList.data);
+        setApplication(latestApplication.data);
+      })
       .catch((error) => {
         if (!isCanceled(error)) setError(errorText(error, "Could not load message rules."));
       });
@@ -71,6 +77,34 @@ export default function MessageRules() {
     }, "Could not delete this rule.");
   }
 
+  function apply(rule) {
+    return run(async () => {
+      try {
+        const { data } = await api.post(`${path}/${rule._id}/apply`);
+        setApplication(data.application);
+        setStatus(data.added ? `Added the label to ${data.added} ${data.added === 1 ? "message" : "messages"}.` : "No new labels were added.");
+      } catch (error) {
+        const latest = await api.get(applicationPath).catch(() => null);
+        if (latest) setApplication(latest.data);
+        throw error;
+      }
+    }, "Could not finish applying this rule.");
+  }
+
+  function finishApplication(undo) {
+    return run(async () => {
+      const url = `${applicationPath}/${application.batchId}`;
+      if (undo) {
+        const { data } = await api.delete(url);
+        setStatus(data.removed ? `Removed the label from ${data.removed} ${data.removed === 1 ? "message" : "messages"}.` : "No labels needed to be removed.");
+      } else {
+        await api.post(`${url}/keep`);
+        setStatus("Bulk labels kept.");
+      }
+      setApplication(null);
+    }, "Could not update the bulk labels.");
+  }
+
   return (
     <section className="mt-8 grid gap-4" aria-labelledby="message-rules-heading">
       <h2 id="message-rules-heading" className="text-xl font-semibold text-ink">Message rules</h2>
@@ -111,6 +145,16 @@ export default function MessageRules() {
       {rules && (
         <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
           <h3 className="font-semibold text-ink">Saved rules</h3>
+          <p className="mt-1 text-sm text-muted">Apply a saved rule to matching messages among the latest 100 stored in its inbox.</p>
+          {application && (
+            <div className="mt-3 rounded-xl border border-hairline bg-raised p-3">
+              <p className="text-sm text-muted [overflow-wrap:anywhere]">Undo or keep the bulk changes for “{application.label}” in {application.emailId} before applying another rule.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(true)}>Undo bulk labeling</Button>
+                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(false)}>Keep changes</Button>
+              </div>
+            </div>
+          )}
           {rules.length === 0 && <p className="mt-2 text-sm text-muted">No rules saved.</p>}
           <ul className="mt-2 divide-y divide-hairline">
             {rules.map((rule) => (
@@ -122,6 +166,9 @@ export default function MessageRules() {
                   {rule.subject && <p className="text-sm text-muted">Subject contains “{rule.subject}”</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Button className="min-h-11" disabled={busy || Boolean(application)} onClick={() => apply(rule)} aria-label={`Apply ${rule.label} rule to recent mail for ${rule.emailId}`}>
+                    Apply to recent mail
+                  </Button>
                   <Button className="min-h-11" disabled={busy} onClick={() => toggle(rule)} aria-label={`${rule.enabled ? "Disable" : "Enable"} ${rule.label} rule for ${rule.emailId}`}>
                     {rule.enabled ? "Disable" : "Enable"}
                   </Button>

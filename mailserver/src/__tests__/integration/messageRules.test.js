@@ -41,7 +41,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await getDB().collection("users").updateMany({}, { $unset: { messageRules: "" }, $set: { disabled: false } });
+  await getDB().collection("users").updateMany({}, { $unset: { messageRules: "", messageRuleApplication: "" }, $set: { disabled: false } });
   await getDB().collection("users").updateOne({ username: "rule-owner" }, { $set: { allowedDomains: ["example.test"] } });
   await getDB().collection("messageLabels").deleteMany({});
   await getDB().collection("emails").deleteMany({});
@@ -128,4 +128,43 @@ test("preview scans only the latest 100 messages and returns at most 10 sample r
   expect(body.matched).toBe(100);
   expect(body.samples).toHaveLength(10);
   expect(body.samples[0].subject).toBe("[ready].* 102");
+});
+
+test("undo removes only labels added by the account's bulk run", async () => {
+  const { insertedIds } = await getDB().collection("emails").insertMany(
+    Array.from({ length: 3 }, () => ({ emailId: inbox, subject: "[ready].* complete", from: { text: "build & qa" } }))
+  );
+  const labelPath = (id) => `/api/email/${encodeURIComponent(inbox)}/${id}/labels`;
+  const { body: [saved] } = await as(api.post(rules)).send(rule).expect(201);
+  const rulePath = `${rules}/${saved._id}`;
+  await as(api.post(labelPath(insertedIds[0]))).send({ label: "Build" }).expect(200);
+  await as(api.post(labelPath(insertedIds[1])), peer).send({ label: "Build" }).expect(200);
+  await as(api.post(`${rulePath}/apply`), peer).expect(404);
+  const attempts = await Promise.all([as(api.post(`${rulePath}/apply`)), as(api.post(`${rulePath}/apply`))]);
+  expect(attempts.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const { body } = attempts.find(({ status }) => status === 200);
+  expect(body.added).toBe(2);
+  const { application } = body;
+  const applicationPath = `${rules}/application`;
+  await as(api.get(applicationPath)).expect(200, application);
+  expect((await as(api.get(applicationPath), peer).expect(200)).body).toBeNull();
+  await as(api.post(labelPath(insertedIds[2]))).send({ label: "Build" }).expect(200);
+  await as(api.delete(`${applicationPath}/${application.batchId}`), peer).expect(404);
+  await as(api.delete(rulePath)).expect(200, []);
+  await as(api.delete(`${applicationPath}/${application.batchId}`)).expect(200, { removed: 1 });
+  const own = await as(api.get(labelList()).query({ label: "Build" })).expect(200);
+  expect(own.body.map(({ _id }) => _id).sort()).toEqual([insertedIds[0], insertedIds[2]].map(String).sort());
+  const peerList = await as(api.get(labelList()).query({ label: "Build" }), peer).expect(200);
+  expect(peerList.body.map(({ _id }) => _id)).toEqual([String(insertedIds[1])]);
+});
+
+test("keeping a bulk change preserves its labels and allows another apply", async () => {
+  await getDB().collection("emails").insertOne({ emailId: inbox, subject: "[ready].* release", from: { text: "build & qa" } });
+  const { body: [saved] } = await as(api.post(rules)).send(rule).expect(201);
+  const applyPath = `${rules}/${saved._id}/apply`;
+  const { body } = await as(api.post(applyPath)).expect(200);
+  expect(body.added).toBe(1);
+  await as(api.post(`${rules}/application/${body.application.batchId}/keep`)).expect(200);
+  expect((await as(api.get(`${rules}/application`)).expect(200)).body).toBeNull();
+  await as(api.post(applyPath)).expect(200, { added: 0, application: null });
 });

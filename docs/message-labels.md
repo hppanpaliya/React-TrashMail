@@ -15,3 +15,9 @@ In **Settings → Message rules**, enter an inbox address, a label, and the send
 Select **Test rule** to check the latest 100 stored messages in that inbox. The test shows the number of matches and up to 10 sample subjects and senders. Select **Save and enable** to label matching messages as they arrive. Testing leaves messages unchanged. You can save up to 20 rules per account.
 
 Use **Disable**, **Enable**, or **Delete** next to a saved rule. Labels already added remain on the message until you remove them or the message expires. A rule applies its label only for your account and within the ten-label limit per message. Rules only run while your account has access to the inbox.
+
+## Label recent mail in bulk
+
+Select **Apply to recent mail** beside a saved rule to apply it to matching messages among the latest 100 stored in the inbox. This works for enabled and disabled rules. Each account can have one pending bulk change.
+
+Select **Undo bulk labeling** to remove labels added by that batch. Undo preserves pre-existing labels, labels you explicitly add later, and other accounts' labels. Select **Keep changes** when you no longer need to undo that batch. The choice stays available after reloading Settings or deleting the rule.
