@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Copy, QrCode, Trash2, Webhook, Watch } from "lucide-react";
 import SingleEmailItem from "../../common/SingleEmailItem";
+import InboxAccessButton from "../../common/InboxAccessButton";
 import ConfirmModal from "../../common/ConfirmModal";
 import NoEmailDisplay from "../../common/NoEmailDisplay";
 import EmailListControls from "../../common/EmailListControls";
@@ -234,6 +235,7 @@ const EmailList = () => {
           <IconButton label="Open watch view" size="sm" onClick={() => navigate(watchPath(emailId))}>
             <Watch />
           </IconButton>
+          <InboxAccessButton key={emailId} emailId={emailId} />
           <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
           </IconButton>

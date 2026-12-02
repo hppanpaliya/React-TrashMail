@@ -31,6 +31,15 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         console.error("Warning: could not create emails indexes:", indexErr.message);
       }
 
+      try {
+        const grants = db.collection("inboxAccessGrants");
+        await grants.createIndex({ secretHash: 1 }, { unique: true });
+        await grants.createIndex({ ownerId: 1, emailId: 1 });
+        await grants.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      } catch (indexErr) {
+        console.error("Warning: could not create inbox access indexes:", indexErr.message);
+      }
+
       // Unique indexes so concurrent signups cannot create duplicate users or
       // double-spend invite codes. Failures (e.g. pre-existing duplicate data)
       // are logged but do not prevent startup.

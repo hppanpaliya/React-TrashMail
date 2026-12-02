@@ -7,6 +7,7 @@ import { copyText } from "../../../utils/clipboard";
 import { formatRelativeTime } from "../../../utils/time";
 import { getRecentInboxes } from "../../../utils/recentInboxes";
 import { cx } from "../../../utils/cx";
+import { watchPath } from "../../../utils/routes";
 
 const POLL_INTERVAL_MS = 30000;
 const LIST_LIMIT = 10;
@@ -16,14 +17,6 @@ const senderName = (from) => {
   const text = from?.text || "";
   const name = text.split("<")[0].replace(/["']/g, "").trim();
   return name || text.trim() || "Unknown sender";
-};
-
-const htmlToText = (html) => {
-  if (!html) return "";
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  template.content.querySelectorAll("style").forEach((style) => style.remove());
-  return template.content.textContent || "";
 };
 
 // Every interactive element in this view keeps a ≥44px hit target.
@@ -76,7 +69,7 @@ const WatchView = () => {
   const fetchList = useCallback(
     async (signal) => {
       try {
-        const response = await api.get(`/api/emails-list/${emailId}`, {
+        const response = await api.get(`/api/emails-list/${encodeURIComponent(emailId)}`, {
           params: { page: 1, limit: LIST_LIMIT, sortBy: "date", sortOrder: "desc" },
           signal,
         });
@@ -132,8 +125,8 @@ const WatchView = () => {
     setDetail(null);
 
     api
-      .get(`/api/email/${emailId}/${selected}`, { signal: controller.signal })
-      .then((response) => setDetail(response.data?.[0] || null))
+      .get(`/api/inbox-access/${encodeURIComponent(emailId)}/messages/${selected}`, { signal: controller.signal })
+      .then((response) => setDetail(response.data))
       .catch((err) => {
         if (!isCanceled(err)) setDetail({ error: true });
       });
@@ -154,14 +147,14 @@ const WatchView = () => {
         <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-faint">Recent inboxes</p>
         {recent.length === 0 && <CenteredNote>No recent inboxes. Open one on your phone first.</CenteredNote>}
         {recent.map((address) => (
-          <TapRow key={address} onClick={() => navigate(`/watch/${address}`)} className="border-b border-hairline">
+          <TapRow key={address} onClick={() => navigate(watchPath(address))} className="border-b border-hairline">
             <span className="min-w-0 flex-1 truncate text-sm text-ink">{address}</span>
           </TapRow>
         ))}
       </div>
     );
   } else if (selected) {
-    const bodyText = detail && !detail.error ? detail.text || htmlToText(detail.html) : "";
+    const bodyText = detail && !detail.error ? detail.text : "";
     const otp = detail && !detail.error ? extractOtp([detail.subject, bodyText]) : null;
     content = (
       <div className="flex flex-col">

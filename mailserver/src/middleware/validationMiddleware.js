@@ -3,6 +3,13 @@ const validator = require('validator');
 const rateLimit = require('express-rate-limit');
 const config = require('../config');
 
+const canAccessEmailDomain = (emailId, user) => {
+  const domains = user?.allowedDomains;
+  if (domains === '*') return true;
+  const allowed = Array.isArray(domains) ? domains : domains ? [domains] : config.allowedDomains;
+  return allowed.includes(emailId.slice(emailId.lastIndexOf('@') + 1));
+};
+
 // Enhanced email validation middleware
 const validateEmailId = [
   param('emailId')
@@ -12,31 +19,15 @@ const validateEmailId = [
     .isLength({ max: 254 })
     .withMessage('Email too long')
     .custom((value, { req }) => {
-      // Check if email domain is allowed
-      // Use user-specific allowed domains if available, otherwise global config
-      const userAllowedDomains = req.user && req.user.allowedDomains;
-      let allowedDomains = config.allowedDomains;
-      
-      if (userAllowedDomains === "*") {
-        // Allow all domains
-        return true;
-      } else if (Array.isArray(userAllowedDomains)) {
-        if (userAllowedDomains.length === 0) {
-          // Empty array means no domains allowed
-          throw new Error(`No email domains are allowed for your account.`);
-        }
-        allowedDomains = userAllowedDomains;
-      } else if (userAllowedDomains) {
-        // If it's a string but not "*", treat as single domain
-        allowedDomains = [userAllowedDomains];
+      if (Array.isArray(req.user?.allowedDomains) && req.user.allowedDomains.length === 0) {
+        throw new Error('No email domains are allowed for your account.');
       }
-      
-      const domain = value.split('@')[1];
-      if (!allowedDomains.includes(domain)) {
+      const domain = value.slice(value.lastIndexOf('@') + 1);
+      if (!canAccessEmailDomain(value, req.user)) {
         // Never dump the account's allow-list at default log level — it is
         // configuration, and this failure is user-triggerable.
         if (process.env.LOG_LEVEL === 'debug') {
-          console.log(`Validation failed: Domain '${domain}' not in allowed list:`, allowedDomains);
+          console.log(`Validation failed: Domain '${domain}' not in account allow-list`);
         } else {
           console.log('Validation failed: domain not in account allow-list');
         }
@@ -162,6 +153,7 @@ const handleValidationErrors = (req, res, next) => {
 };
 
 module.exports = {
+  canAccessEmailDomain,
   validateEmailId,
   validateMongoId,
   validateSignup,

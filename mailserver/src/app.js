@@ -12,6 +12,7 @@ const sseRoutes = require("./routes/sseRoutes");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
+const { watchRouter, inboxAccessRouter } = require("./routes/watchRoutes");
 
 function createApp() {
   const app = express();
@@ -106,6 +107,8 @@ function createApp() {
   // Define routes
   app.use("/api/auth", authRoutes);
   app.use("/api/admin", adminRoutes);
+  app.use("/watch", watchRouter);
+  app.use("/api", inboxAccessRouter);
   // Webhook routes are mounted BEFORE emailRoutes: emailRoutes applies a
   // generic HTML-escaping sanitizer at router level which would corrupt
   // webhook URLs/secrets in request bodies as they pass through the /api
