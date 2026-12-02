@@ -6,6 +6,7 @@ const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 const { attachmentsRoot } = require("../config/paths");
 const { sanitizeEmailHTML } = require("../utils/sanitizer");
+const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
 const clampLimit = (value) => Math.min(Math.max(parseInt(value) || 50, 1), 100);
@@ -61,10 +62,14 @@ async function deleteEmailAndAttachments(emailID, email_id) {
 
   // Ensure we only delete the email if it belongs to the user (emailID)
   const deleteResult = await collection.deleteOne({ _id: email_id, emailId: emailID });
-
   const attachmentsPath = attachmentFolderPath(email_id);
   if (fs.existsSync(attachmentsPath)) {
     fs.rmSync(attachmentsPath, { recursive: true, force: true });
+  }
+
+  if (deleteResult.deletedCount) {
+    await db.collection(messageLabels.collectionName).deleteMany({ emailId: emailID, messageId: email_id })
+      .catch((error) => console.error("Could not remove deleted message labels:", error.message));
   }
 
   return deleteResult.deletedCount;
@@ -105,6 +110,8 @@ const emailController = {
       const limit = clampLimit(req.query.limit);
       const skip = (page - 1) * limit;
       const { search, filter = "all", sortBy = "date", sortOrder = "desc" } = req.query;
+      const label = messageLabels.parseLabel(req.query.label);
+      if (req.query.label !== undefined && !label) return res.status(400).json({ error: "Invalid message label." });
 
       emailId = emailId.toLowerCase();
       const db = getDB();
@@ -118,15 +125,14 @@ const emailController = {
       const query = buildSearchFilterQuery({ emailId: emailId }, { search, filter });
       const sort = buildSort({ sortBy, sortOrder });
 
-      // Get total count for pagination (reflects search/filter)
-      const totalCount = await collection.countDocuments(query);
-
-      const emails = await collection
-        .find(query, { projection: { "from.text": 1, subject: 1, date: 1, readStatus: 1 } })
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .toArray();
+      const projection = { "from.text": 1, subject: 1, date: 1, readStatus: 1 };
+      const { emails, totalCount } = label
+        ? await messageLabels.filterMessages({ ownerId: req.user.id, emailId, label, query, projection, sort, skip, limit })
+        : {
+            totalCount: await collection.countDocuments(query),
+            emails: await collection.find(query, { projection }).sort(sort).skip(skip).limit(limit).toArray(),
+          };
+      if (label) res.set("Cache-Control", "private, no-store");
 
       emails.forEach((email) => {
         if (!email["readStatus"]) {
@@ -253,8 +259,9 @@ const emailController = {
       // Rebuild the display HTML for messages saved with an older sanitizer.
       const email = emails[0];
       email.html = sanitizeEmailHTML(email.htmlOriginal || email.html);
+      email.labels = await messageLabels.getLabels(req.user.id, email_id);
 
-      return res.json(emails);
+      return res.set("Cache-Control", "private, no-store").json(emails);
     } catch (error) {
       console.error("Error retrieving emails:", error);
       return res.status(500).json({ message: "Internal server error" });
@@ -371,6 +378,10 @@ const emailController = {
       }
 
       const deleteResult = await collection.deleteMany({ emailId: emailId });
+      if (deleteResult.deletedCount) {
+        await messageLabels.removeOrphanedInboxLabels(emailId)
+          .catch((error) => console.error("Could not remove deleted inbox labels:", error.message));
+      }
 
       // Log Activity
       if (req.user) {

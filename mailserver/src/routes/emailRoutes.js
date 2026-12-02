@@ -3,6 +3,7 @@ const { emailController } = require("../controllers/emailController");
 const { configController } = require("../controllers/configController");
 const { validateEmailId, validateMongoId, sanitizeInput, emailAccessLimit, handleValidationErrors } = require("../middleware/validationMiddleware");
 const { authMiddleware, checkRole } = require("../middleware/authMiddleware");
+const { updateLabels } = require("../services/messageLabelService");
 
 const router = express.Router();
 
@@ -30,6 +31,9 @@ router.get("/all-emails", checkRole(["admin"]), emailAccessLimit, emailControlle
 router.get("/email/:emailId/:email_id/raw", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, emailController.getRawEmail);
 
 router.get("/email/:emailId/:email_id", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, emailController.getEmail);
+
+router.post("/email/:emailId/:email_id/labels", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, updateLabels);
+router.delete("/email/:emailId/:email_id/labels", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, updateLabels);
 
 router.delete("/email/:emailId/:email_id", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, emailController.deleteEmail);
 

@@ -12,6 +12,8 @@ import RecentInboxesMenu from "../../common/RecentInboxesMenu";
 import ShareButton from "../../common/ShareButton";
 import WebhookDialog from "../../common/WebhookDialog";
 import IconButton from "../../ui/IconButton";
+import Button from "../../ui/Button";
+import Input from "../../ui/Input";
 import Pagination from "../../ui/Pagination";
 import { useAuth } from "../../../context/AuthContext";
 import { useSnackbar } from "../../../context/SnackbarContext";
@@ -38,20 +40,21 @@ const EmailList = () => {
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
 
-  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, applyView, linkProps } =
+  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, labelFilter, setLabelFilter, page, setPage, applyView, linkProps } =
     useMailListState(loading);
+  const [labelDraft, setLabelDraft] = useState(labelFilter);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
   const navigate = useNavigate();
 
   // Refs so the long-lived SSE connection can read current state without re-connecting.
-  const queryRef = useRef({ page: 1, search: "", filter: "all", sort: "date-desc" });
+  const queryRef = useRef({ page: 1, search: "", filter: "all", label: "", sort: "date-desc" });
   const emailIdsRef = useRef(new Set());
 
   useEffect(() => {
-    queryRef.current = { page, search: debouncedSearch, filter: filterRead, sort: sortBy };
-  }, [page, debouncedSearch, filterRead, sortBy]);
+    queryRef.current = { page, search: debouncedSearch, filter: filterRead, label: labelFilter, sort: sortBy };
+  }, [page, debouncedSearch, filterRead, labelFilter, sortBy]);
 
   useEffect(() => {
     emailIdsRef.current = new Set(emailData.map((email) => email._id));
@@ -68,7 +71,7 @@ const EmailList = () => {
 
   // Query signature: a query change while on page > 1 resets the page first
   // and skips the fetch for the stale page, so exactly one request fires.
-  const querySig = `${debouncedSearch}|${filterRead}|${sortBy}`;
+  const querySig = JSON.stringify([debouncedSearch, filterRead, labelFilter, sortBy]);
   const lastSigRef = useRef(querySig);
 
   // Fetching: keyed on page + query state, with cancellation.
@@ -95,6 +98,7 @@ const EmailList = () => {
             limit: ITEMS_PER_PAGE,
             search: debouncedSearch || undefined,
             filter: filterRead,
+            label: labelFilter || undefined,
             sortBy: sortField,
             sortOrder,
           },
@@ -119,7 +123,7 @@ const EmailList = () => {
         } else {
           console.error("Error fetching email data:", err);
           setEmailData([]);
-          setError("Could not load this inbox. Please try again.");
+          setError(err.response?.data?.error || "Could not load this inbox. Please try again.");
         }
         setLoading(false);
       }
@@ -128,7 +132,7 @@ const EmailList = () => {
     fetchEmails();
 
     return () => controller.abort();
-  }, [emailId, token, page, debouncedSearch, filterRead, sortBy, querySig, setPage]);
+  }, [emailId, token, page, debouncedSearch, filterRead, labelFilter, sortBy, querySig, setPage]);
 
   // SSE lifecycle: keyed on emailId/token only. Token travels in the
   // x-auth-token header (openSSE), never the URL.
@@ -139,9 +143,9 @@ const EmailList = () => {
       onData: (newEmail) => {
         if (!newEmail._id || emailIdsRef.current.has(newEmail._id)) return;
 
-        const { page: currentPage, search, filter, sort } = queryRef.current;
+        const { page: currentPage, search, filter, label, sort } = queryRef.current;
         // Only splice new mail into the default (unfiltered, newest-first) view.
-        if (search || filter === "read") return;
+        if (search || label || filter === "read") return;
 
         setTotalCount((prev) => {
           const next = prev + 1;
@@ -206,6 +210,8 @@ const EmailList = () => {
     setSearchTerm("");
     setFilterRead("all");
     setSortBy("date-desc");
+    setLabelDraft("");
+    setLabelFilter("");
   };
 
   const handlePageChange = (value) => {
@@ -213,7 +219,7 @@ const EmailList = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const hasActiveQuery = Boolean(debouncedSearch) || filterRead !== "all";
+  const hasActiveQuery = Boolean(debouncedSearch || labelFilter) || filterRead !== "all";
 
   return (
     <div className="pt-2">
@@ -247,7 +253,11 @@ const EmailList = () => {
 
       <EmailListControls
         inboxAddress={emailId}
-        onApplyView={applyView}
+        onApplyView={(view) => {
+          setLabelDraft("");
+          setLabelFilter("");
+          applyView(view);
+        }}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         filterRead={filterRead}
@@ -256,7 +266,15 @@ const EmailList = () => {
         onSortChange={setSortBy}
         onClear={handleClearFilters}
         resultSummary={loading ? "Loading emails…" : `Showing ${emailData.length} of ${totalCount} emails (Page ${page} of ${totalPages})`}
-      />
+      >
+        <form className="mt-2 flex max-w-sm items-center gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          setLabelFilter(labelDraft.trim());
+        }}>
+          <Input type="search" aria-label="Filter by label" placeholder="Filter by label…" maxLength={40} value={labelDraft} onChange={(event) => setLabelDraft(event.target.value)} className="min-w-0 flex-1" />
+          <Button type="submit" aria-label="Apply label filter">Apply</Button>
+        </form>
+      </EmailListControls>
 
       {error && !loading ? (
         <div className="glass mt-6 rounded-2xl p-8 text-center">

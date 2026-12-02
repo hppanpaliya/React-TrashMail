@@ -6,6 +6,7 @@ import ConfirmModal from "../../common/ConfirmModal";
 import AttachmentItem from "../../common/AttachmentItem";
 import EmailViewSkeleton from "../../common/EmailViewSkeleton";
 import ExpiryChip from "../../common/ExpiryChip";
+import MessageLabels from "../../common/MessageLabels";
 import IconButton from "../../ui/IconButton";
 import Button from "../../ui/Button";
 import { useAuth } from "../../../context/AuthContext";
@@ -232,6 +233,7 @@ const InboxEmail = () => {
               )}
 
               <div className="ml-auto flex items-center">
+                <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />
                 <IconButton
                   label={showHeaders ? "Hide email headers" : "Show email headers"}
                   size="sm"

@@ -12,6 +12,7 @@ export default function useMailListState(loading, returnTo) {
   const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
   const [filterRead, setFilterRead] = useState(restored?.filterRead ?? "all");
   const [sortBy, setSortBy] = useState(restored?.sortBy ?? "date-desc");
+  const [labelFilter, setLabelFilter] = useState(restored?.labelFilter ?? "");
   const [page, setPage] = useState(restored?.page ?? 1);
   const pendingScroll = useRef(restored?.scrollTop);
 
@@ -43,6 +44,7 @@ export default function useMailListState(loading, returnTo) {
         searchTerm,
         filterRead,
         sortBy,
+        labelFilter,
         page: searchTerm === debouncedSearch ? page : 1,
         scrollTop: window.scrollY,
       });
@@ -52,5 +54,5 @@ export default function useMailListState(loading, returnTo) {
     },
   };
 
-  return { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, applyView, linkProps };
+  return { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, labelFilter, setLabelFilter, page, setPage, applyView, linkProps };
 }

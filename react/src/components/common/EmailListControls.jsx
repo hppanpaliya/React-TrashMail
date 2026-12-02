@@ -33,6 +33,7 @@ const EmailListControls = ({
   resultSummary,
   inboxAddress,
   onApplyView,
+  children,
 }) => {
   const { user } = useAuth();
   const mailbox = inboxAddress ? ["inbox", inboxAddress.toLowerCase()] : ["all"];
@@ -71,6 +72,8 @@ const EmailListControls = ({
           </IconButton>
         </div>
       </div>
+
+      {children}
 
       {storageKey && (
         <SavedMailViews

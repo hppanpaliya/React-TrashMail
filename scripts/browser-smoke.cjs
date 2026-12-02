@@ -95,6 +95,26 @@ async function run() {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Reader overflows at " + width);
       assert(await total.evaluate(el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth + 1), "Email overflows at " + width);
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tags = page.getByRole("button", { name: "Message labels", exact: true });
+    await tags.click();
+    const labels = page.getByRole("dialog", { name: "Message labels", exact: true });
+    await labels.getByLabel("Label name").fill("Follow up");
+    await labels.getByRole("button", { name: "Add label", exact: true }).click();
+    await labels.getByRole("button", { name: "Remove label Follow up", exact: true }).waitFor();
+    await labels.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("link", { name: "Back to inbox" }).click();
+    await page.getByRole("searchbox", { name: "Filter by label" }).fill("Follow up");
+    await page.getByRole("button", { name: "Apply label filter" }).click();
+    await page.getByRole("link").filter({ hasText: subject }).click();
+    await tags.click();
+    await labels.getByRole("button", { name: "Remove label Follow up", exact: true }).click();
+    await labels.getByText("No labels yet.").waitFor();
+    await labels.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("link", { name: "Back to inbox" }).click();
+    await page.getByRole("heading", { name: "No emails found" }).waitFor();
+    await page.getByRole("button", { name: "Clear search and filters" }).click();
+    await page.getByRole("link").filter({ hasText: subject }).waitFor();
     await page.goto(origin + "/all");
     await page.getByRole("link").filter({ hasText: subject }).click();
     await page.getByRole("heading", { name: subject }).waitFor();
@@ -192,7 +212,7 @@ async function run() {
       await page.getByRole("heading", { name: "You’re offline" }).waitFor();
     }
     assert.deepEqual(errors, []);
-    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail, script-free Watch, Settings integrations, .eml preview, and native share requests");
+    console.log("PASS " + engine + ": login, SMTP delivery, responsive reader, message labels, All Mail, script-free Watch, Settings, .eml preview and native sharing");
   } catch (error) {
     if (page && !page.isClosed()) console.error("Failed at", new URL(page.url()).pathname, (await page.locator("main").innerText({ timeout: 2000 }).catch(() => "")).slice(0, 350));
     throw error;
