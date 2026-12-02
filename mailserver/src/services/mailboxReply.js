@@ -3,6 +3,7 @@ const { getDB } = require("../db");
 const auditService = require("./auditService");
 const { retainedMail } = require("./mailRetention");
 const { liveMailbox } = require("./privateMailboxService");
+const { gatewayEnabled } = require("./trustedInboundGateway");
 const { domainOf, outboundRelay, externalRecipient, sendOutbound } = require("./outboundMailService");
 
 function replyRelay(emailId) {
@@ -21,6 +22,7 @@ function replyRecipient(message, mailbox, relay) {
   if (message.outboundSuppressed || message.replyAttempt) return null;
   const from = message.from?.value;
   if (!Array.isArray(from) || from.length !== 1) return null;
+  if (message.authenticatedOriginalSender === true && gatewayEnabled()) return externalRecipient(from[0]?.address, relay);
   const recipient = externalRecipient(message.smtpEnvelopeSender, relay);
   const verified = verifiedRecipient(mailbox, relay);
   if (!recipient || !verified || typeof from[0]?.address !== "string" || from[0].address.toLowerCase() !== recipient.toLowerCase()) return null;
@@ -53,12 +55,9 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
   if (!relay) return "unconfigured";
   const emails = getDB().collection("emails");
   const identity = { _id: new ObjectId(messageId), emailId };
-  const message = await emails.findOne(
-    { ...identity, ...(await retainedMail()) },
-    {
-      projection: { from: 1, smtpEnvelopeSender: 1, outboundSuppressed: 1, replyAttempt: 1, subject: 1, messageId: 1 },
-    }
-  );
+  const message = await emails.findOne({ ...identity, ...(await retainedMail()) }, {
+    projection: { from: 1, authenticatedOriginalSender: 1, smtpEnvelopeSender: 1, outboundSuppressed: 1, replyAttempt: 1, subject: 1, messageId: 1 },
+  });
   if (!message) return "unavailable";
   if (message.replyAttempt) return "attempted";
   const mailbox = await liveMailbox(emailId);

@@ -46,6 +46,10 @@ function createSMTPServer() {
 
   const server = new SMTPServer({
     authOptional: true, // inbound MX: mail arrives unauthenticated
+    // Gateway sender assertions use the actual SMTP socket peer.
+    useProxy: false,
+    useXClient: false,
+    useXForward: false,
     size: maxMessageSize,
     maxClients: config.smtpMaxClients || 50,
     socketTimeout: config.smtpSocketTimeoutMs || 60000,

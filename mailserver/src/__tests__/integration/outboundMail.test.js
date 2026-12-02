@@ -23,9 +23,9 @@ let testNumber = 0;
 const auth = (req, id = owner) =>
   req.set("Authorization", `Bearer ${jwt.sign({ id: String(id) }, config.jwtSecret)}`).set("X-Forwarded-For", `192.0.2.${testNumber}`);
 const mail = () => request(app);
-const send = (address, subject, extra = [], sender = "sender@sender.example", envelopeSender = sender) => {
+const send = (address, subject, extra = [], sender = "sender@sender.example", envelopeSender = sender, remoteAddress) => {
   const raw = [`To: ${address}`, `From: ${sender}`, `Subject: ${subject}`, ...extra, "", "Delivery body.", ""].join("\r\n");
-  return handleIncomingEmail(Readable.from([Buffer.from(raw)]), { envelope: { mailFrom: { address: envelopeSender }, rcptTo: [{ address }] } });
+  return handleIncomingEmail(Readable.from([Buffer.from(raw)]), { remoteAddress, envelope: { mailFrom: { address: envelopeSender }, rcptTo: [{ address }] } });
 };
 const allocate = async () => {
   const { body } = await auth(mail().post(privateRoot)).send({ domain }).expect(201);
@@ -297,4 +297,37 @@ test("does not send replies after verification is revoked or based on an inbound
     .send({ text: "No unverified recipient." })
     .expect(400);
   expect(sendMail).not.toHaveBeenCalled();
+});
+
+test("replies to a gateway-authenticated From even when the SMTP return path differs", async () => {
+  const { address } = await allocate();
+  const original = "Reports@sender.example";
+  const assertion = ["X-JSMails-Verified-From: Reports@SENDER.EXAMPLE", "Reply-To: ignored@other.example"];
+  const peer = "192.0.2.10";
+  const returnPath = "bounce@delivery.example";
+  const previousGateway = config.trustedInboundGatewayIp;
+
+  try {
+    config.trustedInboundGatewayIp = undefined;
+    await send(address, "Before gateway configuration", assertion, original, returnPath, peer);
+    config.trustedInboundGatewayIp = peer;
+    const older = await messagePath(address, "Before gateway configuration");
+    await auth(mail().post(`${older}/reply`)).send({ text: "No retroactive trust" }).expect(400);
+
+    await send(address, "Authenticated gateway original", assertion, original, returnPath, peer);
+    const message = await messagePath(address, "Authenticated gateway original");
+    await auth(mail().get(message)).expect(200).expect(({ body }) => {
+      expect(body[0].replyRecipient).toBe(original);
+      expect(body[0].authenticatedOriginalSender).toBeUndefined();
+    });
+    config.trustedInboundGatewayIp = undefined;
+    await auth(mail().post(`${message}/reply`)).send({ text: "Gateway disabled" }).expect(400);
+    config.trustedInboundGatewayIp = peer;
+    await auth(mail().post(`${message}/reply`)).send({ text: "Reply to authenticated author" }).expect(204);
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: { address: original }, envelope: { to: [original] } });
+  } finally {
+    config.trustedInboundGatewayIp = previousGateway;
+  }
 });

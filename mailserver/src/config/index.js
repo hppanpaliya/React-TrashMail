@@ -73,6 +73,7 @@ if (!isDevelopment && jwtSecret === DEV_JWT_FALLBACK) {
 
 const config = {
   smtpPort: parseIntEnv(process.env.SMTP_PORT, 25),
+  trustedInboundGatewayIp: process.env.INBOUND_VERIFIED_GATEWAY_IP,
   mongoURL: process.env.MONGO_URI || "mongodb://localhost:27017",
   dbName: process.env.DB_NAME || "myemails",
   imapEnabled: process.env.IMAP_ENABLED === "true",

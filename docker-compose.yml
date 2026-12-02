@@ -21,6 +21,7 @@ services:
       - PORT=4000
       - ALLOWED_DOMAINS=${ALLOWED_DOMAINS:-example.com}
       - SMTP_PORT=2525 # >1024 so the non-root user can bind without extra caps
+      - INBOUND_VERIFIED_GATEWAY_IP=${INBOUND_VERIFIED_GATEWAY_IP:-}
       - TRUST_PROXY=${TRUST_PROXY:-1}
       # NODE_ENV=production activates the JWT_SECRET fail-fast guard.
       - NODE_ENV=production

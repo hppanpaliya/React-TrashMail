@@ -8,6 +8,7 @@ const { ObjectId, Binary } = require("mongodb");
 const { retentionCutoff } = require("./mailRetention");
 const { getEffectiveRetentionDays } = require("./settingsService");
 const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
+const { senderAuthenticatedByGateway } = require("./trustedInboundGateway");
 const { parseAddress, suppressOutbound } = require("./outboundMailService");
 const { forwardMessage } = require("./mailboxForwarding");
 const sseService = require("./sseService");
@@ -106,7 +107,7 @@ function bufferStream(stream, maxBytes) {
  * Insert one email document for a single recipient. `parsedEmail` is treated
  * as read-only shared state; every recipient gets a fresh document.
  */
-async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuffer, envelopeSender) {
+async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuffer, envelopeSender, authenticatedOriginalSender) {
   // Generate a new MongoDB ObjectId; it doubles as the attachment folder name.
   const objectId = new ObjectId();
   const attachmentFolder = objectId.toHexString();
@@ -157,6 +158,7 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     if (mailbox?.expiresAt) emailDoc.privateExpiresAt = mailbox.expiresAt;
     if (privateMailbox) {
       emailDoc.smtpEnvelopeSender = parseAddress(envelopeSender);
+      if (authenticatedOriginalSender) emailDoc.authenticatedOriginalSender = true;
       if (suppressOutbound(parsedEmail.headers)) emailDoc.outboundSuppressed = true;
     }
 
@@ -249,6 +251,7 @@ async function handleIncomingEmail(stream, session) {
     // original RFC822 source for download.
     const rawBuffer = await bufferStream(stream, config.smtpMaxMessageSize);
     const parsedEmail = await simpleParser(rawBuffer);
+    const authenticatedOriginalSender = senderAuthenticatedByGateway(parsedEmail, session.remoteAddress);
 
     const originalAttachments = parsedEmail.attachments || [];
     delete parsedEmail.attachments;
@@ -263,7 +266,7 @@ async function handleIncomingEmail(stream, session) {
     if (parsedEmail.to.value && parsedEmail.to.value[0] && parsedEmail.to.value[0].address) {
       parsedEmail.to.value[0].address = parsedEmail.to.value[0].address.toLowerCase();
     }
-    if (parsedEmail.from && parsedEmail.from.value && parsedEmail.from.value[0] && parsedEmail.from.value[0].address) {
+    if (!authenticatedOriginalSender && parsedEmail.from?.value?.[0]?.address) {
       parsedEmail.from.value[0].address = parsedEmail.from.value[0].address.toLowerCase();
     }
     if (typeof parsedEmail.to.text === "string") {
@@ -285,7 +288,7 @@ async function handleIncomingEmail(stream, session) {
     const failures = [];
     for (const toAddress of session.envelope.rcptTo) {
       try {
-        await saveEmailToDB(parsedEmail, originalAttachments, toAddress.address.toLowerCase(), rawBuffer, session.envelope.mailFrom?.address);
+        await saveEmailToDB(parsedEmail, originalAttachments, toAddress.address.toLowerCase(), rawBuffer, session.envelope.mailFrom?.address, authenticatedOriginalSender);
       } catch (err) {
         failures.push({ address: toAddress.address, err });
         console.error(`Failed to persist for ${toAddress.address}:`, err);

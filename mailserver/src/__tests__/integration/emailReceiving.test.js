@@ -91,3 +91,45 @@ describe("Email Receiving and Storage", () => {
     expect(emails.length).toBe(0);
   });
 });
+
+test("records a sender assertion only from the configured SMTP socket peer and a single matching header", async () => {
+  const db = getDB();
+  const address = `private-${"a".repeat(32)}@myserver.pw`;
+  const { insertedId: ownerId } = await db.collection("users").insertOne({ username: "gateway-owner", allowedDomains: ["myserver.pw"] });
+  await db.collection("privateMailboxes").insertOne({ _id: address, ownerId, readerIds: [] });
+
+  const transporter = nodemailer.createTransport({
+    host: "127.0.0.1", port: smtpServer.server.address().port, secure: false,
+    tls: { rejectUnauthorized: false },
+  });
+  const send = async (subject, headers, gatewayIp) => {
+    config.trustedInboundGatewayIp = gatewayIp;
+    await transporter.sendMail({
+      envelope: { from: "bounce@delivery.example", to: address },
+      raw: ["From: Exact@sender.example", `To: ${address}`, `Subject: ${subject}`, ...headers, "", "Test message."].join("\r\n"),
+    });
+    return db.collection("emails").findOne({ emailId: address, subject });
+  };
+
+  const enabled = "127.0.0.1";
+  const header = "X-JSMails-Verified-From: Exact@SENDER.EXAMPLE";
+  const previousGateway = config.trustedInboundGatewayIp;
+  try {
+    const untrusted = await send("Different TCP peer", [header], "192.0.2.99");
+    expect(untrusted.authenticatedOriginalSender).toBeUndefined();
+    const missing = await send("Missing assertion", [], enabled);
+    expect(missing.authenticatedOriginalSender).toBeUndefined();
+    const duplicate = await send("Duplicate assertions", [header, header], enabled);
+    expect(duplicate.authenticatedOriginalSender).toBeUndefined();
+    const duplicateFrom = await send("Duplicate From", [header, "From: another@sender.example"], enabled);
+    expect(duplicateFrom.authenticatedOriginalSender).toBeUndefined();
+    const mismatch = await send("Mismatched local part", ["X-JSMails-Verified-From: exact@sender.example"], enabled);
+    expect(mismatch.authenticatedOriginalSender).toBeUndefined();
+    const controlled = await send("Verified TCP peer", [header], enabled);
+    expect(controlled.authenticatedOriginalSender).toBe(true);
+    expect(controlled.from.value[0].address).toBe("Exact@sender.example");
+  } finally {
+    config.trustedInboundGatewayIp = previousGateway;
+    transporter.close();
+  }
+});

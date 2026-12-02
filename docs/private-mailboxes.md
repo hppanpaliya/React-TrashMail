@@ -65,3 +65,11 @@ On an eligible message, the owner can select **Reply**, review the recipient, an
 One relay attempt is allowed per original message. An unconfirmed result may mean the relay accepted the reply before disconnecting. Replies are limited to 20 per account and five per destination per day and count against the instance-wide outbound limit.
 
 Mailbox owners can connect a mail client with a revocable app password when the operator enables [read-only IMAP](imap.md).
+
+### Trusting an inbound authentication gateway
+
+An operator can set `INBOUND_VERIFIED_GATEWAY_IP` to the exact IPv4 or IPv6 address of one trusted SMTP gateway. Use the gateway's socket address as seen by JSMails. The gateway must have an exclusive network path to the SMTP listener from that address. A shared proxy or NAT address is unsuitable because traffic from other clients could appear to come from that peer. Keep the feature disabled if you cannot isolate the peer.
+
+Configure the gateway to strip **all** incoming copies of `X-JSMails-Verified-From` on every message, including on rejected authentication. After validating aligned sender authentication against the message's single RFC 5322 From address and authorizing that exact mailbox under the gateway's sender policy, add one header with the bare address, such as `X-JSMails-Verified-From: Sender@example.com`. DMARC establishes domain alignment. The gateway's sender policy must also establish that the specific From mailbox is authorized. Preserve the local part exactly. JSMails compares the domain without regard to case.
+
+JSMails combines the SMTP socket peer check with the header check at receipt. It records the proof on new private mail and can reply to the authenticated From address even if the SMTP return path differs. Earlier messages do not gain proof when the gateway is enabled. Clearing the setting disables gateway-based replies, including for messages previously accepted from the gateway. The current reply switch, domain restrictions, loop controls and quotas still apply.

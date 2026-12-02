@@ -279,6 +279,7 @@ const emailController = {
       }
       delete email.replyAttempt;
       delete email.smtpEnvelopeSender;
+      delete email.authenticatedOriginalSender;
       delete email.outboundSuppressed;
 
       return res.set("Cache-Control", "private, no-store").json(emails);
