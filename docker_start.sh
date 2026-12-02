@@ -4,12 +4,7 @@
 # The service should get its DB from the MONGO_URI environment variable (e.g. mongodb://mongo:27017)
 
 # Only these public options belong in the browser. Startup must work offline.
-node <<'JS' || exit 1
-const fs = require("node:fs");
-const keys = ["REACT_APP_API_URL", "REACT_APP_DOMAINS", "REACT_APP_API_TIMEOUT_MS"];
-const options = Object.fromEntries(keys.filter(key => key in process.env).map(key => [key, process.env[key]]));
-fs.writeFileSync("/React-TrashMail/mailserver/src/build/env.js", "window.env = " + JSON.stringify(options) + ";\n");
-JS
+node /runtime-env.cjs set --dir /React-TrashMail/mailserver/src/build || exit 1
 
 # Create .env file for mailserver with all required variables.
 # Written with a restrictive umask + chmod 600 so secrets are never

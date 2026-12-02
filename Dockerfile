@@ -61,6 +61,7 @@ ENV MONGO_URI=mongodb://mongo:27017
 ENV DB_NAME=myemails
 
 # Startup + healthcheck
+COPY scripts/runtime-env.cjs /runtime-env.cjs
 COPY docker_start.sh /docker_start.sh
 RUN chmod +x /docker_start.sh
 COPY healthcheck.sh /healthcheck.sh

@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Keep the legacy REACT_APP_* variable names working (they are also what
-  // react-inject-env injects at container start via build/env.js).
+  // the Docker entrypoint writes at container start via build/env.js).
   envPrefix: ["VITE_", "REACT_APP_"],
   server: {
     port: 3000,

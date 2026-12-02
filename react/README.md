@@ -46,7 +46,9 @@ REACT_APP_DOMAINS=["example.com"]
 2. Build-time values from `.env` via `import.meta.env`
 3. **Runtime** values from `window.env`, loaded from `/env.js` (`public/env.js` in dev)
 
-In Docker, `docker_start.sh` regenerates `build/env.js` with `npx react-inject-env set` at container start, so the same image works against any API URL/domain set — runtime always wins over build-time.
+In Docker, `docker_start.sh` regenerates `build/env.js` from the three public frontend settings at container start, so the same image works against any API URL/domain set — runtime always wins over build-time.
+
+To update a local static build, run `pnpm run inject-env set` from the frontend directory. The shell environment takes precedence over `.env`.
 
 ## Scripts
 
