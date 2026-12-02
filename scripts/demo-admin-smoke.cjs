@@ -157,7 +157,7 @@ async function run() {
     await retention.waitFor();
     assert.equal(await retention.inputValue(), String(fixtures.settings.emailRetentionDays));
     await page.getByLabel("View as").selectOption("member");
-    await page.getByRole("link", { name: "Account settings", exact: true }).click();
+    await page.waitForURL(url + "#/settings");
     await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     await page.evaluate(() => { window.location.hash = "#/admin?section=settings"; });
     await page.waitForURL(url + "#/");
