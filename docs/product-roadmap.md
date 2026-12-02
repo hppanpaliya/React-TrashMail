@@ -1,5 +1,33 @@
 # JSMails product and release plan
 
+## Execution checklist
+
+Baseline production release for this checklist is `ada8fc9`. “Live” means deployed and checked. “In progress” means implementation or verification is underway. Queued items have an acceptance check and dependency below. A passing simulator or mocked-service test is recorded separately from a physical-device or external-provider check.
+
+| User request or feature | Status at baseline | Completion evidence or next acceptance check |
+| --- | --- | --- |
+| Read prior session, inspect the supplied production email and All Mail in signed-in Chrome | Live fixes verified | Compared four sender layouts; reproduced malformed nested tables and verified the corrected original. Maintain redacted fixtures and screenshots. |
+| Responsive, stylish inbox and reader, across desktop, Android, iPhone and Watch | Live; physical coverage partial | Compact rows, preserved list navigation, consent-based remote images, attachment downloads, labels and saved views. Continue screen-reader, zoom, RTL and physical-device checks. |
+| Remove unnecessary user IDs and stale admin conflict | Live | Verify current-user conflict logic and audit table/detail presentation; preserve audit history. |
+| Integrations belong in existing Settings; avoid duplicate admin gear and generator link | Live | Admin → Settings for admins; one Settings destination for ordinary users. Old bookmarks resolve according to the signed-in role. |
+| Watch without JavaScript or password entry; code embedded in QR and shareable URL | Live | Fresh browser opens a one-time pairing link and submits the server-rendered confirmation. Revocation, expiry and account restrictions apply. |
+| Private RSS and scoped REST/MCP on the public domain with existing sign-in | Live; provider coverage partial | Browse/read/search/wait, protected discovery, OAuth consent, revoke. Verify each named third-party AI client before advertising it. |
+| Installable PWA, native share and service-worker notifications | Live; real-device push pending | Check a real subscription on iPhone Home Screen and Android, receive with app closed, open notification, then unsubscribe. |
+| Quick starts, broad competitor research, screenshots and self-host operations | Published; operational checks ongoing | Links and comparisons below; verify clean installation, backup/restore, MX reachability and test receipt on a disposable installation. |
+| Named pins, private labels, saved views, temporary .eml preview, bounded mailbox export | Live | Exercise account isolation, native Back, MIME preview without delivery, mbox cap and skipped-message count. |
+| Webhook status/history, domain MX and TXT verification | Live | Ten redacted delivery outcomes, retry counts and admin-initiated DNS checks. Manual replay and external delivery confirmation remain open. |
+| Update all application and development packages and toolchain | In progress | Compare both manifests and lockfiles with registry versions, preserve the repository release-age policy, run frozen installs, suites and production builds. Record concrete exceptions. |
+| Real frontend with editable dummy data, empty and populated demo states | In progress | Static site uses the same components as production. A fixture edit changes the sample message. Deep links work with the production API unreachable; demo cannot read real sessions or mutate live mail. |
+| New private mailboxes, account ownership, sharing and per-mailbox lifetime | In progress | Use explicit new addresses, enforce access across every read/write/stream/integration, verify two-account isolation and expiry. Preserve historical catch-all data. |
+| Automatic sender/subject labeling rules with preview | In progress | Rules act within each account’s authorized inbox; test match/nonmatch and no cross-account labels. Any bulk application needs undo. |
+| Browser extension | In progress | Generate, copy and open a disposable address with minimal browser permissions. Verify the packaged popup and document installation. |
+| Persistent imports into account-owned test inboxes; selectable exports | Queued after ownership | Imports are private and do not deliver via SMTP or trigger notifications/webhooks. Confirm export boundaries and cleanup. |
+| Forwarding and replies | Queued after ownership | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
+| IMAP access | Queued after ownership | Start with read-only mailbox listing and fetching, scoped revocable credentials, TLS, and a real client round trip. |
+| Passkeys and SSO | Queued; independent identity work | Add credential enrollment/recovery and issuer-bound account linking. Test recovery, disabled users, callback validation and affected sessions. |
+| Localization, accessibility, rendering diagnostics and observability | Queued / partially verified | Define supported locales, test fallback and RTL, explain blocked vs missing images, measure actual delivery/cleanup lag and browser usability. |
+| Parallel GPT-6.2 Sol implementation, review, repository updates and rollout | Active delivery process | Agents work on separate branches. Integrate and test each feature, publish immutable releases and check the deployed routes before marking items live. |
+
 ## What people should be able to do
 
 A visitor with an invite signs in, copies a usable address from the first screen, receives a message and reads it on a phone. Someone already using that inbox can open a paired Watch link without a keyboard or JavaScript, subscribe in a feed reader, or authorize an AI client at one domain. Operators can tell whether mail is arriving, when it expires and which accounts currently share access.
