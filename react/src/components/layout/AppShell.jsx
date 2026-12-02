@@ -124,7 +124,7 @@ const AppShell = ({ children, onOpenPalette }) => {
       </aside>
 
       {/* Mobile sticky header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-hairline bg-base/85 px-4 backdrop-blur-xl md:hidden">
+      <header className="sticky top-0 z-30 flex min-h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-hairline bg-base px-4 pt-[env(safe-area-inset-top)] md:hidden">
         <Wordmark className="text-xl" />
         <div className="flex items-center gap-1">
           <ThemeToggle size="sm" />
@@ -149,7 +149,7 @@ const AppShell = ({ children, onOpenPalette }) => {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-base/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-base pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch justify-around">
           {nav.map(({ to, label, icon: Icon }) => {

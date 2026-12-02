@@ -171,6 +171,8 @@ const InboxEmail = () => {
     if (mode.value === "original") return Boolean(emailData?.htmlOriginal);
     return Boolean(emailData?.html);
   });
+  const from = emailData?.from;
+  const sender = from?.value?.[0]?.name || from?.value?.[0]?.address || from?.text?.trim() || "Unknown sender";
   const activeMode = availableModes.find((mode) => mode.value === viewMode)?.value ?? availableModes[0]?.value;
 
   return (
@@ -192,11 +194,17 @@ const InboxEmail = () => {
               <h1 ref={headingRef} tabIndex={-1} className="break-words text-lg font-semibold leading-snug text-ink outline-none sm:text-xl">
                 {emailData?.subject || "No Subject"}
               </h1>
-              <dl className="mt-3 flex flex-col gap-1 text-[13px] text-muted">
-                <div className="flex gap-2">
+              <details className="mt-1 text-[13px] text-muted">
+                <summary className="min-h-11 cursor-pointer rounded-md py-3 leading-5 focus-ring">
+                  <span className="font-medium text-ink">{sender}</span>
+                  {emailData?.date && <span> · {formatRelativeTime(emailData.date)}</span>}
+                  <span className="ml-2 text-accent">Details</span>
+                </summary>
+                <dl className="mb-3 flex flex-col gap-1">
+                {from?.text && <div className="flex gap-2">
                   <dt className="w-20 shrink-0 font-medium text-faint">From</dt>
-                  <dd className="min-w-0 break-words">{emailData?.from?.text?.trim() || "Unknown sender"}</dd>
-                </div>
+                  <dd className="min-w-0 break-all">{from.text}</dd>
+                </div>}
                 <div className="flex gap-2">
                   <dt className="w-20 shrink-0 font-medium text-faint">{toHeader ? "To" : "Delivered to"}</dt>
                   <dd className="min-w-0 break-words">{toHeader || emailData?.emailId || emailId}</dd>
@@ -208,13 +216,14 @@ const InboxEmail = () => {
                     <ExpiryChip date={emailData?.date} />
                   </dd>
                 </div>
-              </dl>
+                </dl>
+              </details>
             </motion.div>
 
             {/* Action toolbar */}
             <motion.div
               variants={childVariants}
-              className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-hairline bg-raised px-4 py-2.5 sm:px-6"
+              className="flex flex-wrap items-center justify-between gap-1 border-y border-hairline bg-raised px-2 py-1.5 sm:px-6"
             >
               {availableModes.length > 0 && (
                 <div role="group" aria-label="View mode" className="flex overflow-hidden rounded-lg border border-hairline">
@@ -225,7 +234,7 @@ const InboxEmail = () => {
                       onClick={() => setViewMode(mode.value)}
                       aria-pressed={activeMode === mode.value}
                       className={cx(
-                        "cursor-pointer px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-ring",
+                        "min-h-10 cursor-pointer px-2 py-1.5 text-xs sm:min-h-8 sm:px-3 font-medium transition-colors duration-150 focus-ring",
                         activeMode === mode.value ? "bg-accent text-accent-ink" : "text-muted hover:bg-raised hover:text-ink",
                         mode.value === "original" && activeMode !== "original" && "text-warning"
                       )}
@@ -236,7 +245,7 @@ const InboxEmail = () => {
                 </div>
               )}
 
-              <div className="ml-auto flex items-center gap-1">
+              <div className="ml-auto flex items-center">
                 <IconButton
                   label={showHeaders ? "Hide email headers" : "Show email headers"}
                   size="sm"
@@ -248,9 +257,9 @@ const InboxEmail = () => {
                 <IconButton label="Download raw email (.eml)" size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
-                <Button variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
+                <Button aria-label="Delete" variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                  Delete
+                  <span className="hidden sm:inline">Delete</span>
                 </Button>
               </div>
             </motion.div>

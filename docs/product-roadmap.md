@@ -81,3 +81,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 - Roll out an immutable image, preserve mounts/configuration, verify HTTPS, SMTP, DB readiness and the previous image for rollback. Test restoration of both database and attachment files. Enable optional integrations only after supplying their production settings.
 
 Protocol references: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [Apple Web Push and Home Screen requirements](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) · [VS Code MCP setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers).
+
+## Dependency follow-up
+
+The December release updated the Express proxy-address dependency to 2.0.8 and removed the environment injector dependency from the frontend. The repository requires new package releases to be at least 14 days old. Recheck `cross-spawn` 7.1.0 after December 12, 2026 at 18:48:48 UTC. The advisory concerns spawning Windows batch files. The production container runs Linux; Windows development and self-hosted environments still need the patched version. Track the backend and frontend lockfiles separately. [GitHub advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
