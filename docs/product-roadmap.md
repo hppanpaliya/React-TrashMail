@@ -50,7 +50,7 @@ Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity an
 
 ## Current implementation
 
-The repository includes the renderer/list fixes, recent-conflicts report, named pins, pairing, RSS, REST, MCP, Web Push and the independent-browser smoke harness. The initial MCP tools list/search a selected inbox and read a message with bounded attachment metadata. Both personal API keys and OAuth connections can be revoked. Detailed client instructions are in the [integration guide](integrations.md).
+The repository includes the renderer/list fixes, recent-conflicts report, named pins, pairing, RSS, REST, MCP, Web Push and the independent-browser smoke harness. The initial MCP tools list/search a selected inbox and read a message with bounded attachment metadata. Settings groups API keys, OAuth connections and the MCP URL under Integrations. Both personal API keys and OAuth connections can be revoked. Saved views retain named search and sort presets for the signed-in account on the current device. Watch QR codes contain the one-time pairing link. Detailed client instructions are in the [integration guide](integrations.md).
 
 Physical-device acceptance is tracked separately from browser-engine checks. Opt-in delivery on iPhone and Android still needs testing with a real device subscription. A standards-client test cannot certify that every commercial AI provider accepts a custom remote connector.
 
@@ -60,13 +60,13 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 | --- | --- | --- |
 | Implemented | Pinned and named inboxes | Saved on the account, with a 20-pin cap. Test opening, renaming and unpinning after login, as well as changed domain permissions. |
 | Implemented / next | Webhook delivery status | Settings expose the last delivery outcome, attempt count and completion time. A multi-event history and deliberate replay require persisted event IDs and deduplication. |
-| Next | Developer test inbox and bounded wait API | Match inbox, sender or subject after a specific cursor. Respect timeout/cancellation, disconnect cleanup, limits and deduplicated deliveries. |
+| Implemented / next | Bounded REST wait and developer test inbox | The scoped wait endpoint supports a cursor, literal sender/subject filters, timeout, cancellation and concurrency limits. Creating and managing a dedicated test mailbox lifecycle remains planned. |
 | Next | Custom domain setup | Guided MX/hostname and external SMTP reachability checks, confirmed domain ownership and a test receipt with actionable failure details. |
 | Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |
 | Later | Mailbox-specific lifetimes and explicit ownership | Introduce a mailbox record and migration for existing catch-all addresses. Decide address reuse and export/deletion semantics before exposing permanent addresses or team sharing. |
 | Later | Team roles, shared inboxes, account-scoped preferences | Define owner/reader roles, audit sharing/revocation and test two people opening the same message. Distinguish shared and per-user read state. |
 | Later | Import/export and attachment inspection | Start with local .eml import into a test inbox and existing raw download. Bound file sizes, stream large downloads and keep dangerous attachment formats download-only. |
-| Later | Message rules, labels, sender filters and saved views | Start with deterministic filters. Preview matches, apply rules to scoped mail and provide undo for bulk operations. |
+| Implemented / later | Saved views, message rules and labels | Named saved views are available for Inbox and All Mail. Rule previews, labels and undoable bulk operations remain planned. |
 | Explore | Forwarding, replies, IMAP, browser extension and mobile share actions | Prioritize by user demand. Forwarding/reply needs sender verification, delivery feedback, quotas and abuse handling. Native clients need revocable credentials and explicit deletion semantics. |
 | Explore | Localization, passkeys and team SSO | Prioritize languages and authentication providers from actual users. Test fallback sign-in, recovery and invite behavior before rollout. |
 
