@@ -153,13 +153,35 @@ const messagePath = async (emailId, subject) => {
   return `/api/email/${encodeURIComponent(emailId)}/${message._id}`;
 };
 
-test("replies once to the original sender without using Reply-To or a request recipient", async () => {
+async function verifyReplyRecipient(path, recipient = "sender@sender.example") {
+  const forwarding = `${path}/forwarding`;
+  await auth(mail().post(`${forwarding}/request`))
+    .send({ address: recipient })
+    .expect(204);
+  const code = sendMail.mock.calls.at(-1)[0].text.match(/: ([A-Za-z0-9_-]{24})/)[1];
+  await auth(mail().post(`${forwarding}/confirm`))
+    .send({ code })
+    .expect(204);
+  sendMail.mockClear();
+}
+
+test("replies once to the verified original sender without using Reply-To or a request recipient", async () => {
   const { address, path } = await allocate();
   await auth(mail().put(`${path}/readers`))
     .send({ username: "forwardreader" })
     .expect(204);
   await send(address, "Original reply thread", ["Reply-To: ignoreme@other.example", "Message-ID: <original@sender.example>"]);
   const message = await messagePath(address, "Original reply thread");
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => {
+      expect(body[0].replyRecipient).toBeNull();
+    });
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "Needs recipient verification." })
+    .expect(400);
+  expect(sendMail).not.toHaveBeenCalled();
+  await verifyReplyRecipient(path);
   await auth(mail().get(message), reader)
     .expect(200)
     .expect(({ body }) => {
@@ -201,10 +223,11 @@ test("replies once to the original sender without using Reply-To or a request re
 });
 
 test("rejects unconfigured, automatic, mismatched, and cross-mailbox replies", async () => {
-  const { address } = await allocate();
+  const { address, path } = await allocate();
+  await verifyReplyRecipient(path);
   const other = await allocate();
   await send(address, "Automatic", ["Auto-Submitted: auto-replied"]);
-  await send(address, "Mismatched sender", [], "different@sender.example", "mailfrom@sender.example");
+  await send(address, "Mismatched sender", [], "different@sender.example", "sender@sender.example");
   await send(address, "Ordinary", []);
   const automatic = await messagePath(address, "Automatic");
   const mismatched = await messagePath(address, "Mismatched sender");
@@ -232,7 +255,8 @@ test("rejects unconfigured, automatic, mismatched, and cross-mailbox replies", a
 });
 
 test("records an ambiguous relay failure and prevents resending that reply", async () => {
-  const { address } = await allocate();
+  const { address, path } = await allocate();
+  await verifyReplyRecipient(path);
   await send(address, "Relay closed early");
   const message = await messagePath(address, "Relay closed early");
   sendMail.mockRejectedValueOnce(new Error("SMTP response contains sensitive relay details"));
@@ -251,4 +275,22 @@ test("records an ambiguous relay failure and prevents resending that reply", asy
     .expect(({ body }) => {
       expect(body[0]).toMatchObject({ replyRecipient: null, replyStatus: "failed" });
     });
+});
+
+test("does not send replies after verification is revoked or based on an inbound authentication header", async () => {
+  const { address, path } = await allocate();
+  await verifyReplyRecipient(path);
+  await send(address, "Verification will be revoked", ["Authentication-Results: remote.example; dmarc=pass header.from=sender.example"]);
+  const message = await messagePath(address, "Verification will be revoked");
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => expect(body[0].replyRecipient).toBe("sender@sender.example"));
+  await auth(mail().delete(`${path}/forwarding`)).expect(204);
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => expect(body[0].replyRecipient).toBeNull());
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "No unverified recipient." })
+    .expect(400);
+  expect(sendMail).not.toHaveBeenCalled();
 });

@@ -60,7 +60,7 @@ Confirmation messages are limited to three per account and two per destination p
 
 To enable replies as well as forwarding, set `OUTBOUND_REPLIES_ENABLED=true`. Replies are available on the domain of `OUTBOUND_SMTP_FROM`. The configured relay must permit sending From addresses on that domain. Replies use the private mailbox address as the visible From address and the configured sender for the SMTP return path.
 
-On an eligible message, the owner can select **Reply**, review the recipient, and send a plain-text response. The destination is the message's single From address when it matches the original SMTP envelope sender. Automatic and list mail, messages with conflicting sender fields, and messages stored before reply metadata was recorded are ineligible. The API does not accept a replacement recipient or use the message's Reply-To header.
+On an eligible message, the owner can select **Reply**, review the recipient, and send a plain-text response. An eligible reply goes only to your confirmed forwarding address, and the original message must identify that same address in both its single From address and SMTP envelope sender. Disabling or changing forwarding removes eligibility for the previous address. Automatic and list mail, messages with conflicting sender fields, and messages stored before reply metadata was recorded are ineligible. The API ignores Reply-To and inbound authentication-result headers. The confirmation code verifies control of the forwarding address.
 
 One relay attempt is allowed per original message. An unconfirmed result may mean the relay accepted the reply before disconnecting. Replies are limited to 20 per account and five per destination per day and count against the instance-wide outbound limit.
 

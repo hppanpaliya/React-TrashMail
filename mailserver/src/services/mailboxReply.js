@@ -11,12 +11,29 @@ function replyRelay(emailId) {
   return relay && domainOf(relay.from) === domainOf(emailId) ? relay : null;
 }
 
-function replyRecipient(emailId, message, relay = replyRelay(emailId)) {
-  if (!relay || message.outboundSuppressed || message.replyAttempt) return null;
+function verifiedRecipient(mailbox, relay) {
+  const destination = mailbox?.forwarding;
+  if (!(destination?.verifiedAt instanceof Date)) return null;
+  return externalRecipient(destination.address, relay);
+}
+
+function replyRecipient(message, mailbox, relay) {
+  if (message.outboundSuppressed || message.replyAttempt) return null;
   const from = message.from?.value;
   if (!Array.isArray(from) || from.length !== 1) return null;
   const recipient = externalRecipient(message.smtpEnvelopeSender, relay);
-  return recipient && typeof from[0]?.address === "string" && from[0].address.toLowerCase() === recipient.toLowerCase() ? recipient : null;
+  const verified = verifiedRecipient(mailbox, relay);
+  if (!recipient || !verified || typeof from[0]?.address !== "string" || from[0].address.toLowerCase() !== recipient.toLowerCase()) return null;
+  // Delivery always uses the address that completed verification. Match the
+  // original SMTP address without folding potentially distinct local parts.
+  const exact = (address) => address.slice(0, address.lastIndexOf("@")) + "@" + domainOf(address);
+  return exact(recipient) === exact(verified) ? verified : null;
+}
+
+async function getReplyRecipient(emailId, message) {
+  const relay = replyRelay(emailId);
+  if (!relay) return null;
+  return replyRecipient(message, await liveMailbox(emailId), relay);
 }
 
 function safeReplySubject(subject) {
@@ -36,12 +53,17 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
   if (!relay) return "unconfigured";
   const emails = getDB().collection("emails");
   const identity = { _id: new ObjectId(messageId), emailId };
-  const message = await emails.findOne({ ...identity, ...(await retainedMail()) }, {
-    projection: { from: 1, smtpEnvelopeSender: 1, outboundSuppressed: 1, replyAttempt: 1, subject: 1, messageId: 1 },
-  });
+  const message = await emails.findOne(
+    { ...identity, ...(await retainedMail()) },
+    {
+      projection: { from: 1, smtpEnvelopeSender: 1, outboundSuppressed: 1, replyAttempt: 1, subject: 1, messageId: 1 },
+    }
+  );
   if (!message) return "unavailable";
   if (message.replyAttempt) return "attempted";
-  const to = replyRecipient(emailId, message, relay);
+  const mailbox = await liveMailbox(emailId);
+  if (!mailbox?.ownerId.equals(ownerId)) return "unavailable";
+  const to = replyRecipient(message, mailbox, relay);
   if (!to) return "ineligible";
 
   const reference = message.messageId;
@@ -65,7 +87,7 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
     },
     async () => {
       const mailbox = await liveMailbox(emailId);
-      if (!mailbox?.ownerId.equals(ownerId)) return false;
+      if (!mailbox?.ownerId.equals(ownerId) || replyRecipient(message, mailbox, relay) !== to) return false;
       // SMTP may have accepted a send before a network failure. Never retry it.
       const result = await emails.updateOne(
         { ...identity, replyAttempt: { $exists: false }, ...(await retainedMail()) },
@@ -87,4 +109,4 @@ async function replyToMessage(emailId, ownerId, messageId, text) {
   return outcome;
 }
 
-module.exports = { replyRecipient, replyToMessage };
+module.exports = { getReplyRecipient, replyToMessage };

@@ -9,7 +9,7 @@ const { rawBytes } = require("../utils/rawMessage");
 const { attachmentsRoot } = require("../config/paths");
 const { renderEmailHTML } = require("../utils/sanitizer");
 const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
-const { replyRecipient, replyToMessage } = require("../services/mailboxReply");
+const { getReplyRecipient, replyToMessage } = require("../services/mailboxReply");
 const { expirationConditions, retainedMail } = require("../services/mailRetention");
 const messageLabels = require("../services/messageLabelService");
 
@@ -274,7 +274,7 @@ const emailController = {
       Object.assign(email, renderEmailHTML(email.htmlOriginal || email.html));
       email.labels = await messageLabels.getLabels(req.user.id, email_id);
       if (req.mailboxRole === "owner") {
-        email.replyRecipient = replyRecipient(emailId, email);
+        email.replyRecipient = await getReplyRecipient(emailId, email);
         email.replyStatus = email.replyAttempt?.status ?? null;
       }
       delete email.replyAttempt;
@@ -300,7 +300,7 @@ const emailController = {
     const errors = {
       unconfigured: [503, "Replies are unavailable on this domain."],
       unavailable: [404, "Message unavailable."],
-      ineligible: [400, "This message has no eligible original sender."],
+      ineligible: [400, "The original sender must match your verified forwarding address."],
       attempted: [409, "A reply has already been attempted for this message."],
       limited: [429, "Reply limit reached. Try again later."],
       failed: [502, "The relay did not confirm the reply."],
