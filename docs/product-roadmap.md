@@ -1,0 +1,77 @@
+# JSMails product and release plan
+
+## What people should be able to do
+
+A visitor with an invite signs in, copies a usable address from the first screen, receives a message and reads it on a phone. Someone already using that inbox can open a paired Watch link without a keyboard or JavaScript, subscribe in a feed reader, or authorize an AI client at one domain. Operators can tell whether mail is arriving, when it expires and which accounts currently share access.
+
+Use the existing Express app, MongoDB, SMTP receiver, React components, SSE stream and Docker image. Design for one self-hosted installation serving multiple accounts and bursts of inbound messages. Measure SMTP ingestion, paginated queries and delivery lag before adding infrastructure. Current authorization lets authenticated accounts access addresses on their allowed domains. An address alone does not establish exclusive ownership. Personal grants should narrow the issuer’s existing access to one inbox.
+
+## Evidence from the deployed app
+
+Four production messages and the All Mail list were opened in a signed-in desktop Chrome session. Only anonymized findings belong in the public repository.
+
+| Case | Baseline | Release check |
+| --- | --- | --- |
+| Social notification | The original contained 15 nested tables and five cells spanning columns. The production sanitizer kept all 15 tables and discarded every span. Buttons and footer landed in different narrow columns. | Test the sanitizer with a redacted multi-column example, then compare screenshots with images blocked and allowed. Preserve the email sandbox. |
+| Meeting confirmation | A short text-heavy HTML body sat above a large empty white area with a remote-image control. | Simple HTML has a compact reader. Offer image consent only if external resources are present. |
+| Usage alert and verification mail | The text column and primary button were readable. The blocked logo displayed as a broken image. | Keep the button legible and usable, with a reasonable logo fallback. |
+| All Mail | Five complete cards visible on a desktop window, though a page contained 50 messages. | Reuse a denser accessible row in both list views. Test keyboard, touch, long recipients, BCC and the route back to the originating list. |
+| Admin conflicts | Seven historic visits, only one current account, zero retained messages. Historical access was grouped before looking up current accounts. | Count recent views from at least two existing enabled accounts. Preserve historical audit records. |
+
+The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. A repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. No per-repository cost or speed savings have been measured.
+
+## Competitive research
+
+Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity and a reproducible user workflow determine priority. Commercial product claims below come from the product’s own documentation.
+
+| Product | Evidence | What to take forward |
+| --- | --- | --- |
+| Cloudflare Temp Email, 12.2k stars | Multi-domain disposable mail, attachments, IMAP, SMTP and bot access. [Repository](https://github.com/dreamhunter2333/cloudflare_temp_email) | Compare setup, domain onboarding and access from other clients. Invite-only JSMails benefits first from read-only integrations. |
+| MoeMail, 2.8k | PWA, flexible lifetimes, webhook, OpenAPI, CLI, MCP, multilingual UI. [Repository](https://github.com/beilunyang/moemail) | Closest feature comparison. Expose connection setup from the app and distinguish message retention from address lifetime. |
+| MailHog, 16.2k, and MailDev, 6.2k | SMTP capture and a browser inspector for developers. [MailHog](https://github.com/mailhog/MailHog) · [MailDev](https://github.com/maildev/maildev) | A fresh self-host should receive and inspect one sample message through a documented local SMTP command. |
+| Mailpit, 11.1k | Browser notifications, HTML compatibility checks and link inspection. [Mailpit](https://mailpit.axllent.org/) | Test realistic MIME fixtures. Later add a local diagnostics view that can explain blocked images and unsupported HTML. |
+| Inbucket, 2.3k | Disposable inboxes with SMTP, POP3 and REST. [Repository](https://github.com/inbucket/inbucket) | Document the JSON API and server URL prominently. Assess demand for native mail protocol access separately. |
+| Temp Mail, Guerrilla Mail and Maildrop | Immediately usable addresses, copy controls, QR or refresh, and quick empty-inbox feedback. Maildrop also publishes a developer API. [Temp Mail](https://temp-mail.org/en/) · [Guerrilla Mail](https://www.guerrillamail.com/) · [Maildrop](https://maildrop.cc/) | After login, show a usable address first. Preserve invite-only access and explain the empty, disconnected and expired states. |
+| Mail.tm | Four copyable API calls take a developer from domain discovery to reading mail. [Quick start](https://docs.mail.tm/) | Give REST, MCP, Watch and RSS one tested first-use recipe each. |
+| Mailinator and MailSlurp | Private test domains, QA workflows, MCP tools, and bounded waits for matching mail. [Mailinator MCP](https://mailinator.com/documentation/docs/ai-agents/mailinator-mcp/) · [MailSlurp waits](https://www.mailslurp.com/docs/wait-for/) | Make authorized read/search tools easy to connect. Add bounded waits with cursor and timeout when supporting CI workflows. |
+| Mailtrap | SMTP sandbox, HTML checks, device previews, automation and agent integrations. [Email sandbox](https://mailtrap.io/email-sandbox/) | Keep test mail separate from personal messages. Label browser previews with their engine and viewport. |
+| SimpleLogin, 7.2k, and addy.io | Aliases, forwarding and control of individual addresses. [SimpleLogin](https://simplelogin.io/) · [Repository](https://github.com/simple-login/app) · [addy.io](https://addy.io/) | Prioritize named/pinned inboxes and independent revocation. Forwarding/reply requires a separate deliverability and abuse design. |
+
+## Releases and acceptance
+
+| Order | Deliverable | Acceptance |
+| --- | --- | --- |
+| 1. Reader and administration | Table spans, image consent, compact rows, reliable recipient navigation, stale conflict reporting, consistent retention. | An old stored email benefits from the new sanitizer. Realistic fixtures fit small screens. All Mail and its search actions respect admin role. Counts agree across pages and the audit trail survives. |
+| 2. First-use and mobile | A ready-to-copy address after login, editable local part, domain picker, recent inboxes, responsive controls, installable manifest, offline feedback. | From a fresh account, receive a test message without learning keyboard shortcuts. Check iPhone safe areas, Android keyboard and landscape, desktop zoom, screen reader labels and reduced motion. |
+| 3. Watch and RSS | Server-rendered Watch list/detail/back/refresh, one-time pairing, scoped cookie, private revocable feeds. | Start on a fresh device with scripts disabled. Previewing a link must not consume pairing. Feed polling preserves unread state. Disabled accounts, revoked grants and expired mail stop being served. |
+| 4. Developer integration | HTTPS MCP endpoint, discovery, browser login, per-inbox consent, scoped REST credentials and connection management. | Demonstrate connect → list tools → read test mail → revoke. Test invalid scopes, changed domains, expired tokens, cross-mailbox access and two independent clients. Publish client-specific limitations. |
+| 5. Notifications | Subscribe per inbox and device. Send Web Push after successful deduplicated delivery. Keep lock-screen content generic. | Permission follows a user gesture. Disabling stops delivery. Expired subscriptions are cleaned up. Failed push cannot block SMTP. Verify iOS Home Screen installation, Android delivery and opening a notification from a locked device. |
+| 6. Self-host operations | Quick start, configuration, smoke tests, rollout and restore procedure. | A new install receives a message; recreating the container preserves MongoDB, attachments and stable credentials. Demonstrate a rollback on a disposable instance before production migration. |
+
+## Subsequent feature backlog
+
+| Priority | Feature | Evidence of completion / dependency |
+| --- | --- | --- |
+| Next | Pinned and named inboxes; optional saved searches | Opening a saved mailbox survives recent-history eviction, honors account/domain changes and works by touch. Store per account. |
+| Next | Webhook delivery history, test delivery and retry | Show redacted destination, attempt time, status and next retry. Prevent duplicate retry side effects. Reuse existing signed outbound webhook implementation. |
+| Next | Developer test inbox and bounded wait API | Match inbox, sender or subject after a specific cursor. Respect timeout/cancellation, disconnect cleanup, limits and deduplicated deliveries. |
+| Next | Custom domain setup | Guided MX/hostname and external SMTP reachability checks, confirmed domain ownership and a test receipt with actionable failure details. |
+| Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |
+| Later | Mailbox-specific lifetimes and explicit ownership | Introduce a mailbox record and migration for existing catch-all addresses. Decide address reuse and export/deletion semantics before exposing permanent addresses or team sharing. |
+| Later | Team roles, shared inboxes, account-scoped preferences | Define owner/reader roles, audit sharing/revocation and test two people opening the same message. Distinguish shared and per-user read state. |
+| Later | Import/export and attachment inspection | Start with local .eml import into a test inbox and existing raw download. Bound file sizes, stream large downloads and keep dangerous attachment formats download-only. |
+| Later | Message rules, labels, sender filters and saved views | Start with deterministic filters. Preview matches, apply rules to scoped mail and provide undo for bulk operations. |
+| Explore | Forwarding, replies, IMAP, browser extension and mobile share actions | Prioritize by user demand. Forwarding/reply needs sender verification, delivery feedback, quotas and abuse handling. Native clients need revocable credentials and explicit deletion semantics. |
+| Explore | Localization, passkeys and team SSO | Prioritize languages and authentication providers from actual users. Test fallback sign-in, recovery and invite behavior before rollout. |
+
+## Release verification and operations
+
+- Maintain sanitized MIME fixtures for nested tables, newsletter, receipt, plaintext, OTP, inline or missing CID, large attachment and long Unicode subjects. Never commit live messages, bearer links, OTPs, personal addresses or screenshots containing account data.
+- Automate builds and test the deployed production assets through SMTP → storage → inbox → detail → attachment. Exercise a previous stored message, disconnected SSE and duplicate deliveries. Compare the envelope recipient with visible To/Cc headers.
+- Use desktop Chromium, Firefox and WebKit plus widths near 200, 320, 390, 768 and 1440 CSS pixels. Test large text, focus order, both themes, popups and native Back. Complete real iPhone, Android and Apple Watch checks before claiming hardware support.
+- Test deep links, Home Screen launches, offline reload and sign-out on a shared device. Keep private mail and capability URLs out of worker caches, proxy logs, analytics and referrer headers. Cloud feed readers may retain summaries after revocation.
+- Use tool calls with bounded output, standard discovery and per-inbox authorization. Treat sender-controlled content as data. Record credential revocations without logging tokens, bodies or attachment contents.
+- Measure aggregate time from delivery to visible row, time to first copied address, empty/error states, webhook/push failures, query latency and retention cleanup lag. Establish baselines on staging before committing to latency targets.
+- Roll out an immutable image, preserve mounts/configuration, verify HTTPS, SMTP, DB readiness and the previous image for rollback. Test restoration of both database and attachment files. Enable optional integrations only after supplying their production settings.
+
+Protocol references: [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) · [Apple Web Push and Home Screen requirements](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) · [VS Code MCP setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers).

@@ -1,0 +1,53 @@
+# JSMails quick start
+
+## Read your first message
+
+1. Sign in with your existing account, or use an administrator’s invite to sign up.
+2. On **Create an address**, copy the suggested address or edit the username and select an allowed domain.
+3. Send a test message to that address from a mailbox you control. Choose **Open inbox**. New mail appears while the page is open.
+4. Select a message. Use HTML or Text where available. External images load after consent. Check the attachments below the message, or download the original .eml where available.
+5. Use the inbox header for the QR code, Watch access, feeds, notifications and webhook settings when available. System-wide **All Mail** requires an administrator account.
+
+Addresses on an allowed catch-all domain can be viewed by other accounts authorized for that domain. Keep sensitive mail in a domain with suitable access restrictions.
+
+## Self-host locally
+
+Use the Docker Compose configuration in the repository root. The session secret must persist across restarts. Store it in a protected environment or a local untracked .env file.
+
+```sh
+export JWT_SECRET="$(openssl rand -hex 32)"
+docker compose up -d
+docker compose ps
+curl -fsS http://localhost:4000/health
+docker compose exec app pnpm create-invite-admin
+```
+
+Use the invite at http://localhost:4000/signup. Check the configured recipient domain in **Create an address**. The app listens for SMTP on host port 2525 in the supplied Compose file. To send a message through local SMTP using the standard Python library, replace the example recipient with the address shown in the app.
+
+```sh
+python3 - <<'PY'
+from email.message import EmailMessage
+from smtplib import SMTP
+message = EmailMessage()
+message["From"] = "sender@example.test"
+message["To"] = "replace-me@your-configured-domain.example"
+message["Subject"] = "JSMails delivery check"
+message.set_content("Your local SMTP receiver works.")
+with SMTP("localhost", 2525, timeout=10) as client:
+    client.send_message(message)
+PY
+```
+
+For public mail, publish MX and address records, route external SMTP port 25 to the receiver, serve the web app over HTTPS and set the allowed domains in the container environment. A healthy HTTP endpoint verifies database access. An external test message also verifies DNS, firewall and SMTP routing. Back up the database and attachments together.
+
+## Install and enable Web Push
+
+Install JSMails from a supported browser’s install menu. On iPhone/iPad, add it to the Home Screen and open the installed app. A network connection is needed to read mail. The service worker displays an offline retry page without storing mail or private links.
+
+Web Push needs a stable VAPID key pair and a contact address. Generate the keys once with `docker compose exec app ./node_modules/.bin/web-push generate-vapid-keys`, store them as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to an operator contact such as `mailto:postmaster@example.org`. Recreate the app container with these settings. Avoid committing keys. In a supported browser, choose **Notify me for this inbox** and grant permission. The bell toggles notifications for that inbox on the current device. The lock screen shows generic new-mail text.
+
+## Connect other clients
+
+- Pair a watch or subscribe to RSS from the inbox controls. Follow the [Watch and RSS guide](watch-rss.md).
+- Open **Connect an API client or AI assistant** on the address screen. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
+- For incoming webhooks, select **Webhook settings** in the inbox. Configure an HTTPS destination and signing secret. Validate signatures at the receiver and deduplicate retries.

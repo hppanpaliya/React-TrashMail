@@ -2,6 +2,8 @@
 
 TrashMail is a web application for generating disposable/temporary email addresses and viewing emails sent to those addresses. The project consists of a React frontend and a Node.js and MongoDB backend mail server.
 
+[Quick start](docs/quick-start.md) · [Product roadmap and competitor research](docs/product-roadmap.md)
+
 ## Features
 
 - **Disposable Emails**: Generate random or custom disposable email addresses.
@@ -161,7 +163,7 @@ See `mailserver/README.md` for full request/response details.
 - `POST /api/admin/invites` - Generate new invite codes
 - `GET /api/admin/logs` - Get audit logs
 - `DELETE /api/admin/logs` - Clear audit logs
-- `GET /api/admin/conflicts` - Get domain conflicts
+- `GET /api/admin/conflicts` - Get recent inbox access conflicts between current accounts
 - `GET /api/admin/system-emails` - Get system emails
 - `GET /api/admin/received-emails` - Get received emails stats
 - `GET /api/admin/top-emails` - Get top email addresses
