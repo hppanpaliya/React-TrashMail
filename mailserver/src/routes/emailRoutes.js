@@ -35,6 +35,7 @@ router.get("/emails-list/:emailId/unread-count", emailAccessLimit, validateEmail
 // Delete ALL emails (and attachment folders) for an inbox
 router.delete("/emails/:emailId", emailAccessLimit, validateEmailId, handleValidationErrors, own, emailController.deleteAllEmails);
 router.get("/emails/:emailId/export", emailAccessLimit, validateExactEmailId, handleValidationErrors, read, emailController.exportInbox);
+router.post("/emails/:emailId/export", emailAccessLimit, validateExactEmailId, handleValidationErrors, read, emailController.exportInbox);
 
 // Admin only: List shared mailbox messages.
 router.get("/all-emails", checkRole(["admin"]), emailAccessLimit, emailController.getAllEmails);

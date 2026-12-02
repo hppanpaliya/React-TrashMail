@@ -14,6 +14,7 @@ const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
 const clampLimit = (value) => Math.min(Math.max(parseInt(value) || 50, 1), 100);
+const EXPORT_MAX_MESSAGES = 25;
 const EXPORT_MAX_BYTES = 10 * 1024 * 1024;
 let activeExports = 0;
 
@@ -363,21 +364,34 @@ const emailController = {
   exportInbox: async (req, res) => {
     const { emailId } = req.params;
     res.set("Cache-Control", "private, no-store");
+    let selectedIds;
+    if (req.method === "POST") {
+      const ids = req.body?.ids;
+      if (!Array.isArray(ids) || !ids.length || ids.length > EXPORT_MAX_MESSAGES ||
+          Object.keys(req.body).some((key) => key !== "ids") ||
+          !ids.every((id) => typeof id === "string" && ObjectId.isValid(id)) ||
+          new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) {
+        return res.status(400).json({ message: "Select between 1 and 25 distinct message IDs." });
+      }
+      selectedIds = ids.map((id) => new ObjectId(id));
+    }
     if (activeExports >= 4) return res.set("Retry-After", "1").status(429).json({ message: "Too many active exports." });
     activeExports++;
     try {
       const cursor = getDB()
         .collection("emails")
-        .find({ emailId }, { projection: { raw: 1 }, maxTimeMS: 2000 })
+        .find({ emailId, ...(selectedIds ? { _id: { $in: selectedIds } } : {}) }, { projection: { raw: 1 }, maxTimeMS: 2000 })
         .sort({ _id: -1 })
-        .limit(25)
+        .limit(EXPORT_MAX_MESSAGES)
         .batchSize(1);
       const records = [];
       let skipped = 0;
       let sizeLimited = 0;
       let bytes = 0;
+      let found = 0;
       for await (const row of cursor) {
         if (res.destroyed) return;
+        found++;
         const raw = rawBytes(row.raw);
         if (!raw?.length) {
           skipped++;
@@ -392,9 +406,14 @@ const emailController = {
         records.push(record);
         bytes += record.length;
       }
+      if (selectedIds && found !== selectedIds.length) {
+        return res.status(404).json({ message: "A selected message is unavailable in this mailbox." });
+      }
       if (!records.length) {
         if (sizeLimited) return res.status(413).json({ message: "Available messages exceed the 10 MiB export limit." });
-        return res.status(404).json({ message: "No raw messages are available among the latest 25 emails." });
+        return res.status(404).json({
+          message: selectedIds ? "Raw source is unavailable for the selected messages." : "No raw messages are available among the latest 25 emails.",
+        });
       }
 
       if (isPrivateMailbox(emailId) && !await mailboxRole(emailId, req.user)) {

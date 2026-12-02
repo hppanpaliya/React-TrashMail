@@ -2,15 +2,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import api from "../../../api";
+import { downloadBlob } from "../../../utils/download";
 import { AuthProvider, useAuth } from "../../../context/AuthContext";
 import AllEmailList from "../AllEmailList";
 import InboxList from "./index";
 
 vi.mock("../../../api", () => ({
-  default: { get: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn() },
   isCanceled: () => false,
   setUnauthorizedHandler: vi.fn(),
 }));
+vi.mock("../../../utils/download", () => ({ downloadBlob: vi.fn() }));
 vi.mock("../../../sse", () => ({ openSSE: () => () => {} }));
 vi.mock("../../../context/SnackbarContext", () => ({ useSnackbar: () => vi.fn() }));
 
@@ -119,4 +121,32 @@ test("saves and applies mailbox settings from page one and isolates presets acro
   await user.click(screen.getByRole("link", { name: "Receipts inbox" }));
   await user.click(screen.getByText(savedViewsLabel));
   expect(screen.queryByRole("button", { name: "Unread orders" })).not.toBeInTheDocument();
+});
+
+test("exports only checked messages and preserves the export-recent action", async () => {
+  const user = userEvent.setup();
+  const archive = new Blob(["mail archive"]);
+  const exportPath = "/api/emails/receipts%40example.test/export";
+  localStorage.setItem("token", "first-account");
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ _id: "first-account", role: "user" }) })));
+  api.get.mockImplementation(async (path) => {
+    if (path === exportPath) return { data: archive, headers: {} };
+    if (path === inboxApi) return {
+      data: [{ _id: "first", subject: "First email" }, { _id: "second", subject: "Second email" }],
+      headers: { "x-total-count": "2", "x-total-pages": "1" },
+    };
+    return { data: {}, headers: {} };
+  });
+  api.post.mockResolvedValue({ data: archive, headers: {} });
+  render(<MemoryRouter initialEntries={[inbox]}><AuthProvider><SignedInLists /></AuthProvider></MemoryRouter>);
+
+  await user.click(await screen.findByRole("checkbox", { name: "Select Second email" }));
+  expect(screen.getByRole("checkbox", { name: "Select First email" })).not.toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Export selected as mbox" }));
+  expect(api.post).toHaveBeenCalledWith(exportPath, { ids: ["second"] }, { responseType: "blob" });
+  expect(downloadBlob).toHaveBeenCalledWith(archive, "receipts@example.test.mbox");
+  await user.click(screen.getByRole("button", { name: "Clear selection" }));
+  expect(screen.queryByRole("button", { name: "Export selected as mbox" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Export inbox as mbox" }));
+  expect(api.get).toHaveBeenCalledWith(exportPath, { responseType: "blob" });
 });

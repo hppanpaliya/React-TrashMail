@@ -5,7 +5,7 @@ import ExpiryChip from "./ExpiryChip";
 import { formatRelativeTime, formatAbsoluteTime } from "../../utils/time";
 import { cx } from "../../utils/cx";
 
-const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete }) => {
+const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete, selection }) => {
   const unread = !email.readStatus;
   const sender = email.from?.text || "Unknown sender";
   const subject = email.subject || "(no subject)";
@@ -14,6 +14,12 @@ const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete }) => {
   return (
     <li className="relative flex min-w-0 items-center gap-1 border-b border-hairline pr-2 last:border-b-0 sm:pr-3">
       {unread && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
+      {selection && (
+        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg">
+          <input type="checkbox" aria-label={`Select ${subject}`} checked={selection.checked} onChange={selection.onChange}
+            disabled={selection.disabled} className="size-4 cursor-pointer focus-ring" />
+        </label>
+      )}
       <Row
         {...(href ? { to: href, ...linkProps } : {})}
         className={cx(

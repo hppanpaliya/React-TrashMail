@@ -91,6 +91,7 @@ test("scopes direct access, delegations and bulk admin surfaces to the mailbox r
     await auth(send().get(detail), admin).expect(404);
     await auth(send().get(attachment), admin).expect(404);
     await auth(send().get(exportPath), admin).expect(404);
+    await auth(send().post(exportPath), admin).send({ ids: [id] }).expect(404);
     await send().get(`/api/sse/${encoded}`).set("x-auth-token", token(admin)).expect(404);
     await auth(send().get("/api/all-emails"), admin)
       .expect(200)
@@ -120,6 +121,7 @@ test("scopes direct access, delegations and bulk admin surfaces to the mailbox r
     await auth(send().get(`${detail}/raw`), reader).expect(200);
     await auth(send().get(attachment), reader).expect(200);
     await auth(send().get(exportPath), reader).expect(200);
+    await auth(send().post(exportPath), reader).send({ ids: [id] }).expect(200);
     await auth(send().get(`${watch}/messages/${id}`), reader).expect(200);
     expect((await getDB().collection("emails").findOne({ _id: message._id })).readStatus).toBe(false);
 

@@ -300,11 +300,10 @@ describe("GET /api/email/:emailId/:email_id/raw", () => {
   });
 });
 
-describe("GET /api/emails/:emailId/export", () => {
+describe("/api/emails/:emailId/export", () => {
   const exportPath = (emailId) => `/api/emails/${encodeURIComponent(emailId)}/export`;
-  const download = (emailId) =>
-    request(app)
-      .get(exportPath(emailId))
+  const download = (emailId, ids) =>
+    (ids ? request(app).post(exportPath(emailId)).send({ ids }) : request(app).get(exportPath(emailId)))
       .set("Authorization", `Bearer ${authToken}`)
       .buffer(true)
       .parse((response, callback) => {
@@ -342,6 +341,31 @@ describe("GET /api/emails/:emailId/export", () => {
       .map((record) => record.slice(0, -1).replace(/(^|\n)>(>*From )/g, "$1$2"));
     expect(recovered).toEqual([second.replace(/\r\n/g, "\n") + "\n", first.replace(/\r\n/g, "\n")]);
     expect(await emails.countDocuments({ emailId, readStatus: true })).toBe(0);
+  });
+
+  test("exports older selected messages and refuses any ID from outside the mailbox", async () => {
+    const emailId = "selected.test+mail@gmail.com";
+    const emails = getDB().collection("emails");
+    const rows = await emails.insertMany([
+      { emailId, raw: new Binary(Buffer.from("Subject: Older selection\r\n\r\nFrom quoted\r\n")), readStatus: false },
+      ...Array.from({ length: 26 }, () => ({ emailId, raw: new Binary(Buffer.from("Unselected message")) })),
+      { emailId, subject: "Raw source missing" },
+      { emailId: "selectedtest@gmail.com", raw: new Binary(Buffer.from("Different inbox")) },
+    ]);
+    const older = rows.insertedIds[0].toHexString();
+    const missingRaw = rows.insertedIds[27].toHexString();
+    const unrelated = rows.insertedIds[28].toHexString();
+
+    await request(app).post(exportPath(emailId)).send({ ids: [older] }).expect(401);
+    await download(emailId, [older, older.toUpperCase()]).expect(400);
+    await download(emailId, Array.from({ length: 26 }, () => new ObjectId().toHexString())).expect(400);
+    await download(emailId, [older, unrelated]).expect(404);
+    const response = await download(emailId, [older, missingRaw]).expect(200);
+    expect(response.headers["x-exported-messages"]).toBe("1");
+    expect(response.headers["x-skipped-messages"]).toBe("1");
+    expect(response.body.toString()).toContain("Subject: Older selection\n\n>From quoted");
+    expect(response.body.toString()).not.toMatch(/Unselected message|Different inbox/);
+    expect((await emails.findOne({ _id: rows.insertedIds[0] })).readStatus).toBe(false);
   });
 
   test("enforces the archive byte cap and handles unavailable raw source", async () => {

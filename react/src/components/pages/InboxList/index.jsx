@@ -28,6 +28,7 @@ import { addRecentInbox } from "../../../utils/recentInboxes";
 import { inboxExportPath, inboxPath, isPrivateMailbox, watchPath } from "../../../utils/routes";
 
 const ITEMS_PER_PAGE = 50;
+const MAX_EXPORT_SELECTION = 25;
 
 const EmailList = () => {
   const { emailId } = useParams();
@@ -44,6 +45,8 @@ const EmailList = () => {
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [openWebhookDialog, setOpenWebhookDialog] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [selection, setSelection] = useState(null);
+  const selectedIds = selection?.address === emailId ? selection.ids : [];
   const [emailToDelete, setEmailToDelete] = useState(null);
   const { token, demo } = useAuth();
   const showSnackbar = useSnackbar();
@@ -189,6 +192,7 @@ const EmailList = () => {
     try {
       await api.delete(`/api/email/${encodeURIComponent(emailId)}/${email._id}`);
       setEmailData((prev) => prev.filter((item) => item._id !== email._id));
+      setSelection((prev) => prev?.address === emailId ? { ...prev, ids: prev.ids.filter((id) => id !== email._id) } : prev);
       setTotalCount((prev) => {
         const next = Math.max(0, prev - 1);
         setTotalPages(Math.max(1, Math.ceil(next / ITEMS_PER_PAGE)));
@@ -205,6 +209,7 @@ const EmailList = () => {
     try {
       const response = await api.delete(`/api/emails/${encodeURIComponent(emailId)}`);
       setEmailData([]);
+      setSelection(null);
       setTotalCount(0);
       setTotalPages(1);
       setPage(1);
@@ -224,10 +229,20 @@ const EmailList = () => {
     setLabelFilter("");
   };
 
-  const handleExport = async () => {
+  const toggleSelected = (id) => {
+    setSelection((previous) => {
+      const ids = previous?.address === emailId ? previous.ids : [];
+      if (ids.includes(id)) return { address: emailId, ids: ids.filter((item) => item !== id) };
+      return ids.length < MAX_EXPORT_SELECTION ? { address: emailId, ids: [...ids, id] } : previous;
+    });
+  };
+
+  const handleExport = async (ids = []) => {
     setExporting(true);
     try {
-      const { data, headers } = await api.get(inboxExportPath(emailId), { responseType: "blob" });
+      const path = inboxExportPath(emailId);
+      const options = { responseType: "blob" };
+      const { data, headers } = ids.length ? await api.post(path, { ids }, options) : await api.get(path, options);
       downloadBlob(data, `${emailId}.mbox`);
       const exported = Number(headers["x-exported-messages"]);
       const skipped = Number(headers["x-skipped-messages"]);
@@ -239,7 +254,7 @@ const EmailList = () => {
       }
     } catch (error) {
       const status = error.response?.status;
-      if (status === 404) showSnackbar("No raw messages are available among the latest 25 emails.", "info");
+      if (status === 404) showSnackbar(ids.length ? "The selection contains unavailable messages or has no raw source." : "No raw messages are available among the latest 25 emails.", "info");
       else if (status === 413) showSnackbar("Available messages exceed the 10 MiB export limit.", "info");
       else showSnackbar("Could not export inbox. Try again shortly.", "error");
     } finally {
@@ -284,7 +299,7 @@ const EmailList = () => {
             title="Export latest 25 emails as mbox (up to 10 MiB)"
             size="sm"
             disabled={exporting || !canRead}
-            onClick={handleExport}
+            onClick={() => void handleExport()}
           >
             <Download />
           </IconButton>
@@ -319,6 +334,14 @@ const EmailList = () => {
         </form>
       </EmailListControls>
 
+      {!demo && canRead && selectedIds.length > 0 && (
+        <div className="my-3 flex flex-wrap items-center gap-2" role="group" aria-label="Selected messages">
+          <span className="text-sm text-muted" role="status">{selectedIds.length} of {MAX_EXPORT_SELECTION} selected</span>
+          <Button size="sm" variant="outline" disabled={exporting} onClick={() => void handleExport(selectedIds)}>Export selected as mbox</Button>
+          <Button size="sm" disabled={exporting} onClick={() => setSelection(null)}>Clear selection</Button>
+        </div>
+      )}
+
       {error && !loading ? (
         <div className="glass mt-6 rounded-2xl p-8 text-center">
           <p className="text-sm text-danger">{error}</p>
@@ -332,6 +355,11 @@ const EmailList = () => {
               href={`${inboxPath(emailId)}/${email._id}`}
               linkProps={linkProps}
               onDelete={!demo && canManage ? () => confirmDeleteEmail(email) : undefined}
+              selection={!demo && canRead ? {
+                checked: selectedIds.includes(email._id),
+                disabled: exporting || (selectedIds.length >= MAX_EXPORT_SELECTION && !selectedIds.includes(email._id)),
+                onChange: () => toggleSelected(email._id),
+              } : undefined}
             />
           ))}
         </ul>
