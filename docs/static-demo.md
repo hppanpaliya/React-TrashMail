@@ -2,6 +2,8 @@
 
 The [public read-only demo](https://jsmails.com/demo/) includes a populated sample inbox, an empty inbox, a formatted receipt with HTML and text views, a plain-text message, and a downloadable sample attachment. The inbox and message reader use the same React components as JSMails. Search, filters, and sorting run on the sample data in the browser.
 
+[iPhone simulator screenshot](screenshots/static-demo-ios.png)
+
 ## Preview and host
 
 With frontend dependencies installed, build and preview from the `react/` directory.

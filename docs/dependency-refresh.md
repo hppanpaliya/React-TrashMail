@@ -24,3 +24,5 @@ Checked 61 direct runtime and development dependency entries against the npm reg
 | react | vitest | 5.1.0 | 5.1.2 | 2026-12-09 11:52 |
 
 The build targets Node 26 LTS, uses pnpm 12.22.0, and installs PM2 7.1.2 in Docker. pnpm 12.25.1 was the newer registry tag at verification time. Existing MongoDB database files and server versions require their own supported upgrade and restore procedure. Package updates are tested through frozen installs, the frontend and backend suites, and the production browser smoke test.
+
+A separate audit of the installed production dependencies reported zero frontend advisories and one backend advisory for the Windows batch-file path in `cross-spawn`. The 7.1.0 fix clears the repository age gate on December 12, 2026 at 18:48 UTC. The full backend development tree also has four moderate advisories in glob/minimatch; their patched majors exceed the ranges currently selected by Jest's coverage tooling. Neither a production clean bill of health nor an advisory dismissal follows from passing the tests.
