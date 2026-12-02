@@ -61,7 +61,11 @@ router.delete("/invites/:id", adminController.revokeInvite);
 // @desc    Get global settings (email retention)
 router.get("/settings", adminController.getSettings);
 router.get("/settings/domains", adminController.getDomainSettings);
+router.use("/settings/domains/:domain", adminController.requireConfiguredDomain);
 router.get("/settings/domains/:domain/mx", adminController.checkDomainMx);
+router.get("/settings/domains/:domain/verification", adminController.getDomainVerification);
+router.post("/settings/domains/:domain/verification/challenge", adminController.rotateDomainVerification);
+router.post("/settings/domains/:domain/verification/check", adminController.checkDomainVerification);
 
 // @route   PUT api/admin/settings
 // @desc    Update global settings (email retention)

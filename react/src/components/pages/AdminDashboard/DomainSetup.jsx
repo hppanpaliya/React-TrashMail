@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../../../api";
 import Button from "../../ui/Button";
 import Select from "../../ui/Select";
+import DomainVerification from "./DomainVerification";
 
 const mxStatus = {
   found: "MX records found by this installation’s DNS resolver.",
@@ -94,9 +95,6 @@ export default function DomainSetup() {
             </li>
             <li>Send a message from an external mailbox and confirm that it arrives in JSMails.</li>
           </ol>
-          <p className="mt-3 text-xs text-faint">
-            The MX lookup shows DNS records only. Confirm domain control with your DNS provider and verify delivery with a test message.
-          </p>
           <div role="status" className="mt-3 text-sm text-muted">
             {checking && <p>Checking MX records for {domain}…</p>}
             {result && (
@@ -114,6 +112,7 @@ export default function DomainSetup() {
               </>
             )}
           </div>
+          <DomainVerification key={domain} domain={domain} />
         </>
       )}
     </section>

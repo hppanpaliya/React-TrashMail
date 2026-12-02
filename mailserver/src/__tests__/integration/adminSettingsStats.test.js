@@ -140,6 +140,59 @@ test("admin MX lookup is explicit and scoped to configured domains", async () =>
   }
 });
 
+test("TXT verification records an exact challenge match and rejects a superseded DNS answer", async () => {
+  const { allowedDomains, allowedDomainsConfigured } = config;
+  config.allowedDomains = ["inbox.example"];
+  config.allowedDomainsConfigured = true;
+  const resolver = jest.spyOn(Resolver.prototype, "resolveTxt");
+  const endpoint = "/api/admin/settings/domains/inbox.example/verification";
+  const auth = (req) => req.set("Authorization", `Bearer ${adminToken}`);
+  const load = () => auth(request(app).get(endpoint));
+  const verify = () => auth(request(app).post(`${endpoint}/check`));
+  const rotate = () => auth(request(app).post(`${endpoint}/challenge`));
+
+  try {
+    await request(app).post(`${endpoint}/challenge`).expect(401);
+    await auth(request(app).post("/api/admin/settings/domains/elsewhere.example/verification/check")).expect(404);
+    await load().expect(200, { challenge: null });
+    await verify().expect(409);
+    const created = (await rotate().expect(200)).body.challenge;
+    expect(created).toEqual({ host: "_jsmails-verify.inbox.example", value: expect.stringMatching(/^jsmails-verification=[\w-]{32}$/), verifiedAt: null });
+    expect(resolver).not.toHaveBeenCalled();
+
+    const chunks = [created.value.slice(0, 17), created.value.slice(17)];
+    resolver.mockResolvedValueOnce([[chunks[0]], [chunks[1]]]);
+    await verify().expect(200, { challenge: created, matched: false });
+    resolver.mockResolvedValueOnce([["other TXT"], chunks]);
+    const verified = (await verify().expect(200)).body;
+    expect(verified).toEqual({ challenge: { ...created, verifiedAt: expect.any(String) }, matched: true });
+    expect(Number.isNaN(Date.parse(verified.challenge.verifiedAt))).toBe(false);
+    expect(resolver).toHaveBeenLastCalledWith("_jsmails-verify.inbox.example.");
+    await load().expect(200, { challenge: verified.challenge });
+
+    resolver.mockRejectedValueOnce(Object.assign(new Error(), { code: "ENOTFOUND" }));
+    await verify().expect(200, { challenge: verified.challenge, matched: false });
+    resolver.mockRejectedValueOnce(Object.assign(new Error(), { code: "ETIMEOUT" }));
+    await verify().expect(502);
+
+    let replacement;
+    resolver.mockImplementationOnce(async () => {
+      replacement = (await rotate().expect(200)).body.challenge;
+      return [chunks];
+    });
+    await verify().expect(409);
+    expect(replacement.verifiedAt).toBeNull();
+    expect(replacement.value).not.toBe(created.value);
+    await load().expect(200, { challenge: replacement });
+
+    config.allowedDomains = [];
+    await load().expect(404);
+  } finally {
+    resolver.mockRestore();
+    Object.assign(config, { allowedDomains, allowedDomainsConfigured });
+  }
+});
+
 describe("DELETE /api/admin/logs confirmDeleteAll", () => {
   test("clears all logs when confirmDeleteAll:true is sent with null retention", async () => {
     const res = await request(app)

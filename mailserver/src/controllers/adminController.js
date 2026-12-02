@@ -19,7 +19,10 @@ const buildSort = (sortBy, sortOrder, allowed, fallback) => {
 
 const EMAIL_SORT_FIELDS = ["date", "subject", "emailId", "from.text"];
 const ALLOWED_INVITE_ROLES = ["user", "admin"];
-const mxResolver = new Resolver({ timeout: 2000, tries: 1 });
+const dnsResolver = new Resolver({ timeout: 2000, tries: 1 });
+const verificationHost = (domain) => `_jsmails-verify.${domain}`;
+const verifications = () => getDB().collection("domainVerifications");
+const publicVerification = (row) => (row ? { host: verificationHost(row._id), value: row.value, verifiedAt: row.verifiedAt } : null);
 
 function configuredDomains() {
   if (!config.allowedDomainsConfigured) return [];
@@ -374,15 +377,17 @@ const adminController = {
     res.set("Cache-Control", "no-store").json({ domains: configuredDomains(), smtpPort: config.smtpPort });
   },
 
-  checkDomainMx: async (req, res) => {
+  requireConfiguredDomain: (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    const { domain } = req.params;
-    if (!configuredDomains().includes(domain)) {
+    if (!configuredDomains().includes(req.params.domain)) {
       return res.status(404).json({ message: "This domain is not configured in ALLOWED_DOMAINS." });
     }
+    next();
+  },
 
+  checkDomainMx: async (req, res) => {
     try {
-      const answers = await mxResolver.resolveMx(`${domain}.`);
+      const answers = await dnsResolver.resolveMx(`${req.params.domain}.`);
       const records = answers.map(({ exchange, priority }) => ({ exchange: exchange || ".", priority })).sort((a, b) => a.priority - b.priority);
       const status = records.length === 1 && records[0].exchange === "." && records[0].priority === 0 ? "null-mx" : "found";
       res.json({ status: records.length ? status : "empty", records });
@@ -391,6 +396,50 @@ const adminController = {
       if (error.code === "ENODATA") return res.json({ status: "empty", records: [] });
       res.status(502).json({ status: "error", message: "The DNS resolver could not complete the MX lookup. Try again shortly." });
     }
+  },
+
+  getDomainVerification: async (req, res) => {
+    const row = await verifications().findOne({ _id: req.params.domain });
+    res.json({ challenge: publicVerification(row) });
+  },
+
+  rotateDomainVerification: async (req, res) => {
+    const { domain } = req.params;
+    if (verificationHost(domain).length > 253) {
+      return res.status(422).json({ message: "The domain is too long for a TXT verification name." });
+    }
+    const value = `jsmails-verification=${crypto.randomBytes(24).toString("base64url")}`;
+    const row = await verifications().findOneAndUpdate(
+      { _id: domain },
+      { $set: { value, verifiedAt: null } },
+      { upsert: true, returnDocument: "after" }
+    );
+    res.json({ challenge: publicVerification(row) });
+  },
+
+  checkDomainVerification: async (req, res) => {
+    const { domain } = req.params;
+    const row = await verifications().findOne({ _id: domain });
+    if (!row) return res.status(409).json({ message: "Generate a TXT challenge first." });
+
+    let records;
+    try {
+      records = await dnsResolver.resolveTxt(`${verificationHost(domain)}.`);
+    } catch (error) {
+      if (!["ENOTFOUND", "ENODATA"].includes(error.code)) {
+        return res.status(502).json({ message: "The DNS resolver could not complete the TXT lookup. Try again shortly." });
+      }
+      records = [];
+    }
+
+    const matched = records.some((chunks) => chunks.join("") === row.value);
+    // Compare the token so an in-flight DNS answer cannot verify a rotated challenge.
+    const current = { _id: domain, value: row.value };
+    const updated = matched
+      ? await verifications().findOneAndUpdate(current, { $max: { verifiedAt: new Date() } }, { returnDocument: "after" })
+      : await verifications().findOne(current);
+    if (!updated) return res.status(409).json({ message: "The TXT challenge changed. Reload the domain settings before checking again." });
+    res.json({ challenge: publicVerification(updated), matched });
   },
 
   updateSettings: async (req, res) => {
