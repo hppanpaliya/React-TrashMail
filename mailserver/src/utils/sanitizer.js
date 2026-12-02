@@ -1,63 +1,45 @@
 const sanitizeHtml = require('sanitize-html');
 
-// Reusable safe-value regexes for the CSS property allowlist. Anything not
-// matching is stripped, which blocks expression(), url(...), -moz-binding etc.
-const COLOR = [/^#(0x)?[0-9a-f]+$/i, /^rgb\(/i, /^rgba\(/i, /^[a-z-]+$/i];
-const LENGTH = [/^\d+(?:px|em|rem|%|pt)?$/i, /^auto$/i];
-
-// Configure sanitize-html for email content
+// The result is displayed in the email viewer's sandboxed iframe. Its CSP
+// controls network access so embedded styles can retain the sender's layout.
 const sanitizeEmailHTML = (html) => {
   if (!html || typeof html !== 'string') {
     return '';
   }
 
-  // Custom configuration for email content. Email bodies are attacker-
-  // controlled, so <style>/<link> are stripped and inline styles are limited
-  // to an allowlist of presentational properties.
-  const cleanHTML = sanitizeHtml(html, {
+  return sanitizeHtml(html, {
+    allowVulnerableTags: true, // Retain <style> for the sandboxed email viewer.
     allowedTags: sanitizeHtml.defaults.allowedTags.concat([
-      'html', 'head', 'body', 'meta', 'title', 'center',
-      'font', 'map', 'area', 'base', 'img', 'table', 'thead', 'tbody',
-      'tfoot', 'tr', 'th', 'td', 'caption', 'col', 'colgroup'
+      'html', 'head', 'body', 'style', 'center', 'font', 'img'
     ]),
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,
       '*': ['align', 'valign', 'bgcolor', 'color', 'face', 'size',
             'background', 'border', 'cellpadding', 'cellspacing',
             'width', 'height', 'id', 'class', 'style'],
-      'a': ['href', 'name', 'target', 'rel'],
-      'img': ['src', 'alt', 'title', 'width', 'height', 'style'],
+      a: ['href', 'name', 'target', 'rel'],
+      img: ['src', 'alt', 'title', 'width', 'height'],
     },
-    allowedStyles: {
-      '*': {
-        'color': COLOR,
-        'background-color': COLOR,
-        'text-align': [/^left$|^right$|^center$|^justify$/i],
-        'font-size': LENGTH,
-        'font-weight': [/^normal$|^bold$|^\d{3}$/i],
-        'font-family': [/^[\w\s,'"-]+$/i],
-        'line-height': LENGTH,
-        'vertical-align': [/^[a-z-]+$/i],
-        'width': LENGTH,
-        'height': LENGTH,
-        'border': [/^[\w\s#().,%-]+$/i],
-        'padding': LENGTH,
-        'margin': LENGTH,
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedSchemesByTag: { img: ['http', 'https', 'data'] },
+    transformTags: {
+      a: (tagName, attribs) => ({
+        tagName,
+        attribs: { ...attribs, target: '_blank', rel: 'noopener noreferrer nofollow' },
+      }),
+      img: (tagName, attribs) => {
+        let src = attribs.src?.trim() || '';
+        if (src.startsWith('//')) src = 'https:' + src;
+        if (!/^https?:\/\//i.test(src) &&
+            !/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon);base64,/i.test(src)) {
+          delete attribs.src;
+        } else {
+          attribs.src = src;
+        }
+        return { tagName, attribs };
       },
     },
-    allowedSchemes: ['http', 'https', 'mailto', 'tel', 'cid'],
-    disallowedTagsMode: 'discard',
-    transformTags: {
-      // Force safe rel on every anchor to prevent reverse tabnabbing;
-      // overwrites any sender-supplied rel by design.
-      'a': (tagName, attribs) => ({
-        tagName,
-        attribs: { ...attribs, rel: 'noopener noreferrer nofollow' },
-      }),
-    },
   });
-
-  return cleanHTML;
 };
 
 // Text-to-HTML converter with basic formatting

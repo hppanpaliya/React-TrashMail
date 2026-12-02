@@ -50,7 +50,8 @@ function createApp() {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'", "'unsafe-inline'"], // React often needs unsafe-inline for development or certain builds
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", "data:", "blob:"],
+          // The email iframe applies its own stricter image policy until opt-in.
+          imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
           connectSrc: ["'self'"],
           ...(forceHttps ? {} : { upgradeInsecureRequests: null }),
         },

@@ -19,14 +19,8 @@ const attachmentController = {
       return res.status(403).json({ error: "Access denied" });
     }
 
-    // Set content type based on file extension
-    const contentType = mime.lookup(safeFilename) || "application/octet-stream";
-    res.setHeader("Content-Type", contentType);
-
-    // Force download. Strip quotes and CR/LF so a crafted filename cannot
-    // inject additional headers or break out of the quoted string.
-    const dispositionName = path.basename(safeFilename).replace(/[\r\n"\\]/g, "");
-    res.setHeader("Content-Disposition", `attachment; filename="${dispositionName}"`);
+    res.attachment(path.basename(safeFilename));
+    res.setHeader("Content-Type", mime.lookup(safeFilename) || "application/octet-stream");
 
     res.sendFile(filePath, (err) => {
       if (err) {

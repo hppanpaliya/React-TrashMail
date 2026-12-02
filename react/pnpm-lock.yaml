@@ -35,9 +35,6 @@ importers:
       react-dom:
         specifier: ^19.2.7
         version: 19.2.7(react@19.2.7)
-      react-letter:
-        specifier: ^0.4.1
-        version: 0.4.1(react@19.2.7)
       react-router-dom:
         specifier: ^7.18.1
         version: 7.18.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -1395,9 +1392,6 @@ packages:
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
 
-  lettersanitizer@1.0.8:
-    resolution: {integrity: sha512-xVP+ip61D7FgJsR9j3fsGo2xMw8+EUudVmvfj5CXg0DxbznVIurRyQcak+uT988AZT6g/SUW29ize8eq1NuBRw==}
-
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
@@ -1688,12 +1682,6 @@ packages:
 
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
-
-  react-letter@0.4.1:
-    resolution: {integrity: sha512-3MYkngZfcLi2zGnhBIEpc79bOyNrjtLUAvbq3i3mV8Ua4u2tzFFSMeCaeRllQOwrFcjrMjHZjgdqyXAo+GjoJw==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      react: '>=16'
 
   react-router-dom@7.18.1:
     resolution: {integrity: sha512-KaZh+X/6UtEp28x51AUYZDMg9NGoz2ja3dNHa+ta/tk40vCzKhQ/RypCWBMLbmDr6//E24Vv5uPsrqXFozdkAg==}
@@ -3560,8 +3548,6 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
-  lettersanitizer@1.0.8: {}
-
   levn@0.4.1:
     dependencies:
       prelude-ls: 1.2.1
@@ -3818,11 +3804,6 @@ snapshots:
   react-is@16.13.1: {}
 
   react-is@17.0.2: {}
-
-  react-letter@0.4.1(react@19.2.7):
-    dependencies:
-      lettersanitizer: 1.0.8
-      react: 19.2.7
 
   react-router-dom@7.18.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
     dependencies:

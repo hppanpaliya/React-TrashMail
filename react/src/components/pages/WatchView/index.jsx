@@ -20,11 +20,10 @@ const senderName = (from) => {
 
 const htmlToText = (html) => {
   if (!html) return "";
-  try {
-    return new DOMParser().parseFromString(html, "text/html").body.textContent || "";
-  } catch {
-    return "";
-  }
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  template.content.querySelectorAll("style").forEach((style) => style.remove());
+  return template.content.textContent || "";
 };
 
 // Every interactive element in this view keeps a ≥44px hit target.

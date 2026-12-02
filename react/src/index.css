@@ -132,16 +132,3 @@ body {
   outline: 2px solid var(--tm-accent);
   outline-offset: 2px;
 }
-
-/* Rendered email content (react-letter output). */
-.email-body {
-  overflow-wrap: break-word;
-}
-.email-body a {
-  color: var(--tm-info);
-  text-decoration: underline;
-}
-.email-body img {
-  max-width: 100%;
-  height: auto;
-}

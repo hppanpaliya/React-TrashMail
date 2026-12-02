@@ -1,0 +1,68 @@
+const { simpleParser } = require("mailparser");
+const { sanitizeEmailHTML } = require("../../utils/sanitizer");
+
+test("keeps responsive email formatting and inline MIME images", async () => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAnsAAAAASUVORK5CYII=";
+  const message = [
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/related; boundary="email"',
+    "",
+    "--email",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    '<html><head><style>@media (max-width: 600px) { .card { width: 100%; } }</style></head>',
+    '<body bgcolor="#ffffff"><table class="card" style="padding: 12px 24px; border-radius: 8px">',
+    '<tr><td><img src="cid:logo@example.test" alt="Logo"></td></tr></table></body></html>',
+    "--email",
+    "Content-Type: image/png",
+    "Content-ID: <logo@example.test>",
+    "Content-Transfer-Encoding: base64",
+    "",
+    png,
+    "--email--",
+    "",
+  ].join("\r\n");
+
+  const { html } = await simpleParser(message);
+  const displayHtml = sanitizeEmailHTML(html);
+
+  expect(displayHtml).toContain("@media (max-width: 600px)");
+  expect(displayHtml).toContain('bgcolor="#ffffff"');
+  expect(displayHtml).toContain("padding:12px 24px");
+  expect(displayHtml).toContain("border-radius:8px");
+  expect(displayHtml).toContain(`src="data:image/png;base64,${png}"`);
+});
+
+test("keeps remote image URLs for opt-in and strips active markup", () => {
+  const displayHtml = sanitizeEmailHTML([
+    '<meta name="viewport" content="width=device-width">',
+    '<img src="//images.example.test/logo.png" alt="Logo">',
+    '<img src="data:text/html;base64,AA==" alt="Unsupported">',
+    '<a href="https://example.test/">Read more</a>',
+    '<script>void 0</script>',
+  ].join(""));
+
+  expect(displayHtml).toContain('src="https://images.example.test/logo.png"');
+  expect(displayHtml).toContain('target="_blank" rel="noopener noreferrer nofollow"');
+  expect(displayHtml).not.toMatch(/data:text|<meta|<script|void 0/);
+});
+
+test("serves attachments with Unicode filenames", () => {
+  const express = require("express");
+  const { getAttachment } = require("../../controllers/attachmentController");
+  const filename = "領収書.pdf";
+  const headers = new Map();
+  const response = {
+    attachment: express.response.attachment,
+    set: (name, value) => headers.set(name, value),
+    setHeader: (name, value) => headers.set(name, value),
+    type: jest.fn(),
+    sendFile: jest.fn(),
+  };
+
+  getAttachment({ params: { directory: "email-id", filename } }, response);
+
+  expect(headers.get("Content-Disposition")).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
+  expect(headers.get("Content-Type")).toBe("application/pdf");
+  expect(response.sendFile).toHaveBeenCalledWith(expect.stringContaining(filename), expect.any(Function));
+});

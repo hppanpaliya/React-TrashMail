@@ -133,6 +133,7 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
         attachmentsMeta.push({
           filename: savedFilename,
           directory: attachmentFolder,
+          contentType: attachment.contentType,
         });
       }
       emailDoc.attachments = attachmentsMeta;

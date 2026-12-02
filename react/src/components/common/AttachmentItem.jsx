@@ -8,14 +8,20 @@ import Chip from "../ui/Chip";
 import Skeleton from "../ui/Skeleton";
 import Button from "../ui/Button";
 
-const IMAGE_RE = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;
+const IMAGE_FILENAME = /\.(png|jpe?g|gif|webp|bmp|avif|ico)$/i;
+const IMAGE_TYPES = new Set([
+  "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif",
+  "image/x-icon", "image/vnd.microsoft.icon",
+]);
 
 // A single email attachment: image attachments render an inline thumbnail
 // (fetched as a blob with the auth header) with click-to-open; everything
 // else stays a downloadable chip.
 const AttachmentItem = ({ attachment }) => {
   const showSnackbar = useSnackbar();
-  const isImage = IMAGE_RE.test(attachment?.filename || "");
+  const contentType = attachment?.contentType;
+  const hasImageType = IMAGE_TYPES.has(contentType);
+  const isImage = hasImageType || IMAGE_FILENAME.test(attachment?.filename || "");
   const [previewUrl, setPreviewUrl] = useState(null);
   const [failed, setFailed] = useState(false);
   const [openPreview, setOpenPreview] = useState(false);
@@ -33,7 +39,9 @@ const AttachmentItem = ({ attachment }) => {
     const fetchPreview = async () => {
       try {
         const response = await api.get(attachmentPath, { responseType: "blob", signal: controller.signal });
-        objectUrl = URL.createObjectURL(response.data);
+        if (controller.signal.aborted) return;
+        const image = hasImageType ? response.data.slice(0, response.data.size, contentType) : response.data;
+        objectUrl = URL.createObjectURL(image);
         setPreviewUrl(objectUrl);
       } catch (error) {
         if (!isCanceled(error)) {
@@ -48,7 +56,7 @@ const AttachmentItem = ({ attachment }) => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [attachmentPath, isImage]);
+  }, [attachmentPath, contentType, hasImageType, isImage]);
 
   // Guard after all hooks (hooks must run unconditionally).
   if (!attachment) return null;
@@ -73,7 +81,12 @@ const AttachmentItem = ({ attachment }) => {
             aria-label={`Preview ${attachment.filename}`}
             className="cursor-zoom-in rounded-xl border border-hairline transition-all duration-150 hover:scale-[1.04] hover:shadow-lift focus-ring"
           >
-            <img src={previewUrl} alt={attachment.filename} className="h-24 w-24 rounded-[11px] object-cover" />
+            <img
+              src={previewUrl}
+              alt={attachment.filename}
+              onError={() => setFailed(true)}
+              className="h-24 w-24 rounded-[11px] object-contain"
+            />
           </button>
         ) : (
           <Skeleton className="h-24 w-24 rounded-xl" />

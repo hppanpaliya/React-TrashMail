@@ -5,6 +5,7 @@ const path = require("path");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 const { attachmentsRoot } = require("../config/paths");
+const { sanitizeEmailHTML } = require("../utils/sanitizer");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
 const clampLimit = (value) => Math.min(Math.max(parseInt(value) || 50, 1), 100);
@@ -247,6 +248,10 @@ const emailController = {
       if (!emails[0]["readStatus"]) {
         await collection.updateOne({ _id: email_id, emailId: emailId }, { $set: { readStatus: true } });
       }
+
+      // Rebuild the display HTML for messages saved with an older sanitizer.
+      const email = emails[0];
+      email.html = sanitizeEmailHTML(email.htmlOriginal || email.html);
 
       return res.json(emails);
     } catch (error) {

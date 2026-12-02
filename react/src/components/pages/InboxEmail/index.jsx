@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Letter } from "react-letter";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Info, Download, Trash2, Paperclip } from "lucide-react";
 import ConfirmModal from "../../common/ConfirmModal";
@@ -19,8 +18,21 @@ import { cx } from "../../../utils/cx";
 const VIEW_MODES = [
   { value: "html", label: "HTML" },
   { value: "text", label: "Text" },
-  { value: "original", label: "Original" },
+  { value: "original", label: "HTML source" },
 ];
+
+function createEmailDocument(html, loadRemote) {
+  const imageSources = loadRemote ? "data: https: http:" : "data:";
+  return `<!doctype html>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${imageSources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      body { margin: 0; overflow-wrap: anywhere; }
+      img { max-width: 100%; object-fit: contain; }
+    </style>
+    ${html}`;
+}
 
 const InboxEmail = () => {
   const { emailId, email_id } = useParams();
@@ -28,10 +40,9 @@ const InboxEmail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showHeaders, setShowHeaders] = useState(false);
-  const [viewMode, setViewMode] = useState("html"); // 'html', 'text', 'original'
+  const [viewMode, setViewMode] = useState("html");
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
-  // Remote email content (tracking pixels, remote CSS) is blocked until the
-  // user opts in, so opening a mail doesn't leak IP/open events to the sender.
+  // Remote images stay blocked until the user opts in for this message.
   const [loadRemote, setLoadRemote] = useState(false);
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
@@ -46,7 +57,8 @@ const InboxEmail = () => {
     const fetchEmailData = async () => {
       setLoading(true);
       setError(null);
-      setLoadRemote(false); // re-block remote content for each email
+      setLoadRemote(false);
+      setViewMode("html");
       try {
         const response = await api.get(`/api/email/${emailId}/${email_id}`, { signal: controller.signal });
         setEmailData(response.data?.[0] || null);
@@ -224,30 +236,27 @@ const InboxEmail = () => {
 
             {/* Email content */}
             <motion.div variants={childVariants} className="min-h-52 p-4 sm:p-6">
-              {viewMode === "text" ? (
+              {viewMode !== "html" || !emailData?.html ? (
                 <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-4 font-mono text-[13px] leading-relaxed text-ink">
-                  {emailData?.text || "No Text Content"}
+                  {(viewMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
                 </pre>
               ) : (
-                <div className="email-body max-w-full overflow-x-auto rounded-xl bg-white p-3 text-black sm:p-4">
+                <div className="rounded-xl bg-white p-3 text-black sm:p-4">
                   {!loadRemote && (
                     <button
                       type="button"
                       onClick={() => setLoadRemote(true)}
                       className="mb-2 rounded-md bg-raised px-3 py-1 text-xs text-muted hover:text-ink"
                     >
-                      Remote images blocked for privacy — Show remote content
+                      Show remote images
                     </button>
                   )}
-                  {/* Empty html lets react-letter fall back to the text part. */}
-                  <Letter
-                    useIframe
-                    iframeTitle="Email content"
-                    // Block remote http(s) resources until opted in; keep
-                    // inline cid:/data: parts working.
-                    rewriteExternalResources={(url) => (loadRemote ? url : /^https?:/i.test(url) ? "" : url)}
-                    html={(viewMode === "original" ? emailData?.htmlOriginal || emailData?.html : emailData?.html) || ""}
-                    text={emailData?.text || "No Message"}
+                  <iframe
+                    title="Email content"
+                    className="block h-[clamp(24rem,70dvh,56rem)] w-full border-0"
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="no-referrer"
+                    srcDoc={createEmailDocument(emailData.html, loadRemote)}
                   />
                 </div>
               )}
@@ -262,7 +271,7 @@ const InboxEmail = () => {
                 </h2>
                 <div className="flex flex-wrap items-start gap-3">
                   {emailAttachments.map((attachment, i) => (
-                    <AttachmentItem key={`${attachment.filename}-${i}`} attachment={attachment} />
+                    <AttachmentItem key={`${attachment.directory}-${attachment.filename}-${i}`} attachment={attachment} />
                   ))}
                 </div>
               </motion.div>
