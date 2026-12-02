@@ -59,11 +59,13 @@ async function run() {
     });
     page = await context.newPage();
     page.setDefaultTimeout(10000);
-    // Capture clipboard writes without relying on OS permissions in a headless browser.
+    // Capture clipboard and share requests without relying on OS services in a headless browser.
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
         value: { writeText: async text => { window.smokeClipboard = text; } },
       });
+      Object.defineProperty(navigator, "share", { value: async data => { window.smokeShare = data; } });
+      Object.defineProperty(navigator, "canShare", { value: () => true });
     });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -72,6 +74,8 @@ async function run() {
     await page.getByRole("heading", { name: "Create an address" }).waitFor();
     assert(await page.getByLabel("Username").inputValue(), "Fresh login should have an address ready to copy");
     await page.getByLabel("Username").fill("audit");
+    await page.getByRole("button", { name: "Share address" }).click();
+    assert.deepEqual(await page.evaluate(() => window.smokeShare), { text: inbox });
     const live = page.waitForResponse(response => response.url().includes("/api/sse/") && response.status() === 200);
     await page.getByRole("button", { name: "Open inbox" }).click();
     await live;
@@ -101,6 +105,9 @@ async function run() {
     await dialog.getByRole("img", { name: "Watch pairing QR code" }).waitFor();
     const pairingUrl = await dialog.getByRole("link").getAttribute("href");
     assert(new URL(pairingUrl).origin === origin && new URL(pairingUrl).pathname.startsWith("/watch/pair/"));
+    await dialog.getByRole("button", { name: "Copy pairing link" }).waitFor();
+    await dialog.getByRole("button", { name: "Share pairing link" }).click();
+    assert((await page.evaluate(() => window.smokeShare?.url)) === pairingUrl, "Share should receive the Watch pairing link");
     const wrist = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 200, height: 300 } });
     const watch = await wrist.newPage();
     watch.setDefaultTimeout(8000);
@@ -185,7 +192,7 @@ async function run() {
       await page.getByRole("heading", { name: "You’re offline" }).waitFor();
     }
     assert.deepEqual(errors, []);
-    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail, script-free Watch, and Settings integrations");
+    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail, script-free Watch, Settings integrations, .eml preview, and native share requests");
   } catch (error) {
     if (page && !page.isClosed()) console.error("Failed at", new URL(page.url()).pathname, (await page.locator("main").innerText({ timeout: 2000 }).catch(() => "")).slice(0, 350));
     throw error;

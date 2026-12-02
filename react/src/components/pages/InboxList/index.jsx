@@ -9,6 +9,7 @@ import NoEmailDisplay from "../../common/NoEmailDisplay";
 import EmailListControls from "../../common/EmailListControls";
 import QrCodeDialog from "../../common/QrCodeDialog";
 import RecentInboxesMenu from "../../common/RecentInboxesMenu";
+import ShareButton from "../../common/ShareButton";
 import WebhookDialog from "../../common/WebhookDialog";
 import IconButton from "../../ui/IconButton";
 import Pagination from "../../ui/Pagination";
@@ -225,6 +226,7 @@ const EmailList = () => {
           <IconButton label="Copy address" size="sm" onClick={handleCopyAddress}>
             <Copy />
           </IconButton>
+          <ShareButton label="Share address" size="sm" data={{ text: emailId }} />
           <IconButton label="Show QR code" size="sm" onClick={() => setOpenQrDialog(true)}>
             <QrCode />
           </IconButton>

@@ -6,6 +6,7 @@ import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import Switch from "../ui/Switch";
 import MailQrCode from "./MailQrCode";
+import ShareButton from "./ShareButton";
 
 function OpenQrCodeDialog({ onClose, value, title }) {
   const [watchMode, setWatchMode] = useState(false);
@@ -43,10 +44,13 @@ function OpenQrCodeDialog({ onClose, value, title }) {
             {pairing && <>
               <a href={pairing.url} rel="noreferrer" target="_blank" className="break-all text-xs text-accent underline">{pairing.url}</a>
               <p className="text-center text-xs text-muted">Scan or open this link and tap Pair watch. One use, valid until {new Date(pairing.expiresAt).toLocaleTimeString()}.</p>
-              <Button size="sm" onClick={async () => {
-                const copied = await copyText(pairing.url);
-                showSnackbar(copied ? "Pairing link copied" : "Could not copy link", copied ? "success" : "error");
-              }}>Copy pairing link</Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" onClick={async () => {
+                  const copied = await copyText(pairing.url);
+                  showSnackbar(copied ? "Pairing link copied" : "Could not copy link", copied ? "success" : "error");
+                }}>Copy pairing link</Button>
+                <ShareButton label="Share pairing link" size="sm" data={{ url: pairing.url }} />
+              </div>
             </>}
             {(error || pairing) && <Button variant="ghost" size="sm" onClick={createPairing}>Create another link</Button>}
           </>

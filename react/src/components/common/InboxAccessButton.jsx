@@ -8,6 +8,7 @@ import Dialog from "../ui/Dialog";
 import IconButton from "../ui/IconButton";
 import Input from "../ui/Input";
 import MailQrCode from "./MailQrCode";
+import ShareButton from "./ShareButton";
 
 const labels = { pairing: "Pairing code", watch: "Paired watch", rss: "Private RSS feed" };
 
@@ -86,6 +87,7 @@ const InboxAccessDialog = ({ onClose, emailId }) => {
             <p>{created.code ? "Open the pairing link or enter the code on your watch within 10 minutes." : "Anyone with this URL can read the feed until it expires or you revoke it."}</p>
             <div className="flex flex-wrap gap-2">
               {pairingUrl && <Button size="sm" onClick={() => copy(pairingUrl)}>Copy pairing link</Button>}
+              {pairingUrl && <ShareButton label="Share pairing link" size="sm" data={{ url: pairingUrl }} />}
               <Button size="sm" onClick={() => copy(secret)}>{created.code ? "Copy code" : "Copy RSS URL"}</Button>
             </div>
           </div>

@@ -10,6 +10,7 @@ import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
 import Chip from "../../ui/Chip";
 import PinnedInboxes from "../../common/PinnedInboxes";
+import ShareButton from "../../common/ShareButton";
 import { useSnackbar } from "../../../context/SnackbarContext";
 import { useConfig } from "../../../context/ConfigContext";
 import { useAuth } from "../../../context/AuthContext";
@@ -158,6 +159,7 @@ const Generate = () => {
               <Copy aria-hidden="true" className="h-4.5 w-4.5" />
               Copy
             </Button>
+            <ShareButton label="Share address" data={{ text: fullEmail }} className="h-12 w-12 shrink-0 border border-hairline" disabled={!hasDomains || !emailDetails.user.trim()} />
           </div>
           <Button variant="outline" size="lg" onClick={handleShowQr} className="sm:hidden">
             <QrCode aria-hidden="true" className="h-4.5 w-4.5" />
