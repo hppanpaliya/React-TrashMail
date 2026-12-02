@@ -106,6 +106,7 @@ function createApp() {
 
   // Define routes
   app.use("/api/auth", authRoutes);
+  app.use("/api/pinned-inboxes", require("./routes/pinnedInboxRoutes"));
   app.use("/api/admin", adminRoutes);
   app.use("/watch", watchRouter);
   app.use("/api", inboxAccessRouter);

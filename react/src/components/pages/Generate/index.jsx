@@ -9,9 +9,12 @@ import Select from "../../ui/Select";
 import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
 import Chip from "../../ui/Chip";
+import PinnedInboxes from "../../common/PinnedInboxes";
 import { useSnackbar } from "../../../context/SnackbarContext";
 import { useConfig } from "../../../context/ConfigContext";
+import { useAuth } from "../../../context/AuthContext";
 import { parseDomains } from "../../../utils/domains";
+import { inboxPath } from "../../../utils/routes";
 import { randomUsername } from "../../../utils/random";
 import { copyText } from "../../../utils/clipboard";
 import { getRecentInboxes } from "../../../utils/recentInboxes";
@@ -21,6 +24,7 @@ const Generate = () => {
   const showSnackbar = useSnackbar();
   const reduceMotion = useReducedMotion();
   const { domains: configDomains } = useConfig();
+  const { user } = useAuth();
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [recentInboxes] = useState(getRecentInboxes);
 
@@ -38,7 +42,7 @@ const Generate = () => {
         return { user, domain };
       }
     }
-    return { user: "", domain: domains[0] ?? "" };
+    return { user: randomUsername(), domain: domains[0] ?? "" };
   };
 
   const [emailDetails, setEmailDetails] = useState(getInitialState);
@@ -90,7 +94,7 @@ const Generate = () => {
 
   const handleInboxRedirect = () => {
     if (!requireReady()) return;
-    navigate("/inbox/" + fullEmail);
+    navigate(inboxPath(fullEmail));
   };
 
   const handleShowQr = () => {
@@ -108,7 +112,7 @@ const Generate = () => {
     <div className="pt-4 sm:pt-10">
       <motion.div {...rise(0)}>
         <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Create an address</h1>
-        <p className="mt-2 text-sm text-muted">Pick a username — or roll a random one — and start receiving mail instantly.</p>
+        <p className="mt-2 text-sm text-muted">Copy the address, use it where you need email, then open the inbox. You can edit the username or choose another domain.</p>
       </motion.div>
 
       <motion.div {...rise(0.08)} className="glass mt-6 rounded-3xl p-5 shadow-card sm:p-6">
@@ -162,6 +166,8 @@ const Generate = () => {
         </div>
       </motion.div>
 
+      <PinnedInboxes key={user?._id} address={emailDetails.user.trim() ? fullEmail.toLowerCase() : ""} />
+
       {recentInboxes.length > 0 && (
         <motion.div {...rise(0.16)} className="mt-8">
           <h2 className="flex items-center gap-1.5 text-[13px] font-medium text-muted">
@@ -170,13 +176,15 @@ const Generate = () => {
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {recentInboxes.map((address) => (
-              <Chip key={address} onClick={() => navigate(`/inbox/${address}`)} title={`Open ${address}`}>
+              <Chip key={address} onClick={() => navigate(inboxPath(address))} title={`Open ${address}`}>
                 {address}
               </Chip>
             ))}
           </div>
         </motion.div>
       )}
+
+      <a className="mt-6 inline-flex min-h-11 items-center rounded-md text-sm font-medium text-accent underline focus-ring" href="/integrations">Connect an API client or AI assistant</a>
 
       <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={fullEmail} />
     </div>
