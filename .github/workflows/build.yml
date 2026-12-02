@@ -32,6 +32,7 @@ jobs:
           pnpm exec playwright install --with-deps chromium
       - run: node scripts/browser-smoke.cjs chromium
       - run: node scripts/demo-smoke.cjs chromium
+      - run: node scripts/passkey-smoke.cjs
 
   build-and-push-amd64:
     needs: verify

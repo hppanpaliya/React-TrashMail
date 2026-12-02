@@ -22,7 +22,7 @@ Baseline production release for this checklist is `ada8fc9`. “Live” means de
 | Automatic sender/subject labeling rules with preview | Implemented; release verification | Account-private rules support preview, new deliveries and undoable bulk application to recent mail. |
 | Browser extension | Implemented; distribution is unsigned | Generate, copy and open a disposable address. See the [extension installation and verification guide](browser-extension.md). |
 | Persistent imports into account-owned test inboxes; selectable exports | Queued after ownership | Imports are private and do not deliver via SMTP or trigger notifications/webhooks. Confirm export boundaries and cleanup. |
-| Forwarding and replies | Queued after ownership | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
+| Forwarding and replies | Forwarding implemented; replies in progress | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
 | IMAP access | Queued after ownership | Start with read-only mailbox listing and fetching, scoped revocable credentials, TLS, and a real client round trip. |
 | Passkeys and SSO | Passkeys implemented, SSO queued | The optional passkey flow supports enrollment, sign-in and revocation. An issuer-bound SSO link is the next identity increment. |
 | Localization, accessibility, rendering diagnostics and observability | Queued / partially verified | Define supported locales, test fallback and RTL, explain blocked vs missing images, measure actual delivery/cleanup lag and browser usability. |
