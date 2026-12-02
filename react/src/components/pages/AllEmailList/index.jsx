@@ -8,7 +8,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useSnackbar } from "../../../context/SnackbarContext";
 import api, { isCanceled } from "../../../api";
 import { openSSE } from "../../../sse";
-import useDebouncedValue from "../../../hooks/useDebouncedValue";
+import useMailListState from "../../../hooks/useMailListState";
 import useUnreadTitle from "../../../hooks/useUnreadTitle";
 import { inboxPath } from "../../../utils/routes";
 
@@ -24,14 +24,8 @@ const AllEmailList = () => {
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
 
-  // Search, filter, sort (server-side)
-  const [searchTerm, setSearchTerm] = useState("");
-  const debouncedSearch = useDebouncedValue(searchTerm, 350);
-  const [filterRead, setFilterRead] = useState("all");
-  const [sortBy, setSortBy] = useState("date-desc");
-
-  // Pagination
-  const [page, setPage] = useState(1);
+  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, linkProps } =
+    useMailListState(loading, "/all");
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -84,9 +78,14 @@ const AllEmailList = () => {
           },
           signal: controller.signal,
         });
+        const pages = parseInt(response.headers["x-total-pages"]) || 1;
+        if (page > pages) {
+          setPage(pages);
+          return;
+        }
         setEmailData(Array.isArray(response.data) ? response.data : []);
         setTotalCount(parseInt(response.headers["x-total-count"]) || 0);
-        setTotalPages(parseInt(response.headers["x-total-pages"]) || 1);
+        setTotalPages(pages);
         setLoading(false);
       } catch (err) {
         if (isCanceled(err)) return;
@@ -106,7 +105,7 @@ const AllEmailList = () => {
     fetchEmails();
 
     return () => controller.abort();
-  }, [token, page, debouncedSearch, filterRead, sortBy, querySig]);
+  }, [token, page, debouncedSearch, filterRead, sortBy, querySig, setPage]);
 
   // SSE lifecycle: keyed on token only. Token travels in the x-auth-token
   // header (openSSE), never the URL.
@@ -202,7 +201,7 @@ const AllEmailList = () => {
                 key={email._id}
                 email={email}
                 href={address ? `${inboxPath(address)}/${email._id}` : undefined}
-                returnTo="/all"
+                linkProps={linkProps}
                 recipient={address}
                 onDelete={() => confirmDeleteEmail(email)}
               />

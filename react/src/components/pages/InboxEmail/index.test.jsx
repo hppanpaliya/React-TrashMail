@@ -1,20 +1,87 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import api from "../../../api";
 import { downloadBlob } from "../../../utils/download";
 import InboxEmail from "./index";
 import AllEmailList from "../AllEmailList";
+import InboxList from "../InboxList";
 
+const { mailListHistory } = vi.hoisted(() => ({ mailListHistory: new Map() }));
 vi.mock("../../../api", () => ({ default: { get: vi.fn() }, isCanceled: () => false }));
 vi.mock("../../../sse", () => ({ openSSE: () => () => {} }));
-vi.mock("../../../context/AuthContext", () => ({ useAuth: () => ({ token: "test-token" }) }));
+vi.mock("../../../context/AuthContext", () => ({ useAuth: () => ({ token: "test-token", mailListHistory }) }));
 vi.mock("../../../context/SnackbarContext", () => ({ useSnackbar: () => vi.fn() }));
 vi.mock("../../../utils/download", () => ({ downloadBlob: vi.fn() }));
 
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+
 afterEach(() => {
+  mailListHistory.clear();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+function HistoryControls() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <span data-testid="location">{pathname}{search}</span>
+      <button onClick={() => navigate(-1)}>Browser Back</button>
+    </>
+  );
+}
+
+test.each([
+  ["/all", "/api/all-emails", "Back to All Mail"],
+  ["/inbox/inbox@example.test", "/api/emails-list/inbox%40example.test", "Browser Back"],
+])("restores search, filter, sort, page and scroll when returning to %s", async (listPath, apiPath, backName) => {
+  const user = userEvent.setup();
+  const email = { _id: "message", emailId: "inbox@example.test", subject: "Receipt for order", text: "Message" };
+  api.get.mockImplementation((path) => Promise.resolve({
+    data: [email],
+    headers: path === apiPath ? { "x-total-count": "110", "x-total-pages": "3" } : {},
+  }));
+
+  render(
+    <MemoryRouter initialEntries={[listPath]}>
+      <HistoryControls />
+      <Routes>
+        <Route path="/all" element={<AllEmailList />} />
+        <Route path="/inbox/:emailId" element={<InboxList />} />
+        <Route path="/inbox/:emailId/:email_id" element={<InboxEmail />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  await screen.findByRole("link", { name: /Receipt for order/ });
+  await user.type(screen.getByRole("searchbox", { name: "Search emails" }), "receipt");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Filter" }), "unread");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "date-asc");
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(apiPath, expect.objectContaining({
+    params: expect.objectContaining({ page: 1, search: "receipt", filter: "unread", sortOrder: "asc" }),
+  })));
+  await user.click(await screen.findByRole("button", { name: "Page 2" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page"));
+
+  vi.stubGlobal("scrollY", 510);
+  await user.click(screen.getByRole("link", { name: /Receipt for order/ }));
+  await screen.findByRole("heading", { name: "Receipt for order" });
+  await user.click(screen.getByRole(backName === "Browser Back" ? "button" : "link", { name: backName }));
+
+  expect(await screen.findByRole("link", { name: /Receipt for order/ })).toBeInTheDocument();
+  expect(screen.getByTestId("location").textContent).toBe(listPath);
+  expect(screen.getByRole("searchbox", { name: "Search emails" })).toHaveValue("receipt");
+  expect(screen.getByRole("combobox", { name: "Filter" })).toHaveValue("unread");
+  expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveValue("date-asc");
+  expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+  expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 510, behavior: "instant" });
+  expect(api.get).toHaveBeenLastCalledWith(apiPath, expect.objectContaining({
+    params: { page: 2, limit: 50, search: "receipt", filter: "unread", sortBy: "date", sortOrder: "asc" },
+  }));
 });
 
 function renderMessage() {
@@ -91,6 +158,9 @@ test("All Mail opens the envelope recipient with Enter and returns to All Mail",
   row.focus();
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "Private delivery" })).toHaveFocus();
+  expect(screen.getByText("Unknown sender")).toBeInTheDocument();
+  expect(screen.getByText("Delivered to")).toBeInTheDocument();
+  expect(screen.getByText("hidden+tag@example.test")).toBeInTheDocument();
   expect(api.get).toHaveBeenLastCalledWith("/api/email/hidden%2Btag%40example.test/message", expect.any(Object));
   await user.click(screen.getByRole("link", { name: "Back to All Mail" }));
   expect(await screen.findByRole("heading", { name: "All Mail" })).toBeInTheDocument();

@@ -5,7 +5,7 @@ import ExpiryChip from "./ExpiryChip";
 import { formatRelativeTime, formatAbsoluteTime } from "../../utils/time";
 import { cx } from "../../utils/cx";
 
-const SingleEmailItem = ({ email, href, returnTo, recipient, onDelete }) => {
+const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete }) => {
   const unread = !email.readStatus;
   const sender = email.from?.text || "Unknown sender";
   const subject = email.subject || "(no subject)";
@@ -15,7 +15,7 @@ const SingleEmailItem = ({ email, href, returnTo, recipient, onDelete }) => {
     <li className="relative flex min-w-0 items-center gap-1 border-b border-hairline pr-2 last:border-b-0 sm:pr-3">
       {unread && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
       <Row
-        {...(href ? { to: href, state: { returnTo } } : {})}
+        {...(href ? { to: href, ...linkProps } : {})}
         className={cx(
           "grid min-h-14 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg px-3 py-2.5 text-sm sm:px-4",
           "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] lg:gap-x-4",

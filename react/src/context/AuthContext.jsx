@@ -8,12 +8,14 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem("token"));
+  const [mailListHistory] = useState(() => new Map());
 
   const logout = useCallback(() => {
     localStorage.removeItem("token");
+    mailListHistory.clear();
     setToken(null);
     setUser(null);
-  }, []);
+  }, [mailListHistory]);
 
   // Any 401 from the shared API client logs the user out;
   // PrivateRoute then redirects to /login.
@@ -84,6 +86,7 @@ export const AuthProvider = ({ children }) => {
         // Guard: setItem(undefined) would store the literal string "undefined"
         // and make the app appear logged in with a garbage token.
         if (typeof data.token === "string" && data.token) {
+          mailListHistory.clear();
           localStorage.setItem("token", data.token);
           setToken(data.token);
           return { success: true };
@@ -96,7 +99,7 @@ export const AuthProvider = ({ children }) => {
     } catch {
       return { success: false, message: "Could not reach the server. Please try again." };
     }
-  }, []);
+  }, [mailListHistory]);
 
   const login = useCallback((username, password) => authenticate("/api/auth/login", { username, password }, "Login failed"), [authenticate]);
 
@@ -105,7 +108,7 @@ export const AuthProvider = ({ children }) => {
     [authenticate]
   );
 
-  const value = useMemo(() => ({ user, token, loading, login, signup, logout }), [user, token, loading, login, signup, logout]);
+  const value = useMemo(() => ({ user, token, loading, login, signup, logout, mailListHistory }), [user, token, loading, login, signup, logout, mailListHistory]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -1,3 +1,4 @@
+import PushButton from "../../common/PushButton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Copy, QrCode, Trash2, Webhook, Watch } from "lucide-react";
@@ -15,7 +16,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useSnackbar } from "../../../context/SnackbarContext";
 import api, { isCanceled } from "../../../api";
 import { openSSE } from "../../../sse";
-import useDebouncedValue from "../../../hooks/useDebouncedValue";
+import useMailListState from "../../../hooks/useMailListState";
 import useUnreadTitle from "../../../hooks/useUnreadTitle";
 import { copyText } from "../../../utils/clipboard";
 import { addRecentInbox } from "../../../utils/recentInboxes";
@@ -36,14 +37,8 @@ const EmailList = () => {
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
 
-  // Search, filter, sort (server-side)
-  const [searchTerm, setSearchTerm] = useState("");
-  const debouncedSearch = useDebouncedValue(searchTerm, 350);
-  const [filterRead, setFilterRead] = useState("all");
-  const [sortBy, setSortBy] = useState("date-desc");
-
-  // Pagination
-  const [page, setPage] = useState(1);
+  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, linkProps } =
+    useMailListState(loading);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -104,9 +99,14 @@ const EmailList = () => {
           },
           signal: controller.signal,
         });
+        const pages = parseInt(response.headers["x-total-pages"]) || 1;
+        if (page > pages) {
+          setPage(pages);
+          return;
+        }
         setEmailData(Array.isArray(response.data) ? response.data : []);
         setTotalCount(parseInt(response.headers["x-total-count"]) || 0);
-        setTotalPages(parseInt(response.headers["x-total-pages"]) || 1);
+        setTotalPages(pages);
         setLoading(false);
       } catch (err) {
         if (isCanceled(err)) return;
@@ -127,7 +127,7 @@ const EmailList = () => {
     fetchEmails();
 
     return () => controller.abort();
-  }, [emailId, token, page, debouncedSearch, filterRead, sortBy, querySig]);
+  }, [emailId, token, page, debouncedSearch, filterRead, sortBy, querySig, setPage]);
 
   // SSE lifecycle: keyed on emailId/token only. Token travels in the
   // x-auth-token header (openSSE), never the URL.
@@ -228,6 +228,7 @@ const EmailList = () => {
           <IconButton label="Show QR code" size="sm" onClick={() => setOpenQrDialog(true)}>
             <QrCode />
           </IconButton>
+          <PushButton emailId={emailId} />
           <RecentInboxesMenu current={emailId} />
           <IconButton label="Webhook settings" size="sm" onClick={() => setOpenWebhookDialog(true)}>
             <Webhook />
@@ -264,6 +265,7 @@ const EmailList = () => {
               key={email._id}
               email={email}
               href={`${inboxPath(emailId)}/${email._id}`}
+              linkProps={linkProps}
               onDelete={() => confirmDeleteEmail(email)}
             />
           ))}

@@ -70,10 +70,17 @@ const InboxEmail = () => {
   const [loadRemote, setLoadRemote] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const headingRef = useRef(null);
-  const { token } = useAuth();
+  const { token, mailListHistory } = useAuth();
   const showSnackbar = useSnackbar();
   const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
+  const canReturnToList = mailListHistory?.has(state?.mailListKey);
+
+  const handleBack = (event) => {
+    if (!canReturnToList || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(-1);
+  };
 
   useEffect(() => {
     if (!token) return undefined;
@@ -110,12 +117,17 @@ const InboxEmail = () => {
 
   const emailAttachments = emailData?.attachments || [];
   const emailHeaders = emailData?.headerLines;
+  const toHeader = emailData?.to?.text?.trim();
   const { compact, hasRemoteImages } = useMemo(() => inspectEmailDocument(emailData?.html), [emailData?.html]);
 
   const handleDeleteEmail = async () => {
     try {
       await api.delete(messageUrl);
-      navigate(backTo, { replace: true });
+      if (canReturnToList) {
+        navigate(-1);
+      } else {
+        navigate(backTo, { replace: true });
+      }
     } catch (err) {
       console.error("Error deleting email:", err);
       showSnackbar("Failed to delete email", "error");
@@ -162,7 +174,7 @@ const InboxEmail = () => {
 
   return (
     <div className="pt-2">
-      <Link to={backTo} className="mb-3 inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-muted hover:text-ink focus-ring">
+      <Link to={backTo} onClick={handleBack} className="mb-3 inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-muted hover:text-ink focus-ring">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         {backLabel}
       </Link>
@@ -181,15 +193,15 @@ const InboxEmail = () => {
               </h1>
               <dl className="mt-3 flex flex-col gap-1 text-[13px] text-muted">
                 <div className="flex gap-2">
-                  <dt className="w-11 shrink-0 font-medium text-faint">From</dt>
-                  <dd className="min-w-0 break-words">{emailData?.from?.text || "No From"}</dd>
+                  <dt className="w-20 shrink-0 font-medium text-faint">From</dt>
+                  <dd className="min-w-0 break-words">{emailData?.from?.text?.trim() || "Unknown sender"}</dd>
                 </div>
                 <div className="flex gap-2">
-                  <dt className="w-11 shrink-0 font-medium text-faint">To</dt>
-                  <dd className="min-w-0 break-words">{emailData?.to?.text || "No To"}</dd>
+                  <dt className="w-20 shrink-0 font-medium text-faint">{toHeader ? "To" : "Delivered to"}</dt>
+                  <dd className="min-w-0 break-words">{toHeader || emailData?.emailId || emailId}</dd>
                 </div>
                 <div className="flex items-center gap-2">
-                  <dt className="w-11 shrink-0 font-medium text-faint">Date</dt>
+                  <dt className="w-20 shrink-0 font-medium text-faint">Date</dt>
                   <dd className="tabular-nums flex min-w-0 flex-wrap items-center gap-2">
                     {emailData?.date ? `${formatAbsoluteTime(emailData.date)} (${formatRelativeTime(emailData.date)})` : "No Date"}
                     <ExpiryChip date={emailData?.date} />
