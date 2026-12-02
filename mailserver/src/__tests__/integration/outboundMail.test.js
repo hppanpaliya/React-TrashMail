@@ -21,9 +21,9 @@ let reader;
 
 const auth = (req, id = owner) => req.set("Authorization", `Bearer ${jwt.sign({ id: String(id) }, config.jwtSecret)}`);
 const mail = () => request(app);
-const send = (address, subject, extra = [], sender = "sender@sender.example") => {
+const send = (address, subject, extra = [], sender = "sender@sender.example", envelopeSender = sender) => {
   const raw = [`To: ${address}`, `From: ${sender}`, `Subject: ${subject}`, ...extra, "", "Delivery body.", ""].join("\r\n");
-  return handleIncomingEmail(Readable.from([Buffer.from(raw)]), { envelope: { mailFrom: { address: sender }, rcptTo: [{ address }] } });
+  return handleIncomingEmail(Readable.from([Buffer.from(raw)]), { envelope: { mailFrom: { address: envelopeSender }, rcptTo: [{ address }] } });
 };
 const allocate = async () => {
   const { body } = await auth(mail().post(privateRoot)).send({ domain }).expect(201);
@@ -53,6 +53,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   process.env.OUTBOUND_SMTP_URL = "smtps://relay.example";
+  process.env.OUTBOUND_REPLIES_ENABLED = "true";
   process.env.OUTBOUND_SMTP_FROM = `notifications@${domain}`;
   await getDB().collection("outboundMailQuotas").deleteMany({});
   sendMail.mockClear();
@@ -62,6 +63,7 @@ beforeEach(async () => {
 afterAll(async () => {
   delete process.env.OUTBOUND_SMTP_URL;
   delete process.env.OUTBOUND_SMTP_FROM;
+  delete process.env.OUTBOUND_REPLIES_ENABLED;
   await closeMongoDB();
   await mongo?.stop();
 });
@@ -144,4 +146,109 @@ test("fails closed without a relay and limits confirmation attempts per destinat
   await auth(mail().post(route)).send({ address: destination }).expect(429);
   expect(sendMail).toHaveBeenCalledTimes(2);
   expect(nodemailer.createTransport).toHaveBeenCalledWith(expect.objectContaining({ secure: false, requireTLS: true }));
+});
+
+const messagePath = async (emailId, subject) => {
+  const message = await getDB().collection("emails").findOne({ emailId, subject });
+  return `/api/email/${encodeURIComponent(emailId)}/${message._id}`;
+};
+
+test("replies once to the original sender without using Reply-To or a request recipient", async () => {
+  const { address, path } = await allocate();
+  await auth(mail().put(`${path}/readers`))
+    .send({ username: "forwardreader" })
+    .expect(204);
+  await send(address, "Original reply thread", ["Reply-To: ignoreme@other.example", "Message-ID: <original@sender.example>"]);
+  const message = await messagePath(address, "Original reply thread");
+  await auth(mail().get(message), reader)
+    .expect(200)
+    .expect(({ body }) => {
+      expect(body[0].replyRecipient).toBeUndefined();
+      expect(body[0].smtpEnvelopeSender).toBeUndefined();
+    });
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => {
+      expect(body[0].replyRecipient).toBe("sender@sender.example");
+    });
+  await auth(mail().post(`${message}/reply`), reader)
+    .send({ text: "Reader cannot send." })
+    .expect(404);
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "Owner may not select a recipient.", to: destination })
+    .expect(400);
+  expect(sendMail).not.toHaveBeenCalled();
+  const [first, second] = await Promise.all([
+    auth(mail().post(`${message}/reply`)).send({ text: "Owner reply." }),
+    auth(mail().post(`${message}/reply`)).send({ text: "Owner reply." }),
+  ]);
+  expect([first.status, second.status].sort()).toEqual([204, 409]);
+  expect(sendMail).toHaveBeenCalledTimes(1);
+  expect(sendMail.mock.calls[0][0]).toMatchObject({
+    from: { address },
+    envelope: { from: `notifications@${domain}`, to: ["sender@sender.example"] },
+    to: { address: "sender@sender.example" },
+    subject: "Re: Original reply thread",
+    text: "Owner reply.",
+    inReplyTo: "<original@sender.example>",
+    headers: { "X-TrashMail-Outbound": "reply" },
+  });
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => {
+      expect(body[0]).toMatchObject({ replyRecipient: null, replyStatus: "accepted" });
+    });
+});
+
+test("rejects unconfigured, automatic, mismatched, and cross-mailbox replies", async () => {
+  const { address } = await allocate();
+  const other = await allocate();
+  await send(address, "Automatic", ["Auto-Submitted: auto-replied"]);
+  await send(address, "Mismatched sender", [], "different@sender.example", "mailfrom@sender.example");
+  await send(address, "Ordinary", []);
+  const automatic = await messagePath(address, "Automatic");
+  const mismatched = await messagePath(address, "Mismatched sender");
+  const message = await messagePath(address, "Ordinary");
+  const wrongMailbox = message.replace(encodeURIComponent(address), encodeURIComponent(other.address));
+  await auth(mail().post(`${automatic}/reply`))
+    .send({ text: "No" })
+    .expect(400);
+  await auth(mail().post(`${mismatched}/reply`))
+    .send({ text: "No" })
+    .expect(400);
+  await auth(mail().post(`${wrongMailbox}/reply`))
+    .send({ text: "No" })
+    .expect(404);
+  process.env.OUTBOUND_SMTP_FROM = "bounce@unrelated.example";
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "No" })
+    .expect(503);
+  process.env.OUTBOUND_SMTP_FROM = `notifications@${domain}`;
+  delete process.env.OUTBOUND_REPLIES_ENABLED;
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "No" })
+    .expect(503);
+  expect(sendMail).not.toHaveBeenCalled();
+});
+
+test("records an ambiguous relay failure and prevents resending that reply", async () => {
+  const { address } = await allocate();
+  await send(address, "Relay closed early");
+  const message = await messagePath(address, "Relay closed early");
+  sendMail.mockRejectedValueOnce(new Error("SMTP response contains sensitive relay details"));
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "First attempt." })
+    .expect(502)
+    .expect(({ text }) => {
+      expect(text).not.toContain("sensitive");
+    });
+  await auth(mail().post(`${message}/reply`))
+    .send({ text: "Second attempt." })
+    .expect(409);
+  expect(sendMail).toHaveBeenCalledTimes(1);
+  await auth(mail().get(message))
+    .expect(200)
+    .expect(({ body }) => {
+      expect(body[0]).toMatchObject({ replyRecipient: null, replyStatus: "failed" });
+    });
 });

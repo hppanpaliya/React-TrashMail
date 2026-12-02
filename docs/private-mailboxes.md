@@ -55,3 +55,11 @@ In **Mailbox settings**, the owner can request a confirmation code for one exter
 New messages up to 10 MiB are forwarded as an original email attachment. Automatic messages, mailing-list messages, bounces, and likely loops are skipped. Forwarding runs after the local delivery has been saved and deduplicated. The relay is tried once per message. If the relay declines a message or a limit is reached, the message remains in the inbox.
 
 Confirmation messages are limited to three per account and two per destination per hour. Forwarding is limited to 50 per account and 100 per destination per day. Outbound traffic is also limited to 500 messages per day per instance. The forwarding settings show the last relay result when a delivery was attempted.
+
+## Replies
+
+To enable replies as well as forwarding, set `OUTBOUND_REPLIES_ENABLED=true`. Replies are available on the domain of `OUTBOUND_SMTP_FROM`. The configured relay must permit sending From addresses on that domain. Replies use the private mailbox address as the visible From address and the configured sender for the SMTP return path.
+
+On an eligible message, the owner can select **Reply**, review the recipient, and send a plain-text response. The destination is the message's single From address when it matches the original SMTP envelope sender. Automatic and list mail, messages with conflicting sender fields, and messages stored before reply metadata was recorded are ineligible. The API does not accept a replacement recipient or use the message's Reply-To header.
+
+One relay attempt is allowed per original message. An unconfirmed result may mean the relay accepted the reply before disconnecting. Replies are limited to 20 per account and five per destination per day and count against the instance-wide outbound limit.

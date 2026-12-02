@@ -6,6 +6,7 @@ const { getDB } = require("../db");
 const { applyIncomingRules } = require("./messageRuleService");
 const { ObjectId, Binary } = require("mongodb");
 const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
+const { parseAddress, suppressOutbound } = require("./outboundMailService");
 const { forwardMessage } = require("./mailboxForwarding");
 const sseService = require("./sseService");
 const { notifyInbox } = require("./pushService");
@@ -152,6 +153,10 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     emailDoc.readStatus = false;
     emailDoc.createdAt = new Date();
     if (mailbox?.expiresAt) emailDoc.privateExpiresAt = mailbox.expiresAt;
+    if (privateMailbox) {
+      emailDoc.smtpEnvelopeSender = parseAddress(envelopeSender);
+      if (suppressOutbound(parsedEmail.headers)) emailDoc.outboundSuppressed = true;
+    }
 
     // Store the raw RFC822 source (for .eml download) unless it is too large
     // to fit comfortably inside a MongoDB document. Storing it per email up to

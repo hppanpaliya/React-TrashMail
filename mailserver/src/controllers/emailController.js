@@ -8,6 +8,7 @@ const { escapeRegex } = require("../utils/regex");
 const { attachmentsRoot } = require("../config/paths");
 const { sanitizeEmailHTML } = require("../utils/sanitizer");
 const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
+const { replyRecipient, replyToMessage } = require("../services/mailboxReply");
 const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
@@ -280,12 +281,40 @@ const emailController = {
       const email = emails[0];
       email.html = sanitizeEmailHTML(email.htmlOriginal || email.html);
       email.labels = await messageLabels.getLabels(req.user.id, email_id);
+      if (req.mailboxRole === "owner") {
+        email.replyRecipient = replyRecipient(emailId, email);
+        email.replyStatus = email.replyAttempt?.status ?? null;
+      }
+      delete email.replyAttempt;
+      delete email.smtpEnvelopeSender;
+      delete email.outboundSuppressed;
 
       return res.set("Cache-Control", "private, no-store").json(emails);
     } catch (error) {
       console.error("Error retrieving emails:", error);
       return res.status(500).json({ message: "Internal server error" });
     }
+  },
+
+  sendReply: async (req, res) => {
+    if (req.mailboxRole !== "owner") return res.sendStatus(404);
+    const { emailId, email_id } = req.params;
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text || text.length > 4000 || text.includes("\0") || Object.keys(req.body).some((key) => key !== "text")) {
+      return res.status(400).json({ message: "Enter a plain-text reply of up to 4,000 characters." });
+    }
+    const result = await replyToMessage(emailId, new ObjectId(req.user.id), email_id, text);
+    if (result === "accepted") return res.sendStatus(204);
+    const errors = {
+      unconfigured: [503, "Replies are unavailable on this domain."],
+      unavailable: [404, "Message unavailable."],
+      ineligible: [400, "This message has no eligible original sender."],
+      attempted: [409, "A reply has already been attempted for this message."],
+      limited: [429, "Reply limit reached. Try again later."],
+      failed: [502, "The relay did not confirm the reply."],
+    };
+    const [status, message] = errors[result];
+    return res.status(status).json({ message });
   },
 
   getRawEmail: async (req, res) => {

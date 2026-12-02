@@ -44,6 +44,8 @@ router.get("/email/:emailId/:email_id/raw", emailAccessLimit, validateEmailId, v
 
 router.get("/email/:emailId/:email_id", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, read, emailController.getEmail);
 
+router.post("/email/:emailId/:email_id/reply", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, own, emailController.sendReply);
+
 router.post("/email/:emailId/:email_id/labels", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, read, updateLabels);
 router.delete("/email/:emailId/:email_id/labels", emailAccessLimit, validateEmailId, validateMongoId, handleValidationErrors, read, updateLabels);
 

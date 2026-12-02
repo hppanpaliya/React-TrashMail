@@ -1,3 +1,4 @@
+import ReplyToSender from "../../common/ReplyToSender";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -248,6 +249,10 @@ const InboxEmail = () => {
                 <IconButton label="Download raw email (.eml)" size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
+                {mailboxRole === "owner" && emailData.replyRecipient && (
+                  <ReplyToSender key={messageUrl} messageUrl={messageUrl} recipient={emailData.replyRecipient}
+                    onResult={(status) => setEmailData((current) => current?._id === email_id ? { ...current, replyRecipient: null, replyStatus: status } : current)} />
+                )}
                 {mailboxRole !== "reader" && <Button aria-label="Delete" variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Delete</span>
@@ -255,6 +260,12 @@ const InboxEmail = () => {
                 </>}
               </div>
             </motion.div>
+
+            {emailData.replyStatus && (
+              <p role="status" className="text-sm text-muted">
+                {emailData.replyStatus === "accepted" ? "The relay accepted your reply." : "A reply was attempted. Relay acceptance is unconfirmed."}
+              </p>
+            )}
 
             {/* Headers (collapsible) */}
             {showHeaders && (

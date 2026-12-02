@@ -93,9 +93,11 @@ async function sendOutbound(relay, kind, ownerId, to, message, authorize) {
   activeSends++;
   try {
     const isVerification = kind === "verify";
+    const ownerLimit = isVerification ? 3 : kind === "reply" ? 20 : 50;
+    const recipientLimit = isVerification ? 2 : kind === "reply" ? 5 : 100;
     if (
-      !(await reserve(`${kind}:owner:${ownerId}`, isVerification ? HOUR : DAY, isVerification ? 3 : 50)) ||
-      !(await reserve(`${kind}:recipient:${digest(to.toLowerCase())}`, isVerification ? HOUR : DAY, isVerification ? 2 : 100)) ||
+      !(await reserve(`${kind}:owner:${ownerId}`, isVerification ? HOUR : DAY, ownerLimit)) ||
+      !(await reserve(`${kind}:recipient:${digest(to.toLowerCase())}`, isVerification ? HOUR : DAY, recipientLimit)) ||
       !(await reserve("global", DAY, 500))
     )
       return "limited";
