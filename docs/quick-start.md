@@ -87,3 +87,9 @@ Your test inbox holds up to ten messages for seven days per message. It has no S
 ### Sync your theme
 
 In **Settings → Appearance**, choose **System**, **Light**, or **Dark**. The default follows each device's system preference, and your signed-in choice is saved to your account. Theme changes while signed out are stored in your current browser.
+
+## Interface language
+
+Choose **Language** on the sign-in page or in Settings. English and Spanish cover sign-in and sign-up, primary navigation, address creation, the main inbox and reader controls, and selected Settings controls. The choice is saved on this device. The app uses the browser language on your first visit and falls back to English when a language or string is unavailable.
+
+The browser smoke check covers the keyboard skip link, focus when opening a message, right-to-left positioning of the desktop navigation, and reader reflow at a 640-pixel viewport with doubled text size. After building the React app and installing Chromium with Playwright, run `node scripts/locale-smoke.cjs` from the repository root.

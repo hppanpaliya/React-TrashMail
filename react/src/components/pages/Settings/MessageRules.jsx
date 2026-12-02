@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import api, { isCanceled } from "../../../api";
 import Button from "../../ui/Button";
@@ -8,6 +9,7 @@ const applicationPath = `${path}/application`;
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
 
 export default function MessageRules() {
+  const { t } = useLocale();
   const [rules, setRules] = useState(null);
   const [preview, setPreview] = useState(null);
   const [application, setApplication] = useState(null);
@@ -107,20 +109,20 @@ export default function MessageRules() {
 
   return (
     <section className="mt-8 grid gap-4" aria-labelledby="message-rules-heading">
-      <h2 id="message-rules-heading" className="text-xl font-semibold text-ink">Message rules</h2>
+      <h2 id="message-rules-heading" className="text-xl font-semibold text-ink">{t("Message rules")}</h2>
       <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
         <p className="text-sm text-muted">Automatically add a private label to new messages in one inbox. Enter sender text, subject text, or both. When you fill in both fields, both must match. Matching ignores case.</p>
         <form className="mt-4" onSubmit={submitRule} onChange={() => setPreview(null)}>
           <fieldset className="grid min-w-0 gap-3" disabled={busy || !rules}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Inbox address" type="email" name="emailId" maxLength={254} required />
-              <Input label="Label to add" name="label" maxLength={40} required />
-              <Input label="Sender contains" name="sender" maxLength={120} />
-              <Input label="Subject contains" name="subject" maxLength={120} />
+              <Input label={t("Inbox address")} type="email" name="emailId" maxLength={254} required />
+              <Input label={t("Label to add")} name="label" maxLength={40} required />
+              <Input label={t("Sender contains")} name="sender" maxLength={120} />
+              <Input label={t("Subject contains")} name="subject" maxLength={120} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" value="preview" className="min-h-11">Test rule</Button>
-              <Button type="submit" value="save" variant="primary" className="min-h-11">Save and enable</Button>
+              <Button type="submit" value="preview" className="min-h-11">{t("Test rule")}</Button>
+              <Button type="submit" value="save" variant="primary" className="min-h-11">{t("Save and enable")}</Button>
             </div>
           </fieldset>
         </form>
@@ -144,14 +146,14 @@ export default function MessageRules() {
       </div>
       {rules && (
         <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
-          <h3 className="font-semibold text-ink">Saved rules</h3>
+          <h3 className="font-semibold text-ink">{t("Saved rules")}</h3>
           <p className="mt-1 text-sm text-muted">Apply a saved rule to matching messages among the latest 100 stored in its inbox.</p>
           {application && (
             <div className="mt-3 rounded-xl border border-hairline bg-raised p-3">
               <p className="text-sm text-muted [overflow-wrap:anywhere]">Undo or keep the bulk changes for “{application.label}” in {application.emailId} before applying another rule.</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(true)}>Undo bulk labeling</Button>
-                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(false)}>Keep changes</Button>
+                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(true)}>{t("Undo bulk labeling")}</Button>
+                <Button className="min-h-11" disabled={busy} onClick={() => finishApplication(false)}>{t("Keep changes")}</Button>
               </div>
             </div>
           )}
@@ -166,13 +168,13 @@ export default function MessageRules() {
                   {rule.subject && <p className="text-sm text-muted">Subject contains “{rule.subject}”</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button className="min-h-11" disabled={busy || Boolean(application)} onClick={() => apply(rule)} aria-label={`Apply ${rule.label} rule to recent mail for ${rule.emailId}`}>
+                  <Button className="min-h-11" disabled={busy || Boolean(application)} onClick={() => apply(rule)} aria-label={t("Apply {label} rule to recent mail for {address}", { label: rule.label, address: rule.emailId })}>
                     Apply to recent mail
                   </Button>
-                  <Button className="min-h-11" disabled={busy} onClick={() => toggle(rule)} aria-label={`${rule.enabled ? "Disable" : "Enable"} ${rule.label} rule for ${rule.emailId}`}>
-                    {rule.enabled ? "Disable" : "Enable"}
+                  <Button className="min-h-11" disabled={busy} onClick={() => toggle(rule)} aria-label={t(rule.enabled ? "Disable {label} rule for {address}" : "Enable {label} rule for {address}", { label: rule.label, address: rule.emailId })}>
+                    {t(rule.enabled ? "Disable" : "Enable")}
                   </Button>
-                  <Button className="min-h-11" variant="dangerOutline" disabled={busy} onClick={() => remove(rule)} aria-label={`Delete ${rule.label} rule for ${rule.emailId}`}>
+                  <Button className="min-h-11" variant="dangerOutline" disabled={busy} onClick={() => remove(rule)} aria-label={t("Delete {label} rule for {address}", { label: rule.label, address: rule.emailId })}>
                     Delete
                   </Button>
                 </div>

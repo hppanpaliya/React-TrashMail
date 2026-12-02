@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import api, { isCanceled } from "../../../api";
 import { useAuthMethodConfig } from "../../../hooks/useAuthMethodConfig";
@@ -7,6 +8,7 @@ import Input from "../../ui/Input";
 const path = "/api/auth/passkeys";
 
 function PasskeyManager() {
+  const { t } = useLocale();
   const [keys, setKeys] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -61,13 +63,13 @@ function PasskeyManager() {
 
   return (
     <section className="mt-8 grid gap-4" aria-labelledby="passkey-heading">
-      <h2 id="passkey-heading" className="text-xl font-semibold text-ink">Passkeys</h2>
+      <h2 id="passkey-heading" className="text-xl font-semibold text-ink">{t("Passkeys")}</h2>
       <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
         <p className="text-sm text-muted">Sign in with a device PIN, biometric verification, or security key. You can still sign in using your password.</p>
         {supported ? (
           <form onSubmit={enroll} className="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <Input label="Passkey name" name="name" placeholder="Work laptop" maxLength={60} required disabled={busy || !keys} />
-            <Button type="submit" variant="primary" disabled={busy || !keys}>Add passkey</Button>
+            <Input label={t("Passkey name")} name="name" placeholder="Work laptop" maxLength={60} required disabled={busy || !keys} />
+            <Button type="submit" variant="primary" disabled={busy || !keys}>{t("Add passkey")}</Button>
           </form>
         ) : <p className="mt-3 text-sm text-muted">Use a browser that supports passkeys to add one.</p>}
         {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
@@ -82,7 +84,7 @@ function PasskeyManager() {
                   <p className="text-sm font-medium text-ink">{key.name}</p>
                   <p className="text-xs text-muted">Added {new Date(key.createdAt).toLocaleDateString()}</p>
                 </div>
-                <Button className="min-h-11" variant="dangerOutline" aria-label={`Revoke ${key.name}`} disabled={busy} onClick={() => revoke(key)}>Revoke</Button>
+                <Button className="min-h-11" variant="dangerOutline" aria-label={t("Revoke {name}", { name: key.name })} disabled={busy} onClick={() => revoke(key)}>{t("Revoke")}</Button>
               </li>
             ))}
           </ul>

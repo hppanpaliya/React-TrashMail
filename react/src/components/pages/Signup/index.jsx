@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -8,6 +9,7 @@ import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
 
 const Signup = () => {
+  const { t } = useLocale();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -53,8 +55,8 @@ const Signup = () => {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-ink shadow-card">
             <UserPlus aria-hidden="true" className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold text-ink">Create Account</h1>
-          <p className="mt-1 text-[13px] text-muted">Join TrashMail with your invite code</p>
+          <h1 className="mt-4 text-xl font-semibold text-ink">{t("Create Account")}</h1>
+          <p className="mt-1 text-[13px] text-muted">{t("Join TrashMail with your invite code")}</p>
         </div>
 
         {error && (
@@ -66,24 +68,23 @@ const Signup = () => {
           >
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-[13px] text-danger">
               <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-              {error}
+              {t(error)}
             </div>
           </motion.div>
         )}
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
           <Input
-            label="Username"
+            label={t("Username")}
             id="username"
             name="username"
             autoComplete="username"
-            autoFocus
             required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
           />
           <Input
-            label="Password"
+            label={t("Password")}
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
@@ -92,13 +93,13 @@ const Signup = () => {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             trailing={
-              <IconButton label={showPassword ? "Hide password" : "Show password"} size="sm" onClick={() => setShowPassword((prev) => !prev)}>
+              <IconButton label={t(showPassword ? "Hide password" : "Show password")} size="sm" onClick={() => setShowPassword((prev) => !prev)}>
                 {showPassword ? <EyeOff /> : <Eye />}
               </IconButton>
             }
           />
           <Input
-            label="Invite Code"
+            label={t("Invite Code")}
             id="inviteCode"
             name="inviteCode"
             required
@@ -106,14 +107,14 @@ const Signup = () => {
             onChange={(event) => setInviteCode(event.target.value)}
           />
           <Button type="submit" variant="primary" size="lg" disabled={submitting} className="mt-1 w-full">
-            {submitting ? "Creating account…" : "Sign Up"}
+            {t(submitting ? "Creating account…" : "Sign Up")}
           </Button>
         </form>
 
         <p className="mt-5 text-center text-[13px] text-muted">
-          Already have an account?{" "}
+          {t("Already have an account?")}{" "}
           <Link to="/login" className="font-medium text-accent hover:underline focus-ring rounded">
-            Sign In
+            {t("Sign In")}
           </Link>
         </p>
       </motion.div>

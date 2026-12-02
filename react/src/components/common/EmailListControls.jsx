@@ -1,3 +1,4 @@
+import { useLocale } from "../../context/LocaleContext";
 import { Search, X } from "lucide-react";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
@@ -35,6 +36,7 @@ const EmailListControls = ({
   onApplyView,
   children,
 }) => {
+  const { t } = useLocale();
   const { user } = useAuth();
   const mailbox = inboxAddress ? ["inbox", inboxAddress.toLowerCase()] : ["all"];
   const storageKey = user?._id && onApplyView && `savedMailViews:${JSON.stringify([user._id, ...mailbox])}`;
@@ -45,8 +47,8 @@ const EmailListControls = ({
         <Input
           icon={Search}
           type="search"
-          placeholder="Search emails…"
-          aria-label="Search emails"
+          placeholder={t("Search emails…")}
+          aria-label={t("Search emails")}
           data-search-input
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -54,20 +56,20 @@ const EmailListControls = ({
         />
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] items-center gap-2 sm:flex">
           <Select
-            aria-label="Filter"
+            aria-label={t("Filter")}
             value={filterRead}
             onChange={(event) => onFilterChange(event.target.value)}
-            options={FILTER_OPTIONS}
+            options={FILTER_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
             className="min-w-0 sm:w-36"
           />
           <Select
-            aria-label="Sort by"
+            aria-label={t("Sort by")}
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value)}
-            options={sortOptions}
+            options={sortOptions.map((option) => ({ ...option, label: t(option.label) }))}
             className="min-w-0 sm:w-40"
           />
-          <IconButton label="Clear search and filters" onClick={onClear} className="border border-hairline">
+          <IconButton label={t("Clear search and filters")} onClick={onClear} className="border border-hairline">
             <X />
           </IconButton>
         </div>

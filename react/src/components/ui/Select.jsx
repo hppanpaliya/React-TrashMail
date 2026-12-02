@@ -19,7 +19,7 @@ const Select = forwardRef(({ label, options = [], className, selectClassName, id
           ref={ref}
           id={selectId}
           className={cx(
-            "h-10 w-full appearance-none rounded-xl border border-hairline bg-raised pl-3 pr-9 text-sm text-ink",
+            "h-10 w-full appearance-none rounded-xl border border-hairline bg-raised ps-3 pe-9 text-sm text-ink",
             "cursor-pointer transition-colors duration-150 focus-ring focus:border-accent/50",
             "[&>option]:bg-overlay [&>option]:text-ink",
             selectClassName
@@ -33,7 +33,7 @@ const Select = forwardRef(({ label, options = [], className, selectClassName, id
               </option>
             ))}
         </select>
-        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
       </div>
     </div>
   );

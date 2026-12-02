@@ -1,3 +1,4 @@
+import { useLocale } from "../../context/LocaleContext";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import IconButton from "./IconButton";
 import { cx } from "../../utils/cx";
@@ -16,22 +17,23 @@ export const pageWindow = (page, totalPages, span = 2) => {
 };
 
 const Pagination = ({ page, totalPages, onChange, className }) => {
+  const { t } = useLocale();
   if (totalPages <= 1) return null;
 
   return (
-    <nav aria-label="Pagination" className={cx("flex items-center justify-center gap-1", className)}>
-      <IconButton label="First page" size="sm" disabled={page === 1} onClick={() => onChange(1)}>
-        <ChevronsLeft />
+    <nav aria-label={t("Pagination")} className={cx("flex items-center justify-center gap-1", className)}>
+      <IconButton label={t("First page")} size="sm" disabled={page === 1} onClick={() => onChange(1)}>
+        <ChevronsLeft className="rtl:rotate-180" />
       </IconButton>
-      <IconButton label="Previous page" size="sm" disabled={page === 1} onClick={() => onChange(page - 1)}>
-        <ChevronLeft />
+      <IconButton label={t("Previous page")} size="sm" disabled={page === 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft className="rtl:rotate-180" />
       </IconButton>
 
       {pageWindow(page, totalPages).map((p) => (
         <button
           key={p}
           type="button"
-          aria-label={`Page ${p}`}
+          aria-label={t("Page {page}", { page: p })}
           aria-current={p === page ? "page" : undefined}
           onClick={() => onChange(p)}
           className={cx(
@@ -43,11 +45,11 @@ const Pagination = ({ page, totalPages, onChange, className }) => {
         </button>
       ))}
 
-      <IconButton label="Next page" size="sm" disabled={page === totalPages} onClick={() => onChange(page + 1)}>
-        <ChevronRight />
+      <IconButton label={t("Next page")} size="sm" disabled={page === totalPages} onClick={() => onChange(page + 1)}>
+        <ChevronRight className="rtl:rotate-180" />
       </IconButton>
-      <IconButton label="Last page" size="sm" disabled={page === totalPages} onClick={() => onChange(totalPages)}>
-        <ChevronsRight />
+      <IconButton label={t("Last page")} size="sm" disabled={page === totalPages} onClick={() => onChange(totalPages)}>
+        <ChevronsRight className="rtl:rotate-180" />
       </IconButton>
     </nav>
   );

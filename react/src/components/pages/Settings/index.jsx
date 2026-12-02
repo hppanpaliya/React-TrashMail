@@ -1,5 +1,7 @@
 import { useTheme } from "../../../context/ThemeContext";
 import Select from "../../ui/Select";
+
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
@@ -11,6 +13,7 @@ import Button from "../../ui/Button";
 import Input from "../../ui/Input";
 import EmlPreview from "./EmlPreview";
 import MessageRules from "./MessageRules";
+import LanguageSelect from "../../common/LanguageSelect";
 import Passkeys from "./Passkeys";
 import TeamSso from "./TeamSso";
 import ImapSettings from "./ImapSettings";
@@ -20,6 +23,7 @@ const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
 
 const IntegrationGrants = ({ token }) => {
+  const { t } = useLocale();
   const [grants, setGrants] = useState(null);
   const [listError, setListError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -79,13 +83,13 @@ const IntegrationGrants = ({ token }) => {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-4">
       <section className={cardClass} aria-labelledby="integration-key-heading">
-        <h3 id="integration-key-heading" className="font-semibold text-ink">Create an API key</h3>
+        <h3 id="integration-key-heading" className="font-semibold text-ink">{t("Create an API key")}</h3>
         <p className="mt-1 text-sm text-muted">Give a script read-only access to one inbox for 30 days.</p>
         <form className="mt-4 grid gap-3" onSubmit={createKey}>
-          <Input label="Inbox address" type="email" name="emailId" maxLength={254} placeholder="inbox@example.com" required />
-          <Input label="Key name" name="name" maxLength={80} placeholder="Build script" />
+          <Input label={t("Inbox address")} type="email" name="emailId" maxLength={254} placeholder="inbox@example.com" required />
+          <Input label={t("Key name")} name="name" maxLength={80} placeholder="Build script" />
           <Button type="submit" variant="primary" className="min-h-11 justify-self-start" disabled={Boolean(busy) || !grants}>
-            {busy === "create" ? "Creating…" : "Create read-only key"}
+            {t(busy === "create" ? "Creating…" : "Create read-only key")}
           </Button>
         </form>
         {actionError && <p className="mt-3 text-sm text-danger" role="alert">{actionError}</p>}
@@ -93,15 +97,15 @@ const IntegrationGrants = ({ token }) => {
           <div className="mt-4 rounded-xl border border-hairline bg-raised p-3">
             <p className="text-sm text-ink">Copy this key for {newKey.emailId}. It is only shown once.</p>
             <code className="mt-2 block break-all text-sm text-muted">{newKey.key}</code>
-            <Button className="mt-3 min-h-11" onClick={copyKey}><Copy aria-hidden="true" className="h-4 w-4" /> Copy API key</Button>
+            <Button className="mt-3 min-h-11" onClick={copyKey}><Copy aria-hidden="true" className="h-4 w-4" /> {t("Copy API key")}</Button>
           </div>
         )}
       </section>
       <section className={cardClass} aria-labelledby="integration-connections-heading">
-        <h3 id="integration-connections-heading" className="font-semibold text-ink">Connections</h3>
+        <h3 id="integration-connections-heading" className="font-semibold text-ink">{t("Connections")}</h3>
         {listError && <p className="mt-2 text-sm text-danger" role="alert">{listError}</p>}
-        {!grants && !listError && <p className="mt-2 text-sm text-muted" role="status">Loading connections…</p>}
-        {grants?.length === 0 && <p className="mt-2 text-sm text-muted">No active connections.</p>}
+        {!grants && !listError && <p className="mt-2 text-sm text-muted" role="status">{t("Loading connections…")}</p>}
+        {grants?.length === 0 && <p className="mt-2 text-sm text-muted">{t("No active connections.")}</p>}
         {grants?.length > 0 && (
           <ul className="mt-2 divide-y divide-hairline">
             {grants.map(({ id, kind, name, emailId, expiresAt }) => (
@@ -118,7 +122,7 @@ const IntegrationGrants = ({ token }) => {
                   disabled={Boolean(busy)}
                   onClick={() => revoke(id)}
                 >
-                  {busy === id ? "Revoking…" : "Revoke"}
+                  {t(busy === id ? "Revoking…" : "Revoke")}
                 </Button>
               </li>
             ))}
@@ -130,6 +134,7 @@ const IntegrationGrants = ({ token }) => {
 };
 
 export const SettingsSections = () => {
+  const { t } = useLocale();
   const { token, loading } = useAuth();
   const { theme, setTheme, saving: savingTheme, error: themeError } = useTheme();
   const [config, setConfig] = useState(null);
@@ -162,10 +167,12 @@ export const SettingsSections = () => {
           {themeError && <p className="mt-2 text-sm text-danger" role="alert">{themeError}</p>}
         </section>
       )}
+
+      <div className="mb-6"><LanguageSelect /></div>
       <section className="grid gap-4" aria-labelledby="integrations-heading">
-        <h2 id="integrations-heading" className="text-xl font-semibold text-ink">Integrations</h2>
+        <h2 id="integrations-heading" className="text-xl font-semibold text-ink">{t("Integrations")}</h2>
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-        {!config && !error && <p className="text-sm text-muted" role="status">Loading integration settings…</p>}
+        {!config && !error && <p className="text-sm text-muted" role="status">{t("Loading integration settings…")}</p>}
         {config && !config.mcpUrl && (
           <p className={`${cardClass} text-sm text-muted`}>This JSMails instance has disabled MCP and API access.</p>
         )}
@@ -177,7 +184,7 @@ export const SettingsSections = () => {
               <p className="mt-1 text-sm text-muted">Add this URL to an MCP client. Sign in when prompted and choose the inbox to share.</p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <code className="min-w-0 rounded-xl border border-hairline bg-raised px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]">{config.mcpUrl}</code>
-                <Button className="min-h-11" onClick={copyEndpoint}><Copy aria-hidden="true" className="h-4 w-4" /> Copy endpoint</Button>
+                <Button className="min-h-11" onClick={copyEndpoint}><Copy aria-hidden="true" className="h-4 w-4" /> {t("Copy endpoint")}</Button>
               </div>
             </section>
             {!loading && token && <IntegrationGrants key={token} token={token} />}
@@ -193,13 +200,14 @@ export const SettingsSections = () => {
 };
 
 const Settings = () => {
+  const { t } = useLocale();
   const { token } = useAuth();
   return (
     <div className={`mx-auto w-full max-w-6xl pt-4 sm:pt-10 ${token ? "" : "px-4 sm:px-6"}`}>
-      <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Settings</h1>
+      <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">{t("Settings")}</h1>
       {!token && (
         <p className="mt-2 text-sm text-muted">
-          <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">Sign in</Link> to manage connections and message rules, and preview test emails.
+          <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">{t("Sign in")}</Link>{" "}{t("to manage connections and message rules, and preview test emails.")}
         </p>
       )}
       <div className="mt-6"><SettingsSections /></div>

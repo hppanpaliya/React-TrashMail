@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { PrivateMailboxAccess } from "../../common/PrivateMailbox";
 import PushButton from "../../common/PushButton";
 import { useEffect, useRef, useState } from "react";
@@ -31,6 +32,7 @@ const ITEMS_PER_PAGE = 50;
 const MAX_EXPORT_SELECTION = 25;
 
 const EmailList = () => {
+  const { t } = useLocale();
   const { emailId } = useParams();
   const privateMailbox = isPrivateMailbox(emailId);
   const [access, setAccess] = useState(null);
@@ -274,36 +276,36 @@ const EmailList = () => {
       {/* Inbox header */}
       <div className="flex flex-wrap items-center gap-1">
         <h1 className="min-w-0 break-all font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
-          {emailId}
+          <bdi dir="ltr">{emailId}</bdi>
         </h1>
         {!demo && <div className="flex flex-wrap items-center gap-0.5">
-          <IconButton label="Copy address" size="sm" onClick={handleCopyAddress}>
+          <IconButton label={t("Copy address")} size="sm" onClick={handleCopyAddress}>
             <Copy />
           </IconButton>
-          <ShareButton label="Share address" size="sm" data={{ text: emailId }} />
-          <IconButton label="Show QR code" size="sm" onClick={() => setOpenQrDialog(true)}>
+          <ShareButton label={t("Share address")} size="sm" data={{ text: emailId }} />
+          <IconButton label={t("Show QR code")} size="sm" onClick={() => setOpenQrDialog(true)}>
             <QrCode />
           </IconButton>
           {canRead && <PushButton emailId={emailId} />}
           <RecentInboxesMenu current={emailId} />
-          {canManage && <IconButton label="Webhook settings" size="sm" onClick={() => setOpenWebhookDialog(true)}>
+          {canManage && <IconButton label={t("Webhook settings")} size="sm" onClick={() => setOpenWebhookDialog(true)}>
             <Webhook />
           </IconButton>}
-          {canManage && <IconButton label="Open watch view" size="sm" onClick={() => navigate(watchPath(emailId))}>
+          {canManage && <IconButton label={t("Open watch view")} size="sm" onClick={() => navigate(watchPath(emailId))}>
             <Watch />
           </IconButton>}
           {canManage && <InboxAccessButton key={emailId} emailId={emailId} />}
           {role === "owner" && <PrivateMailboxAccess key={emailId} address={emailId} />}
           <IconButton
-            label={exporting ? "Exporting inbox" : "Export inbox as mbox"}
-            title="Export latest 25 emails as mbox (up to 10 MiB)"
+            label={t(exporting ? "Exporting inbox" : "Export inbox as mbox")}
+            title={t("Export latest 25 emails as mbox (up to 10 MiB)")}
             size="sm"
             disabled={exporting || !canRead}
             onClick={() => void handleExport()}
           >
             <Download />
           </IconButton>
-          {canManage && <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
+          {canManage && <IconButton label={t("Delete all emails")} size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
           </IconButton>}
         </div>}
@@ -323,14 +325,16 @@ const EmailList = () => {
         sortBy={sortBy}
         onSortChange={setSortBy}
         onClear={handleClearFilters}
-        resultSummary={loading ? "Loading emails…" : `Showing ${emailData.length} of ${totalCount} emails (Page ${page} of ${totalPages})`}
+        resultSummary={loading ? t("Loading emails…") : t("Showing {count} of {total} emails (Page {page} of {pages})", {
+          count: emailData.length, total: totalCount, page, pages: totalPages,
+        })}
       >
         <form className="mt-2 flex max-w-sm items-center gap-2" onSubmit={(event) => {
           event.preventDefault();
           setLabelFilter(labelDraft.trim());
         }}>
-          <Input type="search" aria-label="Filter by label" placeholder="Filter by label…" maxLength={40} value={labelDraft} onChange={(event) => setLabelDraft(event.target.value)} className="min-w-0 flex-1" />
-          <Button type="submit" aria-label="Apply label filter">Apply</Button>
+          <Input type="search" aria-label={t("Filter by label")} placeholder={t("Filter by label…")} maxLength={40} value={labelDraft} onChange={(event) => setLabelDraft(event.target.value)} className="min-w-0 flex-1" />
+          <Button type="submit" aria-label={t("Apply label filter")}>{t("Apply")}</Button>
         </form>
       </EmailListControls>
 
@@ -344,10 +348,10 @@ const EmailList = () => {
 
       {error && !loading ? (
         <div className="glass mt-6 rounded-2xl p-8 text-center">
-          <p className="text-sm text-danger">{error}</p>
+          <p className="text-sm text-danger">{t(error)}</p>
         </div>
       ) : emailData.length > 0 && !loading ? (
-        <ul aria-label="Inbox messages" className="glass rounded-xl">
+        <ul aria-label={t("Inbox messages")} className="glass rounded-xl">
           {emailData.map((email) => (
             <SingleEmailItem
               key={email._id}
@@ -372,10 +376,10 @@ const EmailList = () => {
       <ConfirmModal
         open={openModal}
         setOpen={setOpenModal}
-        title="Delete Email"
-        body="Are you sure you want to delete this email?"
-        confirmText="Delete"
-        cancelText="Cancel"
+        title={t("Delete Email")}
+        body={t("Are you sure you want to delete this email?")}
+        confirmText={t("Delete")}
+        cancelText={t("Cancel")}
         onConfirm={() => {
           handleDeleteEmail(emailToDelete);
           setOpenModal(false);
@@ -386,10 +390,10 @@ const EmailList = () => {
       <ConfirmModal
         open={openDeleteAllModal}
         setOpen={setOpenDeleteAllModal}
-        title="Delete All Emails"
-        body={`Are you sure you want to delete all ${totalCount} emails in this inbox? This cannot be undone.`}
-        confirmText="Delete All"
-        cancelText="Cancel"
+        title={t("Delete All Emails")}
+        body={t("Are you sure you want to delete all {count} emails in this inbox? This cannot be undone.", { count: totalCount })}
+        confirmText={t("Delete All")}
+        cancelText={t("Cancel")}
         onConfirm={() => {
           handleDeleteAll();
           setOpenDeleteAllModal(false);

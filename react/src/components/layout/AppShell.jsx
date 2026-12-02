@@ -1,6 +1,8 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PenLine, Inbox, Mails, ShieldCheck, SunMedium, MoonStar, LogOut, Command, Settings } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useLocale } from "../../context/LocaleContext";
+import LanguageSelect from "../common/LanguageSelect";
 import { useTheme } from "../../context/ThemeContext";
 import IconButton from "../ui/IconButton";
 import { cx } from "../../utils/cx";
@@ -35,7 +37,7 @@ const useNav = () => {
     : [...NAV_ITEMS, { to: "/settings", label: "Settings", icon: Settings }];
 };
 
-const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/");
+const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/") || (pathname === "/" && to === "/generate");
 
 const RailNavItem = ({ to, label, icon: Icon, active }) => (
   <Link
@@ -52,18 +54,26 @@ const RailNavItem = ({ to, label, icon: Icon, active }) => (
 );
 
 const ThemeToggle = ({ size = "md" }) => {
+  const { t } = useLocale();
   const { darkMode, toggleDarkMode } = useTheme();
   return (
-    <IconButton label={darkMode ? "Switch to light mode" : "Switch to dark mode"} size={size} onClick={toggleDarkMode}>
+    <IconButton label={t(darkMode ? "Switch to light mode" : "Switch to dark mode")} size={size} onClick={toggleDarkMode}>
       {darkMode ? <SunMedium /> : <MoonStar />}
     </IconButton>
   );
 };
 
+const SkipLink = ({ label }) => (
+  <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-raised focus:px-4 focus:py-2 focus:text-ink focus-ring">
+    {label}
+  </a>
+);
+
 // App chrome: desktop nav rail + mobile sticky header and bottom tab bar.
 // Renders minimal chrome (wordmark + theme toggle) when signed out.
 const AppShell = ({ children, onOpenPalette }) => {
   const { token, logout } = useAuth();
+  const { t } = useLocale();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const nav = useNav();
@@ -80,11 +90,15 @@ const AppShell = ({ children, onOpenPalette }) => {
     return (
       <div className="min-h-dvh">
         <Backdrop />
-        <header className="flex h-14 items-center justify-between px-4 sm:px-6">
+        <SkipLink label={t("Skip to main content")} />
+        <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Wordmark />
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <LanguageSelect compact />
+            <ThemeToggle />
+          </div>
         </header>
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1}>{children}</main>
       </div>
     );
   }
@@ -92,15 +106,16 @@ const AppShell = ({ children, onOpenPalette }) => {
   return (
     <div className="min-h-dvh">
       <Backdrop />
+      <SkipLink label={t("Skip to main content")} />
 
       {/* Desktop nav rail */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-hairline bg-raised/60 backdrop-blur-xl md:flex">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-56 flex-col border-e border-hairline bg-raised/60 backdrop-blur-xl md:flex">
         <div className="px-5 pb-2 pt-5">
           <Wordmark />
         </div>
-        <nav aria-label="Primary" className="flex flex-1 flex-col gap-1 px-3 pt-4">
+        <nav aria-label={t("Primary")} className="flex flex-1 flex-col gap-1 px-3 pt-4">
           {nav.map((item) => (
-            <RailNavItem key={item.to} {...item} active={isActive(activePath, item.to)} />
+            <RailNavItem key={item.to} {...item} label={t(item.label)} active={isActive(activePath, item.to)} />
           ))}
         </nav>
         <div className="flex flex-col gap-1 px-3 pb-4">
@@ -111,15 +126,15 @@ const AppShell = ({ children, onOpenPalette }) => {
               className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors duration-150 hover:bg-raised hover:text-ink focus-ring cursor-pointer"
             >
               <Command aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
-              Commands
-              <kbd className="ml-auto rounded-md border border-hairline bg-raised px-1.5 py-0.5 font-mono text-[11px] text-faint">
+              {t("Commands")}
+              <kbd className="ms-auto rounded-md border border-hairline bg-raised px-1.5 py-0.5 font-mono text-[11px] text-faint">
                 {isMac ? "⌘K" : "Ctrl K"}
               </kbd>
             </button>
           )}
           <div className="flex items-center justify-between px-1 pt-1">
             <ThemeToggle />
-            <IconButton label="Sign out" onClick={handleLogout}>
+            <IconButton label={t("Sign out")} onClick={handleLogout}>
               <LogOut />
             </IconButton>
           </div>
@@ -131,14 +146,14 @@ const AppShell = ({ children, onOpenPalette }) => {
         <Wordmark className="text-xl" />
         <div className="flex items-center gap-1">
           <ThemeToggle size="sm" />
-          <IconButton label="Sign out" size="sm" onClick={handleLogout}>
+          <IconButton label={t("Sign out")} size="sm" onClick={handleLogout}>
             <LogOut />
           </IconButton>
         </div>
       </header>
 
       {/* Content column */}
-      <main className="pb-24 md:pb-12 md:pl-56">
+      <main id="main-content" tabIndex={-1} className="pb-24 md:pb-12 md:ps-56">
         <div
           className={cx(
             "mx-auto w-full px-4 pt-4 sm:px-6 md:pt-8",
@@ -151,7 +166,7 @@ const AppShell = ({ children, onOpenPalette }) => {
 
       {/* Mobile bottom tab bar */}
       <nav
-        aria-label="Primary"
+        aria-label={t("Primary")}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-base pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto flex max-w-md items-stretch justify-around">
@@ -168,7 +183,7 @@ const AppShell = ({ children, onOpenPalette }) => {
                 )}
               >
                 <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={active ? 2.4 : 2} />
-                {label}
+                {t(label)}
               </Link>
             );
           })}

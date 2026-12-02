@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -22,6 +23,7 @@ import { copyText } from "../../../utils/clipboard";
 import { getRecentInboxes } from "../../../utils/recentInboxes";
 
 const Generate = () => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const showSnackbar = useSnackbar();
   const reduceMotion = useReducedMotion();
@@ -62,11 +64,11 @@ const Generate = () => {
 
   const requireReady = () => {
     if (!hasDomains) {
-      showSnackbar("No mail domains are configured", "error");
+      showSnackbar(t("No mail domains are configured"), "error");
       return false;
     }
     if (!emailDetails.user) {
-      showSnackbar("Please enter a username", "warning");
+      showSnackbar(t("Please enter a username"), "warning");
       return false;
     }
     return true;
@@ -75,7 +77,7 @@ const Generate = () => {
   const copyToClipboard = async () => {
     if (!requireReady()) return;
     const ok = await copyText(fullEmail);
-    showSnackbar(ok ? "Copied!" : "Could not copy address", ok ? "success" : "error");
+    showSnackbar(t(ok ? "Copied!" : "Could not copy address"), ok ? "success" : "error");
   };
 
   const handleUserChange = (event) => {
@@ -86,7 +88,7 @@ const Generate = () => {
 
   const generateRandomEmail = () => {
     if (!hasDomains) {
-      showSnackbar("No mail domains are configured", "error");
+      showSnackbar(t("No mail domains are configured"), "error");
       return;
     }
     const user = randomUsername(10);
@@ -113,15 +115,15 @@ const Generate = () => {
   return (
     <div className="pt-4 sm:pt-10">
       <motion.div {...rise(0)}>
-        <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Create an address</h1>
-        <p className="mt-2 text-sm text-muted">Copy the address, use it where you need email, then open the inbox. You can edit the username or choose another domain.</p>
+        <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">{t("Create an address")}</h1>
+        <p className="mt-2 text-sm text-muted">{t("Copy the address, use it where you need email, then open the inbox. You can edit the username or choose another domain.")}</p>
       </motion.div>
 
       <motion.div {...rise(0.08)} className="glass mt-6 rounded-3xl p-5 shadow-card sm:p-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input
-            aria-label="Username"
-            placeholder="username"
+            aria-label={t("Username")}
+            placeholder={t("Username")} dir="ltr"
             value={emailDetails.user}
             onChange={handleUserChange}
             onKeyDown={(event) => {
@@ -134,14 +136,14 @@ const Generate = () => {
             @
           </span>
           <Select
-            aria-label="Domain"
+            aria-label={t("Domain")}
             value={domain}
             onChange={(event) => setEmailDetails((prev) => ({ ...prev, domain: event.target.value }))}
             options={domains.map((d) => ({ value: d, label: `@${d}` }))}
             className="sm:w-56"
             selectClassName="h-12 text-base"
           />
-          <IconButton label="Show QR code" onClick={handleShowQr} className="hidden border border-hairline sm:inline-flex h-12 w-12">
+          <IconButton label={t("Show QR code")} onClick={handleShowQr} className="hidden border border-hairline sm:inline-flex h-12 w-12">
             <QrCode />
           </IconButton>
         </div>
@@ -149,22 +151,22 @@ const Generate = () => {
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <Button variant="primary" size="lg" onClick={handleInboxRedirect} className="flex-1">
             <Inbox aria-hidden="true" className="h-4.5 w-4.5" />
-            Open inbox
+            {t("Open inbox")}
           </Button>
           <div className="flex flex-1 gap-2">
             <Button variant="outline" size="lg" onClick={generateRandomEmail} className="flex-1">
               <Shuffle aria-hidden="true" className="h-4.5 w-4.5" />
-              Random
+              {t("Random")}
             </Button>
             <Button variant="outline" size="lg" onClick={copyToClipboard} className="flex-1">
               <Copy aria-hidden="true" className="h-4.5 w-4.5" />
-              Copy
+              {t("Copy")}
             </Button>
-            <ShareButton label="Share address" data={{ text: fullEmail }} className="h-12 w-12 shrink-0 border border-hairline" disabled={!hasDomains || !emailDetails.user.trim()} />
+            <ShareButton label={t("Share address")} data={{ text: fullEmail }} className="h-12 w-12 shrink-0 border border-hairline" disabled={!hasDomains || !emailDetails.user.trim()} />
           </div>
           <Button variant="outline" size="lg" onClick={handleShowQr} className="sm:hidden">
             <QrCode aria-hidden="true" className="h-4.5 w-4.5" />
-            QR code
+            {t("QR code")}
           </Button>
         </div>
       </motion.div>
@@ -177,11 +179,11 @@ const Generate = () => {
         <motion.div {...rise(0.16)} className="mt-8">
           <h2 className="flex items-center gap-1.5 text-[13px] font-medium text-muted">
             <History aria-hidden="true" className="h-4 w-4" />
-            Recent inboxes
+            {t("Recent inboxes")}
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {recentInboxes.map((address) => (
-              <Chip key={address} onClick={() => navigate(inboxPath(address))} title={`Open ${address}`}>
+              <Chip key={address} onClick={() => navigate(inboxPath(address))} title={t("Open {address}", { address })}>
                 {address}
               </Chip>
             ))}

@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -10,6 +11,7 @@ import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
 
 const Login = () => {
+  const { t } = useLocale();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -55,8 +57,8 @@ const Login = () => {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-ink shadow-card">
             <LogIn aria-hidden="true" className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold text-ink">Welcome Back</h1>
-          <p className="mt-1 text-[13px] text-muted">Sign in to access your disposable emails</p>
+          <h1 className="mt-4 text-xl font-semibold text-ink">{t("Welcome Back")}</h1>
+          <p className="mt-1 text-[13px] text-muted">{t("Sign in to access your disposable emails")}</p>
         </div>
 
         {error && (
@@ -68,7 +70,7 @@ const Login = () => {
           >
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-[13px] text-danger">
               <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-              {error}
+              {t(error)}
             </div>
           </motion.div>
         )}
@@ -78,17 +80,16 @@ const Login = () => {
           void signIn(() => login(username, password));
         }} noValidate className="mt-6 flex flex-col gap-4">
           <Input
-            label="Username"
+            label={t("Username")}
             id="username"
             name="username"
             autoComplete="username"
-            autoFocus
             required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
           />
           <Input
-            label="Password"
+            label={t("Password")}
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
@@ -97,17 +98,17 @@ const Login = () => {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             trailing={
-              <IconButton label={showPassword ? "Hide password" : "Show password"} size="sm" onClick={() => setShowPassword((prev) => !prev)}>
+              <IconButton label={t(showPassword ? "Hide password" : "Show password")} size="sm" onClick={() => setShowPassword((prev) => !prev)}>
                 {showPassword ? <EyeOff /> : <Eye />}
               </IconButton>
             }
           />
           <Button type="submit" variant="primary" size="lg" disabled={submitting} className="mt-1 w-full">
-            {submitting ? "Signing in…" : "Sign In"}
+            {t(submitting ? "Signing in…" : "Sign In")}
           </Button>
         </form>
         {passkeyConfig?.enabled && window.PublicKeyCredential && (
-          <Button disabled={submitting} className="mt-3 w-full" onClick={() => signIn(loginWithPasskey)}>Sign in with a passkey</Button>
+          <Button disabled={submitting} className="mt-3 w-full" onClick={() => signIn(loginWithPasskey)}>{t("Sign in with a passkey")}</Button>
         )}
 
         {ssoConfig?.enabled && (
@@ -115,13 +116,13 @@ const Login = () => {
         )}
 
         <p className="mt-5 text-center text-[13px] text-muted">
-          Don&apos;t have an account?{" "}
+          {t("Don't have an account?")}{" "}
           <Link to="/signup" className="font-medium text-accent hover:underline focus-ring rounded">
-            Sign Up
+            {t("Sign Up")}
           </Link>
         </p>
         <p className="mt-2 text-center text-[13px]">
-          <a href="/demo/" className="rounded font-medium text-accent hover:underline focus-ring">Try the demo</a>
+          <a href="/demo/" className="rounded font-medium text-accent hover:underline focus-ring">{t("Try the demo")}</a>
         </p>
       </motion.div>
     </div>

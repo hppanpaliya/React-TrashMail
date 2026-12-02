@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import { useSnackbar } from "../../../context/SnackbarContext";
 import api from "../../../api";
@@ -8,6 +9,7 @@ import DomainSetup from "./DomainSetup";
 import { SettingsSections } from "../Settings";
 
 const SettingsTab = () => {
+  const { t } = useLocale();
   const showSnackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -53,7 +55,7 @@ const SettingsTab = () => {
   return (
     <div className="space-y-4">
       <section className="glass max-w-xl rounded-2xl p-5">
-        <h2 className="text-sm font-semibold text-ink">Email Retention</h2>
+        <h2 className="text-sm font-semibold text-ink">{t("Email Retention")}</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-muted">
           Emails older than this many days are deleted by the nightly cleanup job (along with their attachments).
         </p>
@@ -63,7 +65,7 @@ const SettingsTab = () => {
           <>
             <div className="mt-4 flex items-end gap-2">
               <Input
-                label="Retention (days)"
+                label={t("Retention (days)")}
                 type="number"
                 min={1}
                 max={3650}
@@ -72,7 +74,7 @@ const SettingsTab = () => {
                 className="w-40"
               />
               <Button variant="primary" disabled={!valid || saving} onClick={handleSave}>
-                {saving ? "Saving…" : "Save"}
+                {t(saving ? "Saving…" : "Save")}
               </Button>
             </div>
             {!valid && retention !== "" && <p className="mt-2 text-xs text-danger">Must be an integer between 1 and 3650.</p>}

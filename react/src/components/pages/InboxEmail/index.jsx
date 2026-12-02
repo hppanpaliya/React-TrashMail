@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import ReplyToSender from "../../common/ReplyToSender";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
@@ -46,6 +47,7 @@ function inspectEmailDocument(html, remote) {
 }
 
 const InboxEmail = () => {
+  const { t } = useLocale();
   const { emailId, email_id } = useParams();
   const { state } = useLocation();
   const backTo = state?.returnTo === "/all" ? "/all" : inboxPath(emailId);
@@ -166,47 +168,47 @@ const InboxEmail = () => {
     return Boolean(emailData?.html);
   });
   const from = emailData?.from;
-  const sender = from?.value?.[0]?.name || from?.value?.[0]?.address || from?.text?.trim() || "Unknown sender";
+  const sender = from?.value?.[0]?.name || from?.value?.[0]?.address || from?.text?.trim() || t("Unknown sender");
   const activeMode = availableModes.find((mode) => mode.value === viewMode)?.value ?? availableModes[0]?.value;
 
   return (
     <div className="pt-2">
       <Link to={backTo} onClick={handleBack} className="mb-3 inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-muted hover:text-ink focus-ring">
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-        {backLabel}
+        <ArrowLeft aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
+        {t(backLabel)}
       </Link>
       <div className="glass overflow-hidden rounded-2xl shadow-card">
         {loading ? (
           <EmailViewSkeleton />
         ) : error ? (
           <div className="p-8 text-center">
-            <p className="text-sm text-danger">{error}</p>
+            <p className="text-sm text-danger">{t(error)}</p>
           </div>
         ) : (
           <motion.div variants={containerVariants} initial="initial" animate="animate">
             <motion.div variants={childVariants} className="px-4 pt-4 sm:px-6 sm:pt-5">
               <h1 ref={headingRef} tabIndex={-1} className="break-words text-lg font-semibold leading-snug text-ink outline-none sm:text-xl">
-                {emailData?.subject || "No Subject"}
+                <bdi>{emailData?.subject || t("No Subject")}</bdi>
               </h1>
               <details className="mt-1 text-[13px] text-muted">
                 <summary className="min-h-11 cursor-pointer rounded-md py-3 leading-5 focus-ring">
-                  <span className="font-medium text-ink">{sender}</span>
+                  <span className="font-medium text-ink"><bdi>{sender}</bdi></span>
                   {emailData?.date && <span> · {formatRelativeTime(emailData.date)}</span>}
-                  <span className="ml-2 text-accent">Details</span>
+                  <span className="ms-2 text-accent">{t("Details")}</span>
                 </summary>
                 <dl className="mb-3 flex flex-col gap-1">
                 {from?.text && <div className="flex gap-2">
-                  <dt className="w-20 shrink-0 font-medium text-faint">From</dt>
-                  <dd className="min-w-0 break-all">{from.text}</dd>
+                  <dt className="w-20 shrink-0 font-medium text-faint">{t("From")}</dt>
+                  <dd className="min-w-0 break-all"><bdi>{from.text}</bdi></dd>
                 </div>}
                 <div className="flex gap-2">
-                  <dt className="w-20 shrink-0 font-medium text-faint">{toHeader ? "To" : "Delivered to"}</dt>
-                  <dd className="min-w-0 break-words">{toHeader || emailData?.emailId || emailId}</dd>
+                  <dt className="w-20 shrink-0 font-medium text-faint">{t(toHeader ? "To" : "Delivered to")}</dt>
+                  <dd className="min-w-0 break-words"><bdi>{toHeader || emailData?.emailId || emailId}</bdi></dd>
                 </div>
                 <div className="flex items-center gap-2">
-                  <dt className="w-20 shrink-0 font-medium text-faint">Date</dt>
+                  <dt className="w-20 shrink-0 font-medium text-faint">{t("Date")}</dt>
                   <dd className="tabular-nums flex min-w-0 flex-wrap items-center gap-2">
-                    {emailData?.date ? `${formatAbsoluteTime(emailData.date)} (${formatRelativeTime(emailData.date)})` : "No Date"}
+                    {emailData?.date ? `${formatAbsoluteTime(emailData.date)} (${formatRelativeTime(emailData.date)})` : t("No Date")}
                     <ExpiryChip date={emailData?.date} />
                   </dd>
                 </div>
@@ -220,7 +222,7 @@ const InboxEmail = () => {
               className="flex flex-wrap items-center justify-between gap-1 border-y border-hairline bg-raised px-2 py-1.5 sm:px-6"
             >
               {availableModes.length > 0 && (
-                <div role="group" aria-label="View mode" className="flex overflow-hidden rounded-lg border border-hairline">
+                <div role="group" aria-label={t("View mode")} className="flex overflow-hidden rounded-lg border border-hairline">
                   {availableModes.map((mode) => (
                     <button
                       key={mode.value}
@@ -233,16 +235,16 @@ const InboxEmail = () => {
                         mode.value === "original" && activeMode !== "original" && "text-warning"
                       )}
                     >
-                      {mode.label}
+                      {t(mode.label)}
                     </button>
                   ))}
                 </div>
               )}
 
-              <div className="ml-auto flex items-center">
+              <div className="ms-auto flex items-center">
                 {!demo && <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />}
                 <IconButton
-                  label={showHeaders ? "Hide email headers" : "Show email headers"}
+                  label={t(showHeaders ? "Hide email headers" : "Show email headers")}
                   size="sm"
                   tone={showHeaders ? "accent" : "default"}
                   onClick={() => setShowHeaders((prev) => !prev)}
@@ -250,16 +252,16 @@ const InboxEmail = () => {
                   <Info />
                 </IconButton>
                 {!demo && <>
-                <IconButton label="Download raw email (.eml)" size="sm" onClick={handleDownloadRaw}>
+                <IconButton label={t("Download raw email (.eml)")} size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
                 {mailboxRole === "owner" && emailData.replyRecipient && (
                   <ReplyToSender key={messageUrl} messageUrl={messageUrl} recipient={emailData.replyRecipient}
                     onResult={(status) => setEmailData((current) => current?._id === email_id ? { ...current, replyRecipient: null, replyStatus: status } : current)} />
                 )}
-                {mailboxRole !== "reader" && <Button aria-label="Delete" variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
+                {mailboxRole !== "reader" && <Button aria-label={t("Delete")} variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Delete</span>
+                  <span className="hidden sm:inline">{t("Delete")}</span>
                 </Button>}
                 </>}
               </div>
@@ -279,7 +281,7 @@ const InboxEmail = () => {
                 className="overflow-hidden border-b border-hairline bg-raised"
               >
                 <div className="max-h-52 overflow-auto px-4 py-3 sm:px-6">
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Email headers</h2>
+                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">{t("Email headers")}</h2>
                   {emailHeaders && emailHeaders.length > 0 ? (
                     emailHeaders.map((header, i) => {
                       const line = header.line || "";
@@ -292,7 +294,7 @@ const InboxEmail = () => {
                       );
                     })
                   ) : (
-                    <p className="text-xs text-muted">No Headers</p>
+                    <p className="text-xs text-muted">{t("No Headers")}</p>
                   )}
                 </div>
               </motion.div>
@@ -302,32 +304,32 @@ const InboxEmail = () => {
             <motion.div variants={childVariants} className="p-3 sm:p-6">
               {activeMode !== "html" ? (
                 <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-4 font-mono text-[13px] leading-relaxed text-ink">
-                  {(activeMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
+                  {(activeMode === "original" ? emailData?.htmlOriginal : emailData?.text) || t("No Message")}
                 </pre>
               ) : (
                 <>
                   <div className="mb-2 flex flex-wrap justify-between gap-2">
                     {hasRemoteImages && !demo && (
                       <Button variant="outline" size="sm" onClick={() => setLoadRemote((value) => !value)}>
-                        {loadRemote ? "Hide remote images" : "Show remote images"}
+                        {t(loadRemote ? "Hide remote images" : "Show remote images")}
                       </Button>
                     )}
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto"
+                      className="ms-auto"
                       aria-controls="email-content"
                       aria-expanded={expanded}
                       onClick={() => setExpanded((value) => !value)}
                     >
-                      {expanded ? "Reduce reader height" : "Expand reader"}
+                      {t(expanded ? "Reduce reader height" : "Expand reader")}
                     </Button>
                   </div>
                   <EmailImageDetails details={emailData.imageDetails} remoteBlocked={hasRemoteImages && !loadRemote} />
                   <div className="overflow-hidden rounded-xl bg-white p-2 text-black sm:p-4">
                     <iframe
                       id="email-content"
-                      title="Email content"
+                      title={t("Email content")}
                       className={cx(
                         "block w-full border-0",
                         expanded ? "h-[min(115dvh,80rem)]" : compact ? "h-44 sm:h-36" : "h-[clamp(16rem,62dvh,48rem)]"
@@ -346,7 +348,7 @@ const InboxEmail = () => {
               <motion.div variants={childVariants} className="border-t border-hairline px-4 py-4 sm:px-6">
                 <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-ink">
                   <Paperclip aria-hidden="true" className="h-4 w-4" />
-                  Attachments ({emailAttachments.length})
+                  {t("Attachments ({count})", { count: emailAttachments.length })}
                 </h2>
                 <div className="flex flex-wrap items-start gap-3">
                   {emailAttachments.map((attachment, i) => (
@@ -362,10 +364,10 @@ const InboxEmail = () => {
       <ConfirmModal
         open={openDeleteModal}
         setOpen={setOpenDeleteModal}
-        title="Delete Email"
-        body="Are you sure you want to delete this email?"
-        confirmText="Delete"
-        cancelText="Cancel"
+        title={t("Delete Email")}
+        body={t("Are you sure you want to delete this email?")}
+        confirmText={t("Delete")}
+        cancelText={t("Cancel")}
         onConfirm={() => {
           handleDeleteEmail();
           setOpenDeleteModal(false);

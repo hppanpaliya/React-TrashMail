@@ -1,3 +1,4 @@
+import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useRef, useState } from "react";
 import api, { isCanceled } from "../../../api";
 import { createEmailDocument, hasRemoteEmailImages } from "../../../utils/emailDocument";
@@ -20,6 +21,7 @@ export default function EmlPreview() {
   const [saved, setSaved] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [status, setStatus] = useState("");
+  const { t } = useLocale();
   const [preview, setPreview] = useState(null);
   const [format, setFormat] = useState("html");
   const [loading, setLoading] = useState(false);
@@ -119,17 +121,17 @@ export default function EmlPreview() {
   return (
     <section className="mt-8 grid gap-4" aria-labelledby="eml-preview-heading">
       <h2 id="eml-preview-heading" className="text-xl font-semibold text-ink">
-        Test tools
+        {t("Test tools")}
       </h2>
       <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
-        <h3 className="font-semibold text-ink">Preview an .eml file</h3>
+        <h3 className="font-semibold text-ink">{t("Preview an .eml file")}</h3>
         <p className="mt-1 text-sm text-muted">
           Upload a test message up to 1 MB to this JSMails instance for a temporary preview. JSMails blocks remote images. Save a preview to keep it
           in your test inbox for seven days.
         </p>
         <form className="mt-4 grid gap-3" onSubmit={previewFile} onReset={clearPreview}>
           <Input
-            label=".eml file"
+            label={t(".eml file")}
             type="file"
             name="message"
             accept=".eml,message/rfc822"
@@ -141,11 +143,11 @@ export default function EmlPreview() {
           />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" className="min-h-11" disabled={loading}>
-              Preview file
+              {t(loading ? "Reading file…" : "Preview file")}
             </Button>
             {(preview || error) && (
               <Button type="reset" className="min-h-11" disabled={loading}>
-                Clear file
+                {t("Clear file")}
               </Button>
             )}
           </div>

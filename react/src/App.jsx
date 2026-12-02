@@ -17,6 +17,7 @@ import CommandPalette from "./components/common/CommandPalette";
 import ShortcutsDialog from "./components/common/ShortcutsDialog";
 import Spinner from "./components/ui/Spinner";
 import useGlobalShortcuts from "./hooks/useGlobalShortcuts";
+import { LocaleProvider } from "./context/LocaleContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SnackbarProvider } from "./context/SnackbarContext";
@@ -202,11 +203,13 @@ const App = () => {
       <AuthProvider>
         <ConfigProvider>
           <ThemeProvider>
-            <SnackbarProvider>
-              <ErrorBoundary>
-                <AppContent />
-              </ErrorBoundary>
-            </SnackbarProvider>
+            <LocaleProvider>
+              <SnackbarProvider>
+                <ErrorBoundary>
+                  <AppContent />
+                </ErrorBoundary>
+              </SnackbarProvider>
+            </LocaleProvider>
           </ThemeProvider>
         </ConfigProvider>
       </AuthProvider>
