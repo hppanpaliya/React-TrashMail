@@ -63,3 +63,5 @@ To enable replies as well as forwarding, set `OUTBOUND_REPLIES_ENABLED=true`. Re
 On an eligible message, the owner can select **Reply**, review the recipient, and send a plain-text response. The destination is the message's single From address when it matches the original SMTP envelope sender. Automatic and list mail, messages with conflicting sender fields, and messages stored before reply metadata was recorded are ineligible. The API does not accept a replacement recipient or use the message's Reply-To header.
 
 One relay attempt is allowed per original message. An unconfirmed result may mean the relay accepted the reply before disconnecting. Replies are limited to 20 per account and five per destination per day and count against the instance-wide outbound limit.
+
+Mailbox owners can connect a mail client with a revocable app password when the operator enables [read-only IMAP](imap.md).

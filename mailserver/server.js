@@ -1,6 +1,7 @@
 const { connectMongoDB, closeMongoDB } = require("./src/db");
 const createApp = require("./src/app");
 const { startSMTPServer } = require("./src/services/smtpService");
+const { startIMAPServer } = require("./src/services/imapService");
 const { setupCronJobs } = require("./src/services/cronService");
 const config = require("./src/config");
 
@@ -28,6 +29,8 @@ async function startServer() {
   try {
     await connectMongoDB();
     setupCronJobs();
+    const imapServer = await startIMAPServer();
+    if (imapServer) console.log("IMAP over TLS listening on port", imapServer.address().port);
     const smtpServer = await startSMTPServer();
     const server = await startWebServer();
 
@@ -39,6 +42,10 @@ async function startServer() {
       const force = setTimeout(() => process.exit(1), 10000);
       force.unref();
       try {
+        if (imapServer) {
+          imapServer.closeSessions();
+          await new Promise((res) => imapServer.close(res));
+        }
         await new Promise((res) => server.close(res));
         if (smtpServer && typeof smtpServer.close === "function") {
           await new Promise((res) => smtpServer.close(res));

@@ -3,6 +3,8 @@ const { randomBytes } = require("node:crypto");
 const { ObjectId } = require("mongodb");
 const validator = require("validator");
 const { getDB } = require("../db");
+const config = require("../config");
+const { credentialStatus, createCredential, revokeCredential } = require("../services/imapAccessService");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { emailAccessLimit, canAccessEmailDomain } = require("../middleware/validationMiddleware");
 const { isRecipientAllowed } = require("../services/smtpService");
@@ -181,6 +183,26 @@ router.delete("/:emailId/forwarding", async (req, res) => {
   if (!result.matchedCount) return res.sendStatus(404);
   await auditService.logActivity(accountId(req), "FORWARDING_REVOKED", { emailId: req.mailbox });
   return res.sendStatus(204);
+});
+
+
+function requireImapOwner(req, res, next) {
+  if (!config.imapEnabled || req.mailboxRole !== "owner") return res.sendStatus(404);
+  next();
+}
+
+router.get("/:emailId/imap", requireImapOwner, async (req, res) => {
+  res.json(await credentialStatus(req.mailbox, req.user.id));
+});
+
+router.put("/:emailId/imap", requireImapOwner, async (req, res) => {
+  const credential = await createCredential(req.mailbox, req.user.id);
+  if (!credential) return res.sendStatus(404);
+  return res.status(201).json(credential);
+});
+
+router.delete("/:emailId/imap", requireImapOwner, async (req, res) => {
+  res.sendStatus(await revokeCredential(req.mailbox, req.user.id) ? 204 : 404);
 });
 
 module.exports = router;

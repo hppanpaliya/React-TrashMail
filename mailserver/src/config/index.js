@@ -75,6 +75,7 @@ const config = {
   smtpPort: parseIntEnv(process.env.SMTP_PORT, 25),
   mongoURL: process.env.MONGO_URI || "mongodb://localhost:27017",
   dbName: process.env.DB_NAME || "myemails",
+  imapEnabled: process.env.IMAP_ENABLED === "true",
   webPort: parseIntEnv(process.env.PORT, 4000),
   emailRetentionDays: parseIntEnv(process.env.EMAIL_RETENTION_DAYS, 30),
   jwtSecret,

@@ -11,6 +11,7 @@ import EmlPreview from "./EmlPreview";
 import MessageRules from "./MessageRules";
 import Passkeys from "./Passkeys";
 import TeamSso from "./TeamSso";
+import ImapSettings from "./ImapSettings";
 
 const grantsPath = "/api/integrations/grants";
 const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
@@ -156,6 +157,7 @@ export const SettingsSections = () => {
         {config && !config.mcpUrl && (
           <p className={`${cardClass} text-sm text-muted`}>This JSMails instance has disabled MCP and API access.</p>
         )}
+        {config?.imap && !loading && token && <ImapSettings key={token} server={config.imap} />}
         {config?.mcpUrl && (
           <>
             <section className={cardClass} aria-labelledby="mcp-heading">

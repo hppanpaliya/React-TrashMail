@@ -23,6 +23,7 @@
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.4.0",
+    "@rafters/mail-imap": "0.1.0",
     "@simplewebauthn/server": "14.1.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
@@ -48,6 +49,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "imapflow": "2.11.0",
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.3.0",
     "node-mocks-http": "^1.18.1",

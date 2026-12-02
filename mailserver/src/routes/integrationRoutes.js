@@ -13,6 +13,7 @@ const { authMiddleware } = require("../middleware/authMiddleware");
 const { canManageMailbox } = require("../services/privateMailboxService");
 const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
 const access = require("../services/integrationAccessService");
+const { publicImapSettings } = require("../services/imapService");
 const { escapeRegex } = require("../utils/regex");
 
 const ID = /^[a-f0-9]{24}$/i;
@@ -261,6 +262,8 @@ function readOrigin(value) {
 
 function attachIntegrationRoutes(app, limiter, allowedOrigins) {
   const origin = readOrigin(process.env.INTEGRATIONS_ORIGIN);
+  const imap = publicImapSettings();
+  const configResponse = (mcpUrl) => ({ mcpUrl, ...(imap ? { imap } : {}) });
   app.get("/integrations", (_req, res) => res.set("Cache-Control", "no-store").redirect("/settings"));
   app.get("/settings", (_req, res, next) => {
     res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
@@ -269,7 +272,7 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
   if (!origin) {
     app.all("/mcp", (_req, res) => res.status(404).json({ error: "MCP is disabled on this instance." }));
     app.get("/api/integrations/config", (_req, res) =>
-      res.set("Cache-Control", "no-store").json({ mcpUrl: null })
+      res.set("Cache-Control", "no-store").json(configResponse(null))
     );
     return;
   }
@@ -337,7 +340,7 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
 
   router.get("/integrations/ui.js", (_req, res) => res.sendFile(path.join(__dirname, "integrationUi.js")));
   router.use("/api/integrations", requireOrigin, uncached);
-  router.get("/api/integrations/config", (_req, res) => res.json({ mcpUrl: mcpResource.href }));
+  router.get("/api/integrations/config", (_req, res) => res.json(configResponse(mcpResource.href)));
   router.post("/api/integrations/consent/approve", session, checkInbox, async (req, res) => {
     const redirect = await access.finishConsent({
       consent: req.body.consent,

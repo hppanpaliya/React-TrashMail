@@ -1,10 +1,11 @@
 const { getDB } = require("../db");
-const { Binary, ObjectId } = require("mongodb");
+const { ObjectId } = require("mongodb");
 const fs = require("node:fs/promises");
 const path = require("path");
 const { finished } = require("node:stream/promises");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
+const { rawBytes } = require("../utils/rawMessage");
 const { attachmentsRoot } = require("../config/paths");
 const { sanitizeEmailHTML } = require("../utils/sanitizer");
 const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
@@ -15,15 +16,6 @@ const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
 const clampLimit = (value) => Math.min(Math.max(parseInt(value) || 50, 1), 100);
 const EXPORT_MAX_BYTES = 10 * 1024 * 1024;
 let activeExports = 0;
-
-function rawBytes(raw) {
-  if (Buffer.isBuffer(raw)) return raw;
-  if (raw instanceof Binary) {
-    const bytes = raw.value();
-    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  }
-  return null;
-}
 
 function mboxRecord(id, raw) {
   const [weekday, day, month, year, time] = id.getTimestamp().toUTCString().replace(",", "").split(" ");
