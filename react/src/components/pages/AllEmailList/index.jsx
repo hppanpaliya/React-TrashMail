@@ -24,7 +24,7 @@ const AllEmailList = () => {
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
 
-  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, linkProps } =
+  const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, applyView, linkProps } =
     useMailListState(loading, "/all");
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -178,6 +178,7 @@ const AllEmailList = () => {
       <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">All Mail</h1>
 
       <EmailListControls
+        onApplyView={applyView}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         filterRead={filterRead}

@@ -2,6 +2,8 @@ import { Search, X } from "lucide-react";
 import Input from "../ui/Input";
 import Select from "../ui/Select";
 import IconButton from "../ui/IconButton";
+import SavedMailViews from "./SavedMailViews";
+import { useAuth } from "../../context/AuthContext";
 
 export const DEFAULT_SORT_OPTIONS = [
   { value: "date-desc", label: "Newest first" },
@@ -29,7 +31,13 @@ const EmailListControls = ({
   onClear = () => {},
   sortOptions = DEFAULT_SORT_OPTIONS,
   resultSummary,
+  inboxAddress,
+  onApplyView,
 }) => {
+  const { user } = useAuth();
+  const mailbox = inboxAddress ? ["inbox", inboxAddress.toLowerCase()] : ["all"];
+  const storageKey = user?._id && onApplyView && `savedMailViews:${JSON.stringify([user._id, ...mailbox])}`;
+
   return (
     <div className="mb-4 mt-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -63,6 +71,17 @@ const EmailListControls = ({
           </IconButton>
         </div>
       </div>
+
+      {storageKey && (
+        <SavedMailViews
+          key={storageKey}
+          storageKey={storageKey}
+          currentView={{ searchTerm, filterRead, sortBy }}
+          filterOptions={FILTER_OPTIONS}
+          sortOptions={sortOptions}
+          onApply={onApplyView}
+        />
+      )}
 
       {resultSummary && (
         <p aria-live="polite" className="mt-2 tabular-nums text-xs text-faint">

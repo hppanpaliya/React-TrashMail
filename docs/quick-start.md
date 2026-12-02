@@ -10,6 +10,10 @@
 
 Addresses on an allowed catch-all domain can be viewed by other accounts authorized for that domain. Keep sensitive mail in a domain with suitable access restrictions.
 
+## Save a mailbox view
+
+Set the search, read filter and sort order, then open **Saved views (this device)**, enter a name and choose **Save view**. Select a saved name to apply those settings and return to page one, or choose **Remove** to delete the preset. Each inbox and the administrator’s **All Mail** have separate saved views for your account. The browser stores view names and search text on this device. Clearing site data removes those views.
+
 ## Self-host locally
 
 Use the Docker Compose configuration in the repository root. The session secret must persist across restarts. Store it in a protected environment or a local untracked .env file.

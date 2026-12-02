@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import useDebouncedValue from "./useDebouncedValue";
 
 const MAX_LIST_SNAPSHOTS = 30;
 
@@ -10,11 +9,24 @@ export default function useMailListState(loading, returnTo) {
   const { mailListHistory } = useAuth();
   const [restored] = useState(() => mailListHistory?.get(key));
   const [searchTerm, setSearchTerm] = useState(restored?.searchTerm ?? "");
-  const debouncedSearch = useDebouncedValue(searchTerm);
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
   const [filterRead, setFilterRead] = useState(restored?.filterRead ?? "all");
   const [sortBy, setSortBy] = useState(restored?.sortBy ?? "date-desc");
   const [page, setPage] = useState(restored?.page ?? 1);
   const pendingScroll = useRef(restored?.scrollTop);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 350);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const applyView = (view) => {
+    setSearchTerm(view.searchTerm);
+    setDebouncedSearch(view.searchTerm);
+    setFilterRead(view.filterRead);
+    setSortBy(view.sortBy);
+    setPage(1);
+  };
 
   useLayoutEffect(() => {
     if (loading || pendingScroll.current === undefined) return;
@@ -40,5 +52,5 @@ export default function useMailListState(loading, returnTo) {
     },
   };
 
-  return { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, linkProps };
+  return { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, applyView, linkProps };
 }
