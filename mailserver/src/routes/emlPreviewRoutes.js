@@ -3,7 +3,7 @@ const rateLimit = require("express-rate-limit");
 const { ObjectId } = require("mongodb");
 const { simpleParser } = require("mailparser");
 const { authMiddleware } = require("../middleware/authMiddleware");
-const { sanitizeEmailHTML } = require("../utils/sanitizer");
+const { renderEmailHTML } = require("../utils/sanitizer");
 const { sanitizeAttachmentFilename } = require("../utils/filename");
 const { saveTestMessage, listTestMessages, getTestMessage, deleteTestMessage } = require("../services/testInboxService");
 
@@ -24,7 +24,12 @@ function readUpload(req, res, next) {
 async function parseUpload(req, res, next) {
   if (!req.body?.length) return res.status(400).json({ error: "Choose a non-empty .eml file." });
   try {
-    const message = await simpleParser(req.body, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
+    const message = await simpleParser(req.body, {
+      skipHtmlToText: true, skipTextToHtml: true,
+      // A saved test copy retains attachment metadata; temporary previews can render inline image bytes.
+      skipImageLinks: req.route.path === "/test-inbox",
+      maxInlinedImagesSize: 1024 * 1024,
+    });
     const { subject, from, to, date, html, text, attachments } = message;
     if (!subject && !from && !to && !html && !text && !attachments.length) {
       return res.status(422).json({ error: "The .eml file did not contain a message." });
@@ -34,7 +39,7 @@ async function parseUpload(req, res, next) {
       from: from?.text?.slice(0, 1000),
       to: (Array.isArray(to) ? to.map((entry) => entry.text).join(", ") : to?.text)?.slice(0, 1000),
       date,
-      html: sanitizeEmailHTML(html),
+      ...renderEmailHTML(html),
       text,
       attachmentCount: attachments.length,
       attachmentNames: attachments.slice(0, 50).map(({ filename }) => sanitizeAttachmentFilename(filename)),

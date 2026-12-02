@@ -3,7 +3,9 @@ const { parse, serialize } = require('parse5');
 
 // The result is displayed in the email viewer's sandboxed iframe. Its CSP
 // controls network access so embedded styles can retain the sender's layout.
-const sanitizeEmailHTML = (html) => {
+const inlineImage = /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon);base64,/i;
+
+const sanitizeEmailHTML = (html, imageDetails) => {
   if (!html || typeof html !== 'string') {
     return '';
   }
@@ -36,17 +38,25 @@ const sanitizeEmailHTML = (html) => {
       img: (tagName, attribs) => {
         let src = attribs.src?.trim() || '';
         if (src.startsWith('//')) src = 'https:' + src;
-        if (!/^https?:\/\//i.test(src) &&
-            !/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon);base64,/i.test(src)) {
-          delete attribs.src;
-        } else {
-          attribs.src = src;
+        const remote = /^https?:\/\//i.test(src);
+        const inline = inlineImage.test(src);
+        if (imageDetails) {
+          if (remote) imageDetails.remote = true;
+          if (inline) imageDetails.inline++;
+          if (/^cid:/i.test(src)) imageDetails.unresolved++;
         }
+        if (remote || inline) attribs.src = src;
+        else delete attribs.src;
         return { tagName, attribs };
       },
     },
   });
 };
+
+function renderEmailHTML(html) {
+  const imageDetails = { remote: false, inline: 0, unresolved: 0 };
+  return { html: sanitizeEmailHTML(html, imageDetails), imageDetails };
+}
 
 // Text-to-HTML converter with basic formatting
 const textToHTML = (text) => {
@@ -67,5 +77,6 @@ const textToHTML = (text) => {
 
 module.exports = {
   sanitizeEmailHTML,
+  renderEmailHTML,
   textToHTML
 };

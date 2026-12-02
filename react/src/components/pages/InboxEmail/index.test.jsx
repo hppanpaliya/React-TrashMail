@@ -111,6 +111,24 @@ test("isolates email HTML and only allows remote images after opt-in", async () 
   expect(frame.getAttribute("srcdoc")).toContain("img-src data:;");
 });
 
+test("explains available and unresolved inline images without loading remote images", async () => {
+  const html = '<img src="https://images.example.test/private"><img src="data:image/png;base64,AA=="><img alt="Missing">';
+  api.get.mockResolvedValue({ data: [{ html, htmlOriginal: html, imageDetails: { remote: true, inline: 1, unresolved: 1 } }] });
+  renderMessage();
+
+  const frame = await screen.findByTitle("Email content");
+  await userEvent.click(screen.getByText("Image details"));
+  await waitFor(() => expect(screen.getByText("Remote images are blocked for privacy.")).toBeVisible());
+  expect(screen.getByText("Remote images are blocked for privacy.")).toBeVisible();
+  expect(screen.getByText("1 CID image reference could not be resolved.")).toBeVisible();
+  expect(screen.getByText("1 embedded image is available.")).toBeVisible();
+  expect(frame.getAttribute("srcdoc")).toContain("img-src data:;");
+  expect(api.get).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Show remote images" }));
+  expect(screen.queryByText("Remote images are blocked for privacy.")).not.toBeInTheDocument();
+  expect(screen.getByText("1 embedded image is available.")).toBeVisible();
+});
+
 test("starts a short message in a compact reader and lets the user expand it", async () => {
   api.get.mockResolvedValue({ data: [{ html: '<p>Sign-in requested</p><p>Enter code <b>123456</b> to continue.</p>' }] });
   renderMessage();
@@ -118,6 +136,7 @@ test("starts a short message in a compact reader and lets the user expand it", a
   const frame = await screen.findByTitle("Email content");
   const source = frame.getAttribute("srcdoc");
   expect(frame).toHaveClass("h-44");
+  expect(screen.queryByText("Image details")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Show remote images" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Expand reader", expanded: false }));
   expect(screen.getByRole("button", { name: "Reduce reader height", expanded: true })).toBeInTheDocument();

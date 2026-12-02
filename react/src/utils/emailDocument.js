@@ -1,3 +1,17 @@
+export function hasRemoteEmailImages(html) {
+  if (!/(?:\b(?:src|background)\s*=\s*["']|url\(\s*["']?)\s*(?:https?:)?\/\//i.test(html)) return false;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return [...template.content.querySelectorAll("img[src], [background], [style], style")].some(element => {
+    const remoteUrl = /^\s*(?:https?:)?\/\//i;
+    const remoteStyle = /url\(\s*["']?\s*(?:https?:)?\/\//i;
+    return remoteUrl.test(element.getAttribute("src")) ||
+      remoteUrl.test(element.getAttribute("background")) ||
+      remoteStyle.test(element.getAttribute("style")) ||
+      (element.localName === "style" && remoteStyle.test(element.textContent));
+  });
+}
+
 export function createEmailDocument(html, loadRemote = false) {
   const imageSources = loadRemote ? "data: https: http:" : "data:";
   return `<!doctype html>

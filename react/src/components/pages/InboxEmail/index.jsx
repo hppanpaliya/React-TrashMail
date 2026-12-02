@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Info, Download, Trash2, Paperclip } from "lucide-react";
 import ConfirmModal from "../../common/ConfirmModal";
 import AttachmentItem from "../../common/AttachmentItem";
+import EmailImageDetails from "../../common/EmailImageDetails";
 import EmailViewSkeleton from "../../common/EmailViewSkeleton";
 import ExpiryChip from "../../common/ExpiryChip";
 import MessageLabels from "../../common/MessageLabels";
@@ -16,7 +17,7 @@ import api from "../../../api";
 import { downloadBlob } from "../../../utils/download";
 import { formatAbsoluteTime, formatRelativeTime } from "../../../utils/time";
 import { cx } from "../../../utils/cx";
-import { createEmailDocument } from "../../../utils/emailDocument";
+import { createEmailDocument, hasRemoteEmailImages } from "../../../utils/emailDocument";
 import { inboxPath } from "../../../utils/routes";
 
 const VIEW_MODES = [
@@ -25,10 +26,10 @@ const VIEW_MODES = [
   { value: "original", label: "HTML source" },
 ];
 
-function inspectEmailDocument(html) {
+function inspectEmailDocument(html, remote) {
   if (!html) return { compact: false, hasRemoteImages: false };
 
-  const hasRemoteImages = /(?:\b(?:src|background)=["']|url\(\s*["']?)\s*(?:https?:)?\/\//i.test(html);
+  const hasRemoteImages = remote || hasRemoteEmailImages(html);
   // shortcut: estimate short messages from inert markup, expand the reader if a sender's layout needs more space
   if (html.length > 16000) return { compact: false, hasRemoteImages };
 
@@ -109,7 +110,10 @@ const InboxEmail = () => {
   const emailAttachments = emailData?.attachments || [];
   const emailHeaders = emailData?.headerLines;
   const toHeader = emailData?.to?.text?.trim();
-  const { compact, hasRemoteImages } = useMemo(() => inspectEmailDocument(emailData?.html), [emailData?.html]);
+  const { compact, hasRemoteImages } = useMemo(
+    () => inspectEmailDocument(emailData?.html, emailData?.imageDetails?.remote),
+    [emailData?.html, emailData?.imageDetails?.remote],
+  );
 
   const handleDeleteEmail = async () => {
     try {
@@ -319,6 +323,7 @@ const InboxEmail = () => {
                       {expanded ? "Reduce reader height" : "Expand reader"}
                     </Button>
                   </div>
+                  <EmailImageDetails details={emailData.imageDetails} remoteBlocked={hasRemoteImages && !loadRemote} />
                   <div className="overflow-hidden rounded-xl bg-white p-2 text-black sm:p-4">
                     <iframe
                       id="email-content"

@@ -1,0 +1,23 @@
+From: Fixture <sender@example.test>
+To: features@myserver.pw
+Subject: Three image sources
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="image-fixture"
+
+--image-fixture
+Content-Type: text/html; charset=UTF-8
+
+<table><tr><td>
+<img src="cid:logo@example.test" alt="Local logo">
+<img src="cid:missing@example.test" alt="Missing banner">
+<img src="https://tracking.example.test/private-id" alt="Remote badge">
+</td></tr></table>
+
+--image-fixture
+Content-Type: image/png
+Content-Disposition: inline; filename="logo.png"
+Content-ID: <logo@example.test>
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aAnsAAAAASUVORK5CYII=
+--image-fixture--

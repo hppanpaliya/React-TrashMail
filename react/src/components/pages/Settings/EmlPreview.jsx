@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import api, { isCanceled } from "../../../api";
-import { createEmailDocument } from "../../../utils/emailDocument";
+import { createEmailDocument, hasRemoteEmailImages } from "../../../utils/emailDocument";
 import { formatAbsoluteTime } from "../../../utils/time";
 import Button from "../../ui/Button";
+import EmailImageDetails from "../../common/EmailImageDetails";
 import Input from "../../ui/Input";
 import Select from "../../ui/Select";
 
@@ -202,15 +203,18 @@ export default function EmlPreview() {
               <Select label="Preview format" options={formats} value={format} onChange={(event) => setFormat(event.target.value)} className="w-fit" />
             )}
             {format === "html" ? (
-              <div className="overflow-hidden rounded-xl bg-white p-2 text-black">
-                <iframe
-                  title="Test email content"
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  className="block h-[clamp(14rem,56dvh,36rem)] w-full border-0"
-                  srcDoc={createEmailDocument(preview.html)}
-                />
-              </div>
+              <>
+                <EmailImageDetails details={preview.imageDetails} remoteBlocked={preview.imageDetails?.remote || hasRemoteEmailImages(preview.html)} />
+                <div className="overflow-hidden rounded-xl bg-white p-2 text-black">
+                  <iframe
+                    title="Test email content"
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    className="block h-[clamp(14rem,56dvh,36rem)] w-full border-0"
+                    srcDoc={createEmailDocument(preview.html)}
+                  />
+                </div>
+              </>
             ) : (
               <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-3 text-sm text-ink">
                 {preview.text || "No message body"}

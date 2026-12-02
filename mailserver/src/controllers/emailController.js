@@ -7,7 +7,7 @@ const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 const { rawBytes } = require("../utils/rawMessage");
 const { attachmentsRoot } = require("../config/paths");
-const { sanitizeEmailHTML } = require("../utils/sanitizer");
+const { renderEmailHTML } = require("../utils/sanitizer");
 const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
 const { replyRecipient, replyToMessage } = require("../services/mailboxReply");
 const messageLabels = require("../services/messageLabelService");
@@ -272,7 +272,7 @@ const emailController = {
 
       // Rebuild the display HTML for messages saved with an older sanitizer.
       const email = emails[0];
-      email.html = sanitizeEmailHTML(email.htmlOriginal || email.html);
+      Object.assign(email, renderEmailHTML(email.htmlOriginal || email.html));
       email.labels = await messageLabels.getLabels(req.user.id, email_id);
       if (req.mailboxRole === "owner") {
         email.replyRecipient = replyRecipient(emailId, email);

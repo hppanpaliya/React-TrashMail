@@ -5,7 +5,7 @@
 1. Sign in with your existing account, or use an administrator’s invite to sign up.
 2. On **Create an address**, copy the suggested address or edit the username and select an allowed domain.
 3. Send a test message to that address from a mailbox you control. Choose **Open inbox**. New mail appears while the page is open.
-4. Select a message. Use HTML or Text where available. External images load after consent. Check the attachments below the message, or download the original .eml where available.
+4. Select a message. Use HTML or Text where available. External images load after consent. Open **Image details** when shown to see blocked remote images, available embedded images, and unresolved image references. Check the attachments below the message, or download the original .eml where available.
 5. Use the inbox header for the QR code, Watch access, feeds, notifications and webhook settings when available. System-wide **All Mail** requires an administrator account.
 
 Addresses on an allowed catch-all domain can be viewed by other accounts authorized for that domain. Keep sensitive mail in a domain with suitable access restrictions.

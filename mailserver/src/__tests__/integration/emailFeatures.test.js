@@ -87,6 +87,31 @@ describe("POST /api/eml-preview", () => {
     await preview("x".repeat(1024 * 1024 + 1)).expect(413);
   });
 
+  test("distinguishes embedded, unresolved and remote images in preview and delivery", async () => {
+    const fixture = fs.readFileSync(path.join(__dirname, "../fixtures/image-diagnostics.eml"));
+    const { body: sample } = await preview(fixture).expect(200);
+    const details = { remote: true, inline: 1, unresolved: 1 };
+    expect(sample.imageDetails).toEqual(details);
+    expect(sample.html).toContain("data:image/png;base64,");
+    expect(sample.html).not.toContain("cid:missing");
+    expect(JSON.stringify(sample.imageDetails)).not.toMatch(/tracking|example|missing/);
+
+    await handleIncomingEmail(Readable.from([fixture]), { envelope: { rcptTo: [{ address: INBOX }] } });
+    const row = await getDB().collection("emails").findOne({ emailId: INBOX, subject: "Three image sources" });
+    try {
+      const { body: [delivered] } = await request(app).get(`/api/email/${INBOX}/${row._id}`).set("x-auth-token", authToken).expect(200);
+      expect(delivered.imageDetails).toEqual(details);
+      expect(delivered.html).toBe(sample.html);
+      expect(delivered.htmlOriginal).toContain("cid:missing@example.test");
+      expect(delivered.htmlOriginal).toBe(row.htmlOriginal);
+    } finally {
+      await getDB().collection("emails").deleteOne({ _id: row._id });
+      for (const attachment of row.attachments ?? []) {
+        fs.rmSync(path.join(attachmentsRoot, attachment.directory), { recursive: true, force: true });
+      }
+    }
+  });
+
   test("parses plain and HTML parts without inserting a message", async () => {
     const emails = getDB().collection("emails");
     const count = await emails.countDocuments();
