@@ -1,6 +1,6 @@
 # JSMails browser demo
 
-The read-only demo at `/demo/` includes a populated sample inbox, an empty inbox, a formatted receipt with HTML and text views, a plain-text message, and a downloadable sample attachment. The inbox and message reader use the same React components as JSMails. Search, filters, and sorting run on the sample data in the browser.
+The [public read-only demo](https://jsmails.com/demo/) includes a populated sample inbox, an empty inbox, a formatted receipt with HTML and text views, a plain-text message, and a downloadable sample attachment. The inbox and message reader use the same React components as JSMails. Search, filters, and sorting run on the sample data in the browser.
 
 ## Preview and host
 
