@@ -4,6 +4,8 @@ On **Create an address**, choose a mail domain and select **Create private mailb
 
 Open your mailbox and select **Manage readers** to add an existing account by username or remove a reader. Readers need access to the mailbox's domain. A mailbox supports up to 20 readers. Owners can view, download and delete mail, manage readers, and configure Watch, RSS, webhooks and API or MCP connections. Readers can view and download messages, attachments, and mailbox exports. Reading a message as a reader leaves the shared read status unchanged. Personal labels and browser notifications follow the signed-in account's access.
 
+Disabling, deleting, or removing domain access from the owner suspends delivery and access for the mailbox.
+
 The mailbox is excluded from the application's administrator mail lists, audit views, and live mail events. An administrator can read a private mailbox if they own it or are added as a reader. Operators with database, file, or mail server access can still access stored mail. Share the address with senders, and share owner-created RSS feeds, pairing codes, webhook destinations, and integration credentials only with the people and systems you intend to authorize.
 
 ## Expiration

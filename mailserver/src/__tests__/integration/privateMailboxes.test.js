@@ -1,4 +1,6 @@
 const fs = require("node:fs/promises");
+const { once } = require("node:events");
+const nodemailer = require("nodemailer");
 const { createServer } = require("node:http");
 const path = require("node:path");
 const { Readable } = require("node:stream");
@@ -9,6 +11,7 @@ const createApp = require("../../app");
 const config = require("../../config");
 const { attachmentsRoot } = require("../../config/paths");
 const { getDB, connectMongoDB, closeMongoDB } = require("../../db");
+const { startSMTPServer } = require("../../services/smtpService");
 const sseService = require("../../services/sseService");
 const { handleIncomingEmail } = require("../../services/emailService");
 const { deleteEmailAndAttachments, getOldEmails } = require("../../controllers/emailController");
@@ -215,5 +218,38 @@ test("an already connected reader stops receiving events after removal", async (
   } finally {
     controller.abort();
     await new Promise((resolve) => http.close(resolve));
+  }
+});
+
+test("suspends reader access and SMTP delivery when an owner is disabled or removed", async () => {
+  const users = getDB().collection("users");
+  const { insertedId: retiringOwner } = await users.insertOne({ username: "retiringowner" });
+  const { body: mailbox } = await auth(send().post(base), retiringOwner).send({ domain }).expect(201);
+  const encoded = encodeURIComponent(mailbox.address);
+  const inbox = `/api/emails-list/${encoded}`;
+  await auth(send().put(`${base}/${encoded}/readers`), retiringOwner)
+    .send({ username: "mailreader" })
+    .expect(204);
+  await auth(send().get(inbox), reader).expect(200);
+
+  config.smtpPort = 0;
+  const smtp = await startSMTPServer();
+  if (!smtp.server.listening) await once(smtp.server, "listening");
+  const relay = nodemailer.createTransport({ host: "127.0.0.1", port: smtp.server.address().port, ignoreTLS: true });
+  const sendMail = () => relay.sendMail({ from: "sender@sender.example", to: mailbox.address, text: "Local delivery" });
+  try {
+    await expect(sendMail()).resolves.toMatchObject({ accepted: [mailbox.address] });
+    await users.updateOne({ _id: retiringOwner }, { $set: { disabled: true } });
+    await auth(send().get(inbox), reader).expect(404);
+    await auth(send().get(base), reader).expect(({ body }) => {
+      expect(body.map(({ address }) => address)).not.toContain(mailbox.address);
+    });
+    await expect(sendMail()).rejects.toMatchObject({ responseCode: 550 });
+    await users.deleteOne({ _id: retiringOwner });
+    await auth(send().get(inbox), reader).expect(404);
+    await expect(sendMail()).rejects.toMatchObject({ responseCode: 550 });
+  } finally {
+    relay.close();
+    await new Promise((resolve) => smtp.close(resolve));
   }
 });

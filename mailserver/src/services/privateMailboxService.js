@@ -8,8 +8,15 @@ const publicMail = () => ({ emailId: { $not: PRIVATE_ADDRESS } });
 const mailboxes = () => getDB().collection("privateMailboxes");
 const activeMailbox = () => ({ $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] });
 
-function liveMailbox(emailId, signal) {
-  return mailboxes().findOne({ _id: emailId.toLowerCase(), ...activeMailbox() }, { signal });
+const canOwnMailbox = (emailId, owner) => Boolean(owner && !owner.disabled && canAccessEmailDomain(emailId, owner));
+
+async function liveMailbox(emailId, signal) {
+  const mailbox = await mailboxes().findOne({ _id: emailId.toLowerCase(), ...activeMailbox() }, { signal });
+  if (!mailbox) return null;
+  const owner = await getDB()
+    .collection("users")
+    .findOne({ _id: mailbox.ownerId }, { projection: { disabled: 1, allowedDomains: 1 }, signal });
+  return canOwnMailbox(mailbox._id, owner) ? mailbox : null;
 }
 
 async function mailboxRole(emailId, user, signal) {
@@ -46,4 +53,14 @@ function requireMailboxAccess(required = "reader") {
   };
 }
 
-module.exports = { isPrivateMailbox, publicMail, mailboxes, activeMailbox, liveMailbox, mailboxRole, canManageMailbox, requireMailboxAccess };
+module.exports = {
+  isPrivateMailbox,
+  publicMail,
+  mailboxes,
+  activeMailbox,
+  canOwnMailbox,
+  liveMailbox,
+  mailboxRole,
+  canManageMailbox,
+  requireMailboxAccess,
+};

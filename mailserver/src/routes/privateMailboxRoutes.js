@@ -6,7 +6,7 @@ const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { emailAccessLimit, canAccessEmailDomain } = require("../middleware/validationMiddleware");
 const { isRecipientAllowed } = require("../services/smtpService");
-const { isPrivateMailbox, mailboxes, activeMailbox, requireMailboxAccess } = require("../services/privateMailboxService");
+const { isPrivateMailbox, mailboxes, activeMailbox, canOwnMailbox, requireMailboxAccess } = require("../services/privateMailboxService");
 
 const router = express.Router();
 const DAY = 86_400_000;
@@ -37,7 +37,16 @@ router.get("/", async (req, res) => {
       { projection: { ownerId: 1, expiresAt: 1 } }
     )
     .toArray();
-  res.json(rows.filter((row) => canAccessEmailDomain(row._id, req.user)).map((row) => summary(row, viewer)));
+  const owners = await getDB()
+    .collection("users")
+    .find({ _id: { $in: rows.map((row) => row.ownerId) } }, { projection: { disabled: 1, allowedDomains: 1 } })
+    .toArray();
+  const ownerById = new Map(owners.map((owner) => [String(owner._id), owner]));
+  res.json(
+    rows
+      .filter((row) => canAccessEmailDomain(row._id, req.user) && canOwnMailbox(row._id, ownerById.get(String(row.ownerId))))
+      .map((row) => summary(row, viewer))
+  );
 });
 
 router.post("/", async (req, res) => {

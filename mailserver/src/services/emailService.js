@@ -168,7 +168,7 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     const rawHash = rawBuffer ? crypto.createHash("sha256").update(rawBuffer).digest("hex") : "";
     emailDoc.dedupeKey = `${parsedEmail.messageId || ""}:${rawHash}:${toAddress}`;
 
-    if (mailbox?.expiresAt && mailbox.expiresAt <= new Date()) {
+    if (privateMailbox && !await liveMailbox(toAddress)) {
       await cleanupAttachments();
       return;
     }
