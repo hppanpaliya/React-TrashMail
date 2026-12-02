@@ -29,6 +29,7 @@ function createEmailDocument(html, loadRemote) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
       body { margin: 0; overflow-wrap: anywhere; }
+      table { max-width: 100vw; }
       img { max-width: 100%; object-fit: contain; }
     </style>
     ${html}`;
@@ -235,30 +236,28 @@ const InboxEmail = () => {
             )}
 
             {/* Email content */}
-            <motion.div variants={childVariants} className="min-h-52 p-4 sm:p-6">
+            <motion.div variants={childVariants} className="min-h-52 p-3 sm:p-6">
               {viewMode !== "html" || !emailData?.html ? (
                 <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-4 font-mono text-[13px] leading-relaxed text-ink">
                   {(viewMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
                 </pre>
               ) : (
-                <div className="rounded-xl bg-white p-3 text-black sm:p-4">
+                <>
                   {!loadRemote && (
-                    <button
-                      type="button"
-                      onClick={() => setLoadRemote(true)}
-                      className="mb-2 rounded-md bg-raised px-3 py-1 text-xs text-muted hover:text-ink"
-                    >
+                    <Button variant="outline" size="sm" className="mb-2" onClick={() => setLoadRemote(true)}>
                       Show remote images
-                    </button>
+                    </Button>
                   )}
-                  <iframe
-                    title="Email content"
-                    className="block h-[clamp(24rem,70dvh,56rem)] w-full border-0"
-                    sandbox="allow-popups allow-popups-to-escape-sandbox"
-                    referrerPolicy="no-referrer"
-                    srcDoc={createEmailDocument(emailData.html, loadRemote)}
-                  />
-                </div>
+                  <div className="rounded-xl bg-white p-2 text-black sm:p-4">
+                    <iframe
+                      title="Email content"
+                      className="block h-[clamp(24rem,70dvh,56rem)] w-full border-0"
+                      sandbox="allow-popups allow-popups-to-escape-sandbox"
+                      referrerPolicy="no-referrer"
+                      srcDoc={createEmailDocument(emailData.html, loadRemote)}
+                    />
+                  </div>
+                </>
               )}
             </motion.div>
 

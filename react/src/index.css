@@ -16,7 +16,7 @@
   --tm-overlay: #ffffff;
   --tm-ink: #171717;
   --tm-muted: #666666;
-  --tm-faint: #a1a1a1;
+  --tm-faint: #6b6b6b;
   --tm-hairline: rgba(0, 0, 0, 0.08);
   --tm-hairline-strong: rgba(0, 0, 0, 0.16);
   --tm-accent: #2563eb;
@@ -38,7 +38,7 @@
   --tm-overlay: #171717;
   --tm-ink: #ededed;
   --tm-muted: #a1a1a1;
-  --tm-faint: #666666;
+  --tm-faint: #8f8f8f;
   --tm-hairline: rgba(255, 255, 255, 0.09);
   --tm-hairline-strong: rgba(255, 255, 255, 0.18);
   --tm-accent: #60a5fa;
@@ -95,7 +95,6 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.25s ease;
 }
 
 ::selection {
