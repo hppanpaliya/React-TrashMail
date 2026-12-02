@@ -94,6 +94,7 @@ function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
     skip: (req) => req.path.startsWith("/sse/"),
   });
   app.use("/api", limiter);
+  app.use("/api/eml-preview", require("./routes/emlPreviewRoutes"));
 
   // Parse JSON bodies first so downstream sanitizers see req.body
   app.use(express.json({ limit: "10kb" })); // Limit body size

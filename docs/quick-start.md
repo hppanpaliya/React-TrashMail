@@ -14,6 +14,10 @@ Addresses on an allowed catch-all domain can be viewed by other accounts authori
 
 Set the search, read filter and sort order, then open **Saved views (this device)**, enter a name and choose **Save view**. Select a saved name to apply those settings and return to page one, or choose **Remove** to delete the preset. Each inbox and the administrator’s **All Mail** have separate saved views for your account. The browser stores view names and search text on this device. Clearing site data removes those views.
 
+## Preview a test message
+
+In **Settings**, open **Test tools** and choose a local `.eml` file up to 1 MB. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.
+
 ## Self-host locally
 
 Use the Docker Compose configuration in the repository root. The session secret must persist across restarts. Store it in a protected environment or a local untracked .env file.

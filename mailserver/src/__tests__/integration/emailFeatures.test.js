@@ -76,6 +76,39 @@ const seedInbox = async () => {
   ]);
 };
 
+describe("POST /api/eml-preview", () => {
+  const preview = (file, type = "message/rfc822") => request(app).post("/api/eml-preview")
+    .set("x-auth-token", authToken).set("Content-Type", type).send(file);
+
+  test("requires a signed-in account and accepts only a bounded MIME upload", async () => {
+    await request(app).post("/api/eml-preview").set("Content-Type", "message/rfc822").send("Subject: Test\r\n\r\nBody").expect(401);
+    await preview("hello", "text/plain").expect(415);
+    await preview("").expect(400);
+    await preview("x".repeat(1024 * 1024 + 1)).expect(413);
+  });
+
+  test("parses plain and HTML parts without inserting a message", async () => {
+    const emails = getDB().collection("emails");
+    const count = await emails.countDocuments();
+    const alternative = [
+      "From: Sender <sender@example.com>", "To: preview@example.com", "Subject: Preview fixture",
+      "MIME-Version: 1.0", 'Content-Type: multipart/alternative; boundary="fixture"', "",
+      "--fixture", "Content-Type: text/plain; charset=utf-8", "", "Plain test body",
+      "--fixture", "Content-Type: text/html; charset=utf-8", "",
+      '<table><tr><td colspan="2">HTML test body</td></tr></table><script>alert(1)</script>', "--fixture--", "",
+    ].join("\r\n");
+    const result = await preview(alternative).expect(200).expect("Cache-Control", "no-store");
+    expect(result.body).toMatchObject({ subject: "Preview fixture", to: "preview@example.com", attachmentCount: 0 });
+    expect(result.body.text.trim()).toBe("Plain test body");
+    expect(result.body.html).toContain('<td colspan="2">HTML test body</td>');
+    expect(result.body.html).not.toContain("<script");
+
+    const plain = await preview("Subject: Plain\r\nContent-Type: text/plain\r\n\r\nPlain only").expect(200);
+    expect(plain.body).toMatchObject({ html: "", text: "Plain only" });
+    expect(await emails.countDocuments()).toBe(count);
+  });
+});
+
 describe("GET /api/emails-list/:emailId search/filter/sort", () => {
   beforeEach(seedInbox);
 

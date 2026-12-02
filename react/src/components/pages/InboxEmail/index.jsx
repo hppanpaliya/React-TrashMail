@@ -14,6 +14,7 @@ import api from "../../../api";
 import { downloadBlob } from "../../../utils/download";
 import { formatAbsoluteTime, formatRelativeTime } from "../../../utils/time";
 import { cx } from "../../../utils/cx";
+import { createEmailDocument } from "../../../utils/emailDocument";
 import { inboxPath } from "../../../utils/routes";
 
 const VIEW_MODES = [
@@ -39,21 +40,6 @@ function inspectEmailDocument(html) {
     content.querySelectorAll("p, div, br, li, tr, blockquote, h1, h2, h3").length <= 7 &&
     content.textContent.replace(/\s+/g, " ").trim().length <= 280;
   return { compact, hasRemoteImages };
-}
-
-function createEmailDocument(html, loadRemote) {
-  const imageSources = loadRemote ? "data: https: http:" : "data:";
-  return `<!doctype html>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${imageSources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-    <meta name="referrer" content="no-referrer">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-      body { margin: 0; overflow-wrap: anywhere; }
-      table { max-width: 100vw; }
-      img { max-width: 100%; object-fit: contain; }
-      ${loadRemote ? "" : 'img:is([src^="https:" i], [src^="http:" i]):is(:not([alt]), [alt=""]) { visibility: hidden; }'}
-    </style>
-    ${html}`;
 }
 
 const InboxEmail = () => {

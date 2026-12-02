@@ -36,6 +36,11 @@ async function run() {
     const hashed = await backend("bcrypt").hash(password, 4);
     await db.getDB().collection("users").insertOne({ username: "browseradmin", password: hashed, role: "admin", allowedDomains: ["example.test"] });
     const testServer = backend("express")();
+    let previewImageRequests = 0;
+    testServer.get("/preview-tracking-pixel.png", (_req, res) => {
+      previewImageRequests++;
+      res.sendStatus(204);
+    });
     // Override local Vite API URLs exactly as the production container overrides them.
     testServer.get("/env.js", (_req, res) => res.type("js").send('window.env={REACT_APP_API_URL:"",REACT_APP_DOMAINS:["example.test"]};'));
     http = testServer.listen(0, "127.0.0.1");
@@ -148,6 +153,28 @@ async function run() {
     await signIn(page);
     await page.getByRole("heading", { name: "Create an API key" }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/settings");
+
+    const fileInput = page.getByLabel(".eml file", { exact: true });
+    const testMessage = [
+      "Subject: Developer preview fixture", "MIME-Version: 1.0",
+      'Content-Type: multipart/alternative; boundary="preview"', "",
+      "--preview", "Content-Type: text/plain", "", "Plain preview body",
+      "--preview", "Content-Type: text/html", "",
+      `<p>HTML preview body</p><img src="${origin}/preview-tracking-pixel.png">`, "--preview--", "",
+    ].join("\r\n");
+    await fileInput.setInputFiles({ name: "preview.eml", mimeType: "message/rfc822", buffer: Buffer.from(testMessage) });
+    await page.getByRole("button", { name: "Preview file" }).click();
+    await page.getByRole("heading", { name: "Developer preview fixture" }).waitFor();
+    const previewFrame = page.frameLocator("iframe[title='Test email content']");
+    await previewFrame.getByText("HTML preview body", { exact: true }).waitFor();
+    await page.getByLabel("Preview format").selectOption("text");
+    await page.getByText("Plain preview body", { exact: true }).waitFor();
+    assert.equal(previewImageRequests, 0);
+    await fileInput.setInputFiles({ name: "large.eml", mimeType: "message/rfc822", buffer: Buffer.alloc(1024 * 1024 + 1) });
+    await page.getByRole("button", { name: "Preview file" }).click();
+    await page.getByText("Choose an .eml file up to 1 MB.", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Clear file" }).click();
+    assert.equal(await fileInput.inputValue(), "");
 
     if (engine === "chromium") {
       await page.evaluate(() => navigator.serviceWorker.ready);

@@ -7,6 +7,7 @@ import { useSnackbar } from "../../../context/SnackbarContext";
 import { copyText } from "../../../utils/clipboard";
 import Button from "../../ui/Button";
 import Input from "../../ui/Input";
+import EmlPreview from "./EmlPreview";
 
 const grantsPath = "/api/integrations/grants";
 const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
@@ -172,6 +173,7 @@ const Settings = () => {
           </>
         )}
       </section>
+      {!loading && token && <EmlPreview key={token} />}
     </div>
   );
 };
