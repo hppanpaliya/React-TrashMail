@@ -18,6 +18,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useUnreadTitle from "../../../hooks/useUnreadTitle";
 import { copyText } from "../../../utils/clipboard";
 import { addRecentInbox } from "../../../utils/recentInboxes";
+import { inboxPath, watchPath } from "../../../utils/routes";
 
 const ITEMS_PER_PAGE = 50;
 
@@ -91,7 +92,7 @@ const EmailList = () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get(`/api/emails-list/${emailId}`, {
+        const response = await api.get(`/api/emails-list/${encodeURIComponent(emailId)}`, {
           params: {
             page,
             limit: ITEMS_PER_PAGE,
@@ -132,7 +133,7 @@ const EmailList = () => {
   useEffect(() => {
     if (!token || !emailId) return undefined;
 
-    const close = openSSE(`/api/sse/${emailId}`, {
+    const close = openSSE(`/api/sse/${encodeURIComponent(emailId)}`, {
       onData: (newEmail) => {
         if (!newEmail._id || emailIdsRef.current.has(newEmail._id)) return;
 
@@ -157,11 +158,8 @@ const EmailList = () => {
     return close;
   }, [emailId, token]);
 
-  const handleEmailClick = (email) => {
-    navigate(`/inbox/${emailId}/${email._id}`);
-  };
-
-  const handleOpenModal = () => {
+  const confirmDeleteEmail = (email) => {
+    setEmailToDelete(email);
     setOpenModal(true);
   };
 
@@ -173,7 +171,7 @@ const EmailList = () => {
   const handleDeleteEmail = async (email) => {
     if (!email) return;
     try {
-      await api.delete(`/api/email/${emailId}/${email._id}`);
+      await api.delete(`/api/email/${encodeURIComponent(emailId)}/${email._id}`);
       setEmailData((prev) => prev.filter((item) => item._id !== email._id));
       setTotalCount((prev) => {
         const next = Math.max(0, prev - 1);
@@ -189,7 +187,7 @@ const EmailList = () => {
 
   const handleDeleteAll = async () => {
     try {
-      const response = await api.delete(`/api/emails/${emailId}`);
+      const response = await api.delete(`/api/emails/${encodeURIComponent(emailId)}`);
       setEmailData([]);
       setTotalCount(0);
       setTotalPages(1);
@@ -219,15 +217,10 @@ const EmailList = () => {
     <div className="pt-2">
       {/* Inbox header */}
       <div className="flex flex-wrap items-center gap-1">
-        <button
-          type="button"
-          onClick={handleCopyAddress}
-          title="Copy address"
-          className="min-w-0 cursor-pointer break-all text-left font-display text-2xl font-bold leading-tight text-ink transition-colors hover:text-accent focus-ring rounded-md sm:text-3xl"
-        >
+        <h1 className="min-w-0 break-all font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
           {emailId}
-        </button>
-        <div className="flex items-center gap-0.5 pl-1">
+        </h1>
+        <div className="flex flex-wrap items-center gap-0.5">
           <IconButton label="Copy address" size="sm" onClick={handleCopyAddress}>
             <Copy />
           </IconButton>
@@ -238,7 +231,7 @@ const EmailList = () => {
           <IconButton label="Webhook settings" size="sm" onClick={() => setOpenWebhookDialog(true)}>
             <Webhook />
           </IconButton>
-          <IconButton label="Open watch view" size="sm" onClick={() => navigate(`/watch/${emailId}`)}>
+          <IconButton label="Open watch view" size="sm" onClick={() => navigate(watchPath(emailId))}>
             <Watch />
           </IconButton>
           <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
@@ -263,16 +256,16 @@ const EmailList = () => {
           <p className="text-sm text-danger">{error}</p>
         </div>
       ) : emailData.length > 0 && !loading ? (
-        emailData.map((email, index) => (
-          <SingleEmailItem
-            email={email}
-            handleEmailClick={handleEmailClick}
-            handleOpenModal={handleOpenModal}
-            setEmailToDelete={setEmailToDelete}
-            index={index}
-            key={email._id}
-          />
-        ))
+        <ul aria-label="Inbox messages" className="glass rounded-xl">
+          {emailData.map((email) => (
+            <SingleEmailItem
+              key={email._id}
+              email={email}
+              href={`${inboxPath(emailId)}/${email._id}`}
+              onDelete={() => confirmDeleteEmail(email)}
+            />
+          ))}
+        </ul>
       ) : (
         <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} />
       )}

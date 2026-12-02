@@ -47,6 +47,12 @@ test("keeps remote image URLs for opt-in and strips active markup", () => {
   expect(displayHtml).not.toMatch(/data:text|<meta|<script|void 0/);
 });
 
+test("preserves table cell spans and header scope", () => {
+  const html = '<table><tr><th colspan="3" scope="colgroup">Heading</th></tr>' +
+    '<tr><td rowspan="2">Logo</td><td colspan="2">Message</td></tr></table>';
+  expect(sanitizeEmailHTML(html)).toBe(html);
+});
+
 test("serves attachments with Unicode filenames", () => {
   const express = require("express");
   const { getAttachment } = require("../../controllers/attachmentController");

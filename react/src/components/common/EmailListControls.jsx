@@ -43,20 +43,20 @@ const EmailListControls = ({
           onChange={(event) => onSearchChange(event.target.value)}
           className="flex-1"
         />
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] items-center gap-2 sm:flex">
           <Select
             aria-label="Filter"
             value={filterRead}
             onChange={(event) => onFilterChange(event.target.value)}
             options={FILTER_OPTIONS}
-            className="flex-1 sm:w-36"
+            className="min-w-0 sm:w-36"
           />
           <Select
             aria-label="Sort by"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value)}
             options={sortOptions}
-            className="flex-1 sm:w-40"
+            className="min-w-0 sm:w-40"
           />
           <IconButton label="Clear search and filters" onClick={onClear} className="border border-hairline">
             <X />

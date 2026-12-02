@@ -175,6 +175,7 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
       subject: emailDoc.subject,
       from: emailDoc.from,
       to: emailDoc.to,
+      emailId: toAddress,
       date: emailDoc.date,
       readStatus: emailDoc.readStatus,
     };

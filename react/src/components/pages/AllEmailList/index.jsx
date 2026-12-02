@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SingleEmailItem from "../../common/SingleEmailItem";
 import ConfirmModal from "../../common/ConfirmModal";
 import NoEmailDisplay from "../../common/NoEmailDisplay";
@@ -11,8 +10,10 @@ import api, { isCanceled } from "../../../api";
 import { openSSE } from "../../../sse";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useUnreadTitle from "../../../hooks/useUnreadTitle";
+import { inboxPath } from "../../../utils/routes";
 
 const ITEMS_PER_PAGE = 50;
+const inboxAddress = (email) => email?.emailId || email?.to?.value?.[0]?.address;
 
 const AllEmailList = () => {
   const [emailData, setEmailData] = useState([]);
@@ -33,8 +34,6 @@ const AllEmailList = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-
-  const navigate = useNavigate();
 
   // Refs so the long-lived SSE connection can read current state without re-connecting.
   const queryRef = useRef({ page: 1, search: "", filter: "all", sort: "date-desc" });
@@ -139,21 +138,16 @@ const AllEmailList = () => {
     return close;
   }, [token]);
 
-  const handleEmailClick = (email) => {
-    const address = email.to?.value?.[0]?.address;
-    if (!address) return;
-    navigate(`/inbox/${address}/${email._id}`);
-  };
-
-  const handleOpenModal = () => {
+  const confirmDeleteEmail = (email) => {
+    setEmailToDelete(email);
     setOpenModal(true);
   };
 
   const handleDeleteEmail = async (email) => {
-    const address = email?.to?.value?.[0]?.address;
+    const address = inboxAddress(email);
     if (!email || !address) return;
     try {
-      await api.delete(`/api/email/${address}/${email._id}`);
+      await api.delete(`/api/email/${encodeURIComponent(address)}/${email._id}`);
       setEmailData((prev) => prev.filter((item) => item._id !== email._id));
       setTotalCount((prev) => {
         const next = Math.max(0, prev - 1);
@@ -200,17 +194,21 @@ const AllEmailList = () => {
           <p className="text-sm text-danger">{error}</p>
         </div>
       ) : emailData.length > 0 && !loading ? (
-        emailData.map((email, index) => (
-          <SingleEmailItem
-            email={email}
-            handleEmailClick={handleEmailClick}
-            handleOpenModal={handleOpenModal}
-            setEmailToDelete={setEmailToDelete}
-            index={index}
-            showRecipient
-            key={email._id}
-          />
-        ))
+        <ul aria-label="All messages" className="glass rounded-xl">
+          {emailData.map((email) => {
+            const address = inboxAddress(email);
+            return (
+              <SingleEmailItem
+                key={email._id}
+                email={email}
+                href={address ? `${inboxPath(address)}/${email._id}` : undefined}
+                returnTo="/all"
+                recipient={address}
+                onDelete={() => confirmDeleteEmail(email)}
+              />
+            );
+          })}
+        </ul>
       ) : (
         <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} />
       )}

@@ -188,6 +188,7 @@ const emailController = {
             subject: 1,
             "to.value.address": 1,
             "from.value.address": 1,
+            emailId: 1,
             date: 1,
             readStatus: 1,
           },

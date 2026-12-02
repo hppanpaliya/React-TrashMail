@@ -125,6 +125,7 @@ describe("API Routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.length).toBe(2);
+    expect(response.body.map((email) => email.emailId).sort()).toEqual(["other@example.com", "test@example.com"]);
   });
 
   test("GET /api/emails-list/:emailId should return emails for a specific user", async () => {

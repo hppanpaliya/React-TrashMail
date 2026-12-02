@@ -62,7 +62,7 @@ const ThemeToggle = ({ size = "md" }) => {
 // Renders minimal chrome (wordmark + theme toggle) when signed out.
 const AppShell = ({ children, onOpenPalette }) => {
   const { token, logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const nav = useNav();
 
@@ -72,6 +72,7 @@ const AppShell = ({ children, onOpenPalette }) => {
   };
 
   const isAdmin = pathname.startsWith("/admin");
+  const activePath = pathname.startsWith("/inbox/") && state?.returnTo === "/all" ? "/all" : pathname;
 
   if (!token) {
     return (
@@ -97,7 +98,7 @@ const AppShell = ({ children, onOpenPalette }) => {
         </div>
         <nav aria-label="Primary" className="flex flex-1 flex-col gap-1 px-3 pt-4">
           {nav.map((item) => (
-            <RailNavItem key={item.to} {...item} active={isActive(pathname, item.to)} />
+            <RailNavItem key={item.to} {...item} active={isActive(activePath, item.to)} />
           ))}
         </nav>
         <div className="flex flex-col gap-1 px-3 pb-4">
@@ -153,7 +154,7 @@ const AppShell = ({ children, onOpenPalette }) => {
       >
         <div className="mx-auto flex max-w-md items-stretch justify-around">
           {nav.map(({ to, label, icon: Icon }) => {
-            const active = isActive(pathname, to);
+            const active = isActive(activePath, to);
             return (
               <Link
                 key={to}

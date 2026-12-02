@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Info, Download, Trash2, Paperclip } from "lucide-react";
 import ConfirmModal from "../../common/ConfirmModal";
@@ -14,12 +14,32 @@ import api from "../../../api";
 import { downloadBlob } from "../../../utils/download";
 import { formatAbsoluteTime, formatRelativeTime } from "../../../utils/time";
 import { cx } from "../../../utils/cx";
+import { inboxPath } from "../../../utils/routes";
 
 const VIEW_MODES = [
   { value: "html", label: "HTML" },
   { value: "text", label: "Text" },
   { value: "original", label: "HTML source" },
 ];
+
+function inspectEmailDocument(html) {
+  if (!html) return { compact: false, hasRemoteImages: false };
+
+  const hasRemoteImages = /(?:\b(?:src|background)=["']|url\(\s*["']?)\s*(?:https?:)?\/\//i.test(html);
+  // shortcut: estimate short messages from inert markup, expand the reader if a sender's layout needs more space
+  if (html.length > 16000) return { compact: false, hasRemoteImages };
+
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const content = template.content;
+  content.querySelectorAll("style, title").forEach((element) => element.remove());
+  const compact =
+    !hasRemoteImages &&
+    !content.querySelector("img, [height], [background], table table") &&
+    content.querySelectorAll("p, div, br, li, tr, blockquote, h1, h2, h3").length <= 7 &&
+    content.textContent.replace(/\s+/g, " ").trim().length <= 280;
+  return { compact, hasRemoteImages };
+}
 
 function createEmailDocument(html, loadRemote) {
   const imageSources = loadRemote ? "data: https: http:" : "data:";
@@ -37,14 +57,19 @@ function createEmailDocument(html, loadRemote) {
 
 const InboxEmail = () => {
   const { emailId, email_id } = useParams();
+  const { state } = useLocation();
+  const backTo = state?.returnTo === "/all" ? "/all" : inboxPath(emailId);
+  const backLabel = backTo === "/all" ? "Back to All Mail" : "Back to inbox";
+  const messageUrl = `/api/email/${encodeURIComponent(emailId)}/${email_id}`;
   const [emailData, setEmailData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showHeaders, setShowHeaders] = useState(false);
   const [viewMode, setViewMode] = useState("html");
   const [openDeleteModal, setOpenDeleteModal] = useState(false);
-  // Remote images stay blocked until the user opts in for this message.
   const [loadRemote, setLoadRemote] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const headingRef = useRef(null);
   const { token } = useAuth();
   const showSnackbar = useSnackbar();
   const reduceMotion = useReducedMotion();
@@ -59,9 +84,11 @@ const InboxEmail = () => {
       setLoading(true);
       setError(null);
       setLoadRemote(false);
+      setExpanded(false);
+      setShowHeaders(false);
       setViewMode("html");
       try {
-        const response = await api.get(`/api/email/${emailId}/${email_id}`, { signal: controller.signal });
+        const response = await api.get(messageUrl, { signal: controller.signal });
         setEmailData(response.data?.[0] || null);
         setLoading(false);
       } catch (err) {
@@ -75,15 +102,20 @@ const InboxEmail = () => {
     fetchEmailData();
 
     return () => controller.abort();
-  }, [email_id, emailId, token]);
+  }, [messageUrl, token]);
+
+  useEffect(() => {
+    if (!loading && emailData) headingRef.current?.focus();
+  }, [loading, emailData]);
 
   const emailAttachments = emailData?.attachments || [];
   const emailHeaders = emailData?.headerLines;
+  const { compact, hasRemoteImages } = useMemo(() => inspectEmailDocument(emailData?.html), [emailData?.html]);
 
   const handleDeleteEmail = async () => {
     try {
-      await api.delete(`/api/email/${emailId}/${email_id}`);
-      navigate(`/inbox/${emailId}`);
+      await api.delete(messageUrl);
+      navigate(backTo, { replace: true });
     } catch (err) {
       console.error("Error deleting email:", err);
       showSnackbar("Failed to delete email", "error");
@@ -92,7 +124,7 @@ const InboxEmail = () => {
 
   const handleDownloadRaw = async () => {
     try {
-      const response = await api.get(`/api/email/${emailId}/${email_id}/raw`, { responseType: "blob" });
+      const response = await api.get(`${messageUrl}/raw`, { responseType: "blob" });
       const safeName = (emailData?.subject || email_id).replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || email_id;
       downloadBlob(response.data, `${safeName}.eml`);
     } catch (err) {
@@ -130,24 +162,23 @@ const InboxEmail = () => {
 
   return (
     <div className="pt-2">
+      <Link to={backTo} className="mb-3 inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-muted hover:text-ink focus-ring">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+        {backLabel}
+      </Link>
       <div className="glass overflow-hidden rounded-2xl shadow-card">
         {loading ? (
           <EmailViewSkeleton />
         ) : error ? (
           <div className="p-8 text-center">
-            <IconButton label="Back to inbox" onClick={() => navigate(`/inbox/${emailId}`)} className="mb-2">
-              <ArrowLeft />
-            </IconButton>
             <p className="text-sm text-danger">{error}</p>
           </div>
         ) : (
           <motion.div variants={containerVariants} initial="initial" animate="animate">
-            {/* Header: back + subject + meta */}
             <motion.div variants={childVariants} className="px-4 pt-4 sm:px-6 sm:pt-5">
-              <IconButton label="Back to inbox" size="sm" onClick={() => navigate(`/inbox/${emailId}`)} className="-ml-1.5 mb-2">
-                <ArrowLeft />
-              </IconButton>
-              <h1 className="break-words text-lg font-semibold leading-snug text-ink sm:text-xl">{emailData?.subject || "No Subject"}</h1>
+              <h1 ref={headingRef} tabIndex={-1} className="break-words text-lg font-semibold leading-snug text-ink outline-none sm:text-xl">
+                {emailData?.subject || "No Subject"}
+              </h1>
               <dl className="mt-3 flex flex-col gap-1 text-[13px] text-muted">
                 <div className="flex gap-2">
                   <dt className="w-11 shrink-0 font-medium text-faint">From</dt>
@@ -159,7 +190,7 @@ const InboxEmail = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <dt className="w-11 shrink-0 font-medium text-faint">Date</dt>
-                  <dd className="tabular-nums flex flex-wrap items-center gap-2">
+                  <dd className="tabular-nums flex min-w-0 flex-wrap items-center gap-2">
                     {emailData?.date ? `${formatAbsoluteTime(emailData.date)} (${formatRelativeTime(emailData.date)})` : "No Date"}
                     <ExpiryChip date={emailData?.date} />
                   </dd>
@@ -239,22 +270,38 @@ const InboxEmail = () => {
             )}
 
             {/* Email content */}
-            <motion.div variants={childVariants} className="min-h-52 p-3 sm:p-6">
+            <motion.div variants={childVariants} className="p-3 sm:p-6">
               {activeMode !== "html" ? (
                 <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-raised p-4 font-mono text-[13px] leading-relaxed text-ink">
                   {(activeMode === "original" ? emailData?.htmlOriginal : emailData?.text) || "No Message"}
                 </pre>
               ) : (
                 <>
-                  {!loadRemote && (
-                    <Button variant="outline" size="sm" className="mb-2" onClick={() => setLoadRemote(true)}>
-                      Show remote images
+                  <div className="mb-2 flex flex-wrap justify-between gap-2">
+                    {hasRemoteImages && (
+                      <Button variant="outline" size="sm" onClick={() => setLoadRemote((value) => !value)}>
+                        {loadRemote ? "Hide remote images" : "Show remote images"}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto"
+                      aria-controls="email-content"
+                      aria-expanded={expanded}
+                      onClick={() => setExpanded((value) => !value)}
+                    >
+                      {expanded ? "Reduce reader height" : "Expand reader"}
                     </Button>
-                  )}
-                  <div className="rounded-xl bg-white p-2 text-black sm:p-4">
+                  </div>
+                  <div className="overflow-hidden rounded-xl bg-white p-2 text-black sm:p-4">
                     <iframe
+                      id="email-content"
                       title="Email content"
-                      className="block h-[clamp(24rem,70dvh,56rem)] w-full border-0"
+                      className={cx(
+                        "block w-full border-0",
+                        expanded ? "h-[min(115dvh,80rem)]" : compact ? "h-44 sm:h-36" : "h-[clamp(16rem,62dvh,48rem)]"
+                      )}
                       sandbox="allow-popups allow-popups-to-escape-sandbox"
                       referrerPolicy="no-referrer"
                       srcDoc={createEmailDocument(emailData.html, loadRemote)}

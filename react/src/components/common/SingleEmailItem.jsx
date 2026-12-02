@@ -1,83 +1,54 @@
+import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
 import IconButton from "../ui/IconButton";
 import ExpiryChip from "./ExpiryChip";
 import { formatRelativeTime, formatAbsoluteTime } from "../../utils/time";
 import { cx } from "../../utils/cx";
 
-// One email row in a list. Subtle mount animation with a capped stagger;
-// unread emails get a gold left accent and a bolder subject.
-const SingleEmailItem = ({
-  email,
-  handleEmailClick,
-  handleOpenModal,
-  setEmailToDelete,
-  index = 0,
-  staggerDuration = 0.04,
-  showRecipient = false,
-}) => {
-  const reduceMotion = useReducedMotion();
-
-  if (!email) return null;
-
+const SingleEmailItem = ({ email, href, returnTo, recipient, onDelete }) => {
   const unread = !email.readStatus;
-  const recipient = showRecipient ? email.to?.value?.[0]?.address : null;
+  const sender = email.from?.text || "Unknown sender";
+  const subject = email.subject || "(no subject)";
+  const Row = href ? Link : "div";
 
   return (
-    <motion.article
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut", delay: reduceMotion ? 0 : Math.min(index, 10) * staggerDuration }}
-      className="mb-2.5"
-    >
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => handleEmailClick(email)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            handleEmailClick(email);
-          }
-        }}
+    <li className="relative flex min-w-0 items-center gap-1 border-b border-hairline pr-2 last:border-b-0 sm:pr-3">
+      {unread && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
+      <Row
+        {...(href ? { to: href, state: { returnTo } } : {})}
         className={cx(
-          "glass group relative cursor-pointer overflow-hidden rounded-2xl p-4 shadow-card transition-all duration-150 focus-ring",
-          "hover:-translate-y-0.5 hover:shadow-lift hover:border-hairline-strong"
+          "grid min-h-14 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg px-3 py-2.5 text-sm sm:px-4",
+          "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] lg:gap-x-4",
+          href && "transition-colors hover:bg-raised focus-ring"
         )}
       >
-        {unread && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
-
-        <div className="flex items-start gap-2">
-          <h3 className={cx("min-w-0 flex-1 break-words text-[15px] leading-snug text-ink", unread ? "font-semibold" : "font-normal")}>
-            {unread && <span aria-label="unread" className="mb-0.5 mr-2 inline-block h-2 w-2 rounded-full bg-accent align-middle" />}
-            {email.subject || "(no subject)"}
-          </h3>
-          <IconButton
-            label="Delete email"
-            size="sm"
-            tone="danger"
-            className="opacity-60 group-hover:opacity-100"
-            onClick={(event) => {
-              event.stopPropagation();
-              setEmailToDelete(email);
-              handleOpenModal();
-            }}
-          >
-            <Trash2 />
-          </IconButton>
-        </div>
-
-        <p className="mt-0.5 break-words text-[13px] text-muted">{email.from?.text || "Unknown sender"}</p>
-        {recipient && <p className="mt-0.5 break-all text-[13px] text-faint">to {recipient}</p>}
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <time dateTime={email.date || undefined} title={formatAbsoluteTime(email.date)} className="tabular-nums text-xs text-faint">
+        <span className={cx("flex min-w-0 items-center gap-2", unread ? "font-semibold text-ink" : "text-muted")}>
+          <span className={cx("h-2 w-2 shrink-0 rounded-full", unread && "bg-accent")} aria-hidden="true" />
+          {unread && <span className="sr-only">Unread</span>}
+          <span className="truncate" title={sender}>{sender}</span>
+        </span>
+        <span className="col-span-2 col-start-1 row-start-2 min-w-0 pl-4 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:pl-0">
+          <span className={cx("block truncate text-ink", unread && "font-semibold")} title={subject}>{subject}</span>
+          {recipient && <span className="block truncate text-xs text-muted" title={recipient}>to {recipient}</span>}
+        </span>
+        <span className="col-start-2 row-start-1 flex shrink-0 flex-col items-end justify-end gap-0.5 text-xs text-muted lg:col-start-3 lg:flex-row lg:items-center lg:gap-2">
+          <time dateTime={email.date || undefined} title={formatAbsoluteTime(email.date)} className="tabular-nums">
             {formatRelativeTime(email.date)}
           </time>
-          <ExpiryChip date={email.date} />
-        </div>
-      </div>
-    </motion.article>
+          <ExpiryChip date={email.date} className="whitespace-nowrap px-1.5 py-0.5 text-[10px] max-sm:[&>svg]:hidden" />
+        </span>
+      </Row>
+      <IconButton
+        label={`Delete ${subject}`}
+        size="md"
+        tone="danger"
+        className="h-11 w-11 sm:h-9 sm:w-9"
+        onClick={onDelete}
+        disabled={!href}
+      >
+        <Trash2 />
+      </IconButton>
+    </li>
   );
 };
 
