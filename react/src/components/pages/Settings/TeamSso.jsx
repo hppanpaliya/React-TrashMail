@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import api, { isCanceled } from "../../../api";
+import { useAuth } from "../../../context/AuthContext";
 import { useAuthMethodConfig } from "../../../hooks/useAuthMethodConfig";
 import Button from "../../ui/Button";
 
 const path = "/api/auth/sso";
 
 function TeamSsoManager() {
+  const { demo } = useAuth() || {};
   const [identity, setIdentity] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +34,12 @@ function TeamSsoManager() {
         setNotice("Team account unlinked.");
       } else {
         const { data } = await api.post(`${path}/link/start`);
-        window.location.assign(data.redirectUrl);
+        if (demo) {
+          setIdentity(data);
+          setNotice("Sample team account linked.");
+        } else {
+          window.location.assign(data.redirectUrl);
+        }
       }
     } catch (failure) {
       setError(failure.response?.data?.error || "Could not update your team account link.");

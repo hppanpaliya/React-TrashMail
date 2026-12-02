@@ -1,6 +1,7 @@
 import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import api, { isCanceled } from "../../../api";
+import { useAuth } from "../../../context/AuthContext";
 import { useAuthMethodConfig } from "../../../hooks/useAuthMethodConfig";
 import Button from "../../ui/Button";
 import Input from "../../ui/Input";
@@ -9,11 +10,12 @@ const path = "/api/auth/passkeys";
 
 function PasskeyManager() {
   const { t } = useLocale();
+  const { demo } = useAuth() || {};
   const [keys, setKeys] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const supported = Boolean(window.PublicKeyCredential);
+  const supported = demo || Boolean(window.PublicKeyCredential);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,12 +45,16 @@ function PasskeyManager() {
     const form = event.currentTarget;
     const name = new FormData(form).get("name");
     return run(async () => {
-      const { data: options } = await api.post(`${path}/enroll/options`);
-      const { startRegistration } = await import("@simplewebauthn/browser");
-      const response = await startRegistration({ optionsJSON: options });
-      const { data } = await api.post(`${path}/enroll/verify`, { name, challenge: options.challenge, response });
+      let enrollment = { name };
+      if (!demo) {
+        const { data: options } = await api.post(`${path}/enroll/options`);
+        const { startRegistration } = await import("@simplewebauthn/browser");
+        const response = await startRegistration({ optionsJSON: options });
+        enrollment = { name, challenge: options.challenge, response };
+      }
+      const { data } = await api.post(`${path}/enroll/verify`, enrollment);
       setKeys(data);
-      setMessage("Passkey added.");
+      setMessage(demo ? "Sample passkey added." : "Passkey added.");
       form.reset();
     }, "Could not add a passkey. Start again when you are ready.");
   }

@@ -1,6 +1,7 @@
 import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useRef, useState } from "react";
 import api, { isCanceled } from "../../../api";
+import { useAuth } from "../../../context/AuthContext";
 import { createEmailDocument, hasRemoteEmailImages } from "../../../utils/emailDocument";
 import { formatAbsoluteTime } from "../../../utils/time";
 import Button from "../../ui/Button";
@@ -17,6 +18,7 @@ const formats = [
 ];
 
 export default function EmlPreview() {
+  const { demo } = useAuth() || {};
   const [fileToSave, setFileToSave] = useState(null);
   const [saved, setSaved] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -126,8 +128,8 @@ export default function EmlPreview() {
       <div className="glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6">
         <h3 className="font-semibold text-ink">{t("Preview an .eml file")}</h3>
         <p className="mt-1 text-sm text-muted">
-          Upload a test message up to 1 MB to this JSMails instance for a temporary preview. JSMails blocks remote images. Save a preview to keep it
-          in your test inbox for seven days.
+          {demo ? "Preview a test message up to 1 MB in this browser. Saved previews are available in the test inbox for this demo session."
+            : "Upload a test message up to 1 MB to this JSMails instance for a temporary preview. JSMails blocks remote images. Save a preview to keep it in your test inbox for seven days."}
         </p>
         <form className="mt-4 grid gap-3" onSubmit={previewFile} onReset={clearPreview}>
           <Input

@@ -22,7 +22,7 @@ const grantsPath = "/api/integrations/grants";
 const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
 
-const IntegrationGrants = ({ token }) => {
+const IntegrationGrants = ({ token, demo }) => {
   const { t } = useLocale();
   const [grants, setGrants] = useState(null);
   const [listError, setListError] = useState("");
@@ -86,7 +86,7 @@ const IntegrationGrants = ({ token }) => {
         <h3 id="integration-key-heading" className="font-semibold text-ink">{t("Create an API key")}</h3>
         <p className="mt-1 text-sm text-muted">Give a script read-only access to one inbox for 30 days.</p>
         <form className="mt-4 grid gap-3" onSubmit={createKey}>
-          <Input label={t("Inbox address")} type="email" name="emailId" maxLength={254} placeholder="inbox@example.com" required />
+          <Input label={t("Inbox address")} type="email" name="emailId" maxLength={254} placeholder={demo ? "studio@demo.example" : "inbox@example.com"} required />
           <Input label={t("Key name")} name="name" maxLength={80} placeholder="Build script" />
           <Button type="submit" variant="primary" className="min-h-11 justify-self-start" disabled={Boolean(busy) || !grants}>
             {t(busy === "create" ? "Creating…" : "Create read-only key")}
@@ -135,7 +135,7 @@ const IntegrationGrants = ({ token }) => {
 
 export const SettingsSections = () => {
   const { t } = useLocale();
-  const { token, loading } = useAuth();
+  const { token, loading, demo } = useAuth();
   const { theme, setTheme, saving: savingTheme, error: themeError } = useTheme();
   const [config, setConfig] = useState(null);
   const [error, setError] = useState("");
@@ -187,7 +187,7 @@ export const SettingsSections = () => {
                 <Button className="min-h-11" onClick={copyEndpoint}><Copy aria-hidden="true" className="h-4 w-4" /> {t("Copy endpoint")}</Button>
               </div>
             </section>
-            {!loading && token && <IntegrationGrants key={token} token={token} />}
+            {!loading && token && <IntegrationGrants key={token} token={token} demo={demo} />}
           </>
         )}
       </section>

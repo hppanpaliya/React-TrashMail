@@ -6,6 +6,7 @@ import Button from "../ui/Button";
 import Switch from "../ui/Switch";
 import Spinner from "../ui/Spinner";
 import api, { isCanceled } from "../../api";
+import { useAuth } from "../../context/AuthContext";
 import { useSnackbar } from "../../context/SnackbarContext";
 import { formatAbsoluteTime } from "../../utils/time";
 
@@ -31,6 +32,7 @@ const validateWebhookUrl = (raw) => {
 
 // Per-inbox webhook settings. GET 404 means "not configured" → empty form.
 const WebhookDialog = ({ open, onClose, emailId }) => {
+  const { demo } = useAuth() || {};
   const showSnackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -164,7 +166,8 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
       ) : (
         <div className="flex flex-col gap-4 pt-1">
           <p className="text-[13px] leading-relaxed text-muted">
-            POST each new email for <span className="break-all font-medium text-ink">{emailId}</span> to your endpoint.
+            {demo ? "Simulate webhook delivery for " : "POST each new email for "}
+            <span className="break-all font-medium text-ink">{emailId}</span>{demo ? " in this demo." : " to your endpoint."}
           </p>
 
           <Input

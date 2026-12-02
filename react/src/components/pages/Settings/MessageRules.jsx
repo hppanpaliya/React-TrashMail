@@ -1,6 +1,7 @@
 import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useState } from "react";
 import api, { isCanceled } from "../../../api";
+import { useAuth } from "../../../context/AuthContext";
 import Button from "../../ui/Button";
 import Input from "../../ui/Input";
 
@@ -9,6 +10,7 @@ const applicationPath = `${path}/application`;
 const errorText = (error, fallback) => error.response?.data?.error || fallback;
 
 export default function MessageRules() {
+  const { demo } = useAuth() || {};
   const { t } = useLocale();
   const [rules, setRules] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -115,7 +117,7 @@ export default function MessageRules() {
         <form className="mt-4" onSubmit={submitRule} onChange={() => setPreview(null)}>
           <fieldset className="grid min-w-0 gap-3" disabled={busy || !rules}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input label={t("Inbox address")} type="email" name="emailId" maxLength={254} required />
+              <Input label={t("Inbox address")} type="email" name="emailId" placeholder={demo ? "studio@demo.example" : undefined} maxLength={254} required />
               <Input label={t("Label to add")} name="label" maxLength={40} required />
               <Input label={t("Sender contains")} name="sender" maxLength={120} />
               <Input label={t("Subject contains")} name="subject" maxLength={120} />

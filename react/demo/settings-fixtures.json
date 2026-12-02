@@ -1,0 +1,32 @@
+{
+  "integrationConfig": {
+    "mcpUrl": "https://mcp.demo.example/mcp",
+    "imap": { "host": "imap.demo.example", "port": 993 }
+  },
+  "grants": [
+    { "id": "demo-api-key", "kind": "rest", "name": "Workshop build script", "emailId": "studio@demo.example" },
+    { "id": "demo-mcp", "kind": "mcp", "name": "Studio assistant", "emailId": "studio@demo.example" }
+  ],
+  "passkeys": [{ "id": "demo-passkey", "name": "Studio laptop" }],
+  "rules": [
+    { "_id": "demo-rule", "emailId": "studio@demo.example", "label": "Studio updates", "sender": "Paper Street", "subject": "", "enabled": true }
+  ],
+  "testMessage": {
+    "id": "sample-test-message",
+    "subject": "Workshop confirmation preview",
+    "from": "Paper Street Studio <workshops@paperstreet.example>",
+    "to": "studio@demo.example",
+    "text": "You're on the list for Saturday's paper-making workshop. Check-in opens at 9:30.",
+    "html": "<div style=\"padding:24px;font:16px system-ui;background:#f4eee5;color:#2b221a\"><h2>You're on the list</h2><p>We'll see you at Saturday's paper-making workshop.</p><p>Check-in opens at <strong>9:30</strong>.</p></div>",
+    "attachmentCount": 0,
+    "attachmentNames": []
+  },
+  "webhook": {
+    "url": "https://hooks.demo.example/studio",
+    "enabled": true,
+    "hasSecret": true,
+    "lastStatus": "failed",
+    "lastDeliveryKind": "email",
+    "lastAttempts": 3
+  }
+}
