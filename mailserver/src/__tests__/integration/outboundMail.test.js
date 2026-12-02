@@ -18,8 +18,10 @@ let app;
 let mongo;
 let owner;
 let reader;
+let testNumber = 0;
 
-const auth = (req, id = owner) => req.set("Authorization", `Bearer ${jwt.sign({ id: String(id) }, config.jwtSecret)}`);
+const auth = (req, id = owner) =>
+  req.set("Authorization", `Bearer ${jwt.sign({ id: String(id) }, config.jwtSecret)}`).set("X-Forwarded-For", `192.0.2.${testNumber}`);
 const mail = () => request(app);
 const send = (address, subject, extra = [], sender = "sender@sender.example", envelopeSender = sender) => {
   const raw = [`To: ${address}`, `From: ${sender}`, `Subject: ${subject}`, ...extra, "", "Delivery body.", ""].join("\r\n");
@@ -49,9 +51,11 @@ beforeAll(async () => {
     .insertMany([{ username: "forwardowner" }, { username: "forwardreader" }]);
   [owner, reader] = Object.values(users.insertedIds);
   app = createApp();
+  app.set("trust proxy", 1);
 });
 
 beforeEach(async () => {
+  testNumber++;
   process.env.OUTBOUND_SMTP_URL = "smtps://relay.example";
   process.env.OUTBOUND_REPLIES_ENABLED = "true";
   process.env.OUTBOUND_SMTP_FROM = `notifications@${domain}`;

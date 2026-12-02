@@ -73,18 +73,24 @@ function suppressOutbound(headers) {
 
 async function reserve(key, windowMs, limit) {
   const bucket = Math.floor(Date.now() / windowMs);
+  const quotas = getDB().collection("outboundMailQuotas");
+  const filter = { _id: `${key}:${bucket}` };
+  // Match only the unique key so concurrent first use cannot masquerade as
+  // quota exhaustion. A saturated bucket stays unchanged.
+  const update = [
+    {
+      $set: {
+        count: { $min: [limit, { $add: [{ $ifNull: ["$count", 0] }, 1] }] },
+        expiresAt: new Date((bucket + 1) * windowMs),
+      },
+    },
+  ];
   try {
-    await getDB()
-      .collection("outboundMailQuotas")
-      .updateOne(
-        { _id: `${key}:${bucket}`, count: { $lt: limit } },
-        { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date((bucket + 1) * windowMs) } },
-        { upsert: true }
-      );
-    return true;
+    const result = await quotas.updateOne(filter, update, { upsert: true });
+    return Boolean(result.upsertedCount || result.modifiedCount);
   } catch (error) {
-    if (error.code === 11000) return false;
-    throw error;
+    if (error.code !== 11000) throw error;
+    return Boolean((await quotas.updateOne(filter, update)).modifiedCount);
   }
 }
 
