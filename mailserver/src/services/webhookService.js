@@ -6,6 +6,8 @@ const dns = require("dns");
 // DNS-pinning dispatcher below is guaranteed compatible with the client.
 const { fetch: undiciFetch, Agent } = require("undici");
 const { getDB } = require("../db");
+const { ObjectId } = require("mongodb");
+const { getEffectiveRetentionDays } = require("./settingsService");
 const config = require("../config");
 
 // Delays (ms) between delivery attempts. MAX_ATTEMPTS total attempts are made,
@@ -19,10 +21,18 @@ const MAX_BACKOFF_MS = 60000;
 const FAILURE_DISABLE_THRESHOLD = 15;
 const REQUEST_TIMEOUT_MS = 10000;
 const MAX_URL_LENGTH = 2048;
+const REPLAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_TEXT_BYTES = 10 * 1024; // ~10KB of body text in the payload
 
 function getWebhooksCollection() {
   return getDB().collection("webhooks");
+}
+
+function configurationQuery(webhook) {
+  return {
+    _id: webhook._id, url: webhook.url,
+    configurationId: webhook.configurationId ?? { $exists: false },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -262,9 +272,11 @@ function withJitter(ms) {
  * error, timeout, non-2xx response). Redirects are NOT followed - a redirect
  * could otherwise bounce the request to an internal address.
  */
-async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeoutMs = REQUEST_TIMEOUT_MS, allowPrivate } = {}) {
+async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeoutMs = REQUEST_TIMEOUT_MS, allowPrivate, eventId, authorize } = {}) {
   const url = new URL(webhook.url);
   const addresses = await assertSafeDestination(url.hostname, { allowPrivate, lookupImpl });
+
+  if (authorize && !(await authorize())) return null;
 
   const body = JSON.stringify(payload);
   const headers = {
@@ -272,6 +284,7 @@ async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeou
     "User-Agent": "TrashMail-Webhook",
     "X-TrashMail-Event": payload.event,
   };
+  if (eventId) headers["Idempotency-Key"] = eventId;
   if (webhook.secret) {
     headers["X-TrashMail-Signature"] = `sha256=${signBody(webhook.secret, body)}`;
   }
@@ -294,6 +307,7 @@ async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeou
       redirect: "manual",
       ...(dispatcher ? { dispatcher } : {}),
     });
+    response.body?.cancel().catch(() => {});
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -312,13 +326,16 @@ async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeou
  *   { ok: true, status, attempts } | { ok: false, error, attempts }
  */
 async function canDeliverWebhook(webhook, requireEnabled = true) {
-  if (!isPrivateMailbox(webhook.emailId)) return true;
+  const currentQuery = { ...configurationQuery(webhook), ...(requireEnabled ? { enabled: true } : {}) };
+  if (!isPrivateMailbox(webhook.emailId)) {
+    return !webhook._id || Boolean(await getWebhooksCollection().findOne(currentQuery, { projection: { _id: 1 } }));
+  }
   if (!webhook.privateOwnerId) return false;
   const db = getDB();
   const [owner, current] = await Promise.all([
     db.collection("users").findOne({ _id: webhook.privateOwnerId }, { projection: { disabled: 1, allowedDomains: 1 } }),
     getWebhooksCollection().findOne(
-      { _id: webhook._id, privateOwnerId: webhook.privateOwnerId, url: webhook.url, ...(requireEnabled ? { enabled: true } : {}) },
+      { ...currentQuery, privateOwnerId: webhook.privateOwnerId },
       { projection: { _id: 1 } }
     ),
   ]);
@@ -349,8 +366,8 @@ async function deliverWithRetries(webhook, payload, options = {}) {
 }
 
 /** Persist the final outcome of a delivery on the webhook document. */
-async function recordOutcome(webhook, outcome, kind) {
-  const query = { _id: webhook._id, url: webhook.url };
+async function recordOutcome(webhook, outcome, kind, event = {}) {
+  const query = configurationQuery(webhook);
   const summary = {
     lastStatus: outcome.ok ? "success" : "failed",
     lastError: outcome.ok ? null : "Webhook delivery failed",
@@ -358,12 +375,18 @@ async function recordOutcome(webhook, outcome, kind) {
     lastDeliveryKind: kind,
   };
   const historyEntry = { status: summary.lastStatus, kind, attempts: outcome.attempts, at: new Date() };
+  if (event.id) historyEntry.eventId = event.id;
+  if (!outcome.ok && event.messageId) {
+    historyEntry.messageId = event.messageId;
+    historyEntry.replayUntil = new Date(historyEntry.at.getTime() + REPLAY_WINDOW_MS);
+  }
   const appendHistory = { deliveryHistory: { $each: [historyEntry], $position: 0, $slice: 10 } };
-  if (outcome.ok) {
-    await getWebhooksCollection().updateOne(
-      query,
-      { $set: { ...summary, consecutiveFailures: 0 }, $push: appendHistory, $currentDate: { lastAttemptAt: true, lastDeliveredAt: true } }
-    );
+  if (outcome.ok || kind === "replay") {
+    await getWebhooksCollection().updateOne(query, {
+      $set: { ...summary, ...(kind !== "replay" ? { consecutiveFailures: 0 } : {}) },
+      $push: appendHistory,
+      $currentDate: { lastAttemptAt: true, ...(outcome.ok ? { lastDeliveredAt: true } : {}) },
+    });
     return;
   }
   // mongodb driver v6+: findOneAndUpdate resolves to the document itself.
@@ -394,14 +417,16 @@ async function deliverForEmail(emailId, emailDoc, options = {}) {
     if (!webhook || !webhook.enabled) return null;
 
     const payload = buildEmailPayload(emailId, emailDoc);
-    const outcome = await deliverWithRetries(webhook, payload, options);
+    const eventId = crypto.randomUUID();
+    const outcome = await deliverWithRetries(webhook, payload, { ...options, eventId });
     if (!outcome) return null;
     if (!outcome.ok) {
       // Redact the mailbox address at default log level (mild PII).
       const target = process.env.LOG_LEVEL === "debug" ? emailId : `${String(emailId).slice(0, 3)}…`;
-      console.error(`Webhook delivery failed for ${target} after ${outcome.attempts} attempts: ${outcome.error}`);
+      console.error(`Webhook delivery failed for ${target} after ${outcome.attempts} attempts`);
     }
-    await recordOutcome(webhook, outcome, "email");
+    const messageId = emailDoc._id instanceof ObjectId ? emailDoc._id : undefined;
+    await recordOutcome(webhook, outcome, "email", { id: eventId, messageId });
     return outcome;
   } catch (err) {
     // Absolutely never let webhook problems affect email ingestion.
@@ -419,7 +444,7 @@ async function sendTestDelivery(webhook, options = {}) {
   try {
     if (!await canDeliverWebhook(webhook, false)) return { ok: false, error: "Webhook unavailable", attempts: 0 };
     const payload = buildTestPayload(webhook.emailId);
-    const status = await attemptDelivery(webhook, payload, options);
+    const status = await attemptDelivery(webhook, payload, { ...options, eventId: crypto.randomUUID() });
     outcome = { ok: true, status, attempts: 1 };
   } catch (err) {
     const message = err && err.name === "AbortError" ? "Request timed out" : (err && err.message) || String(err);
@@ -430,6 +455,46 @@ async function sendTestDelivery(webhook, options = {}) {
   } catch (err) {
     console.error("Failed to record webhook test outcome:", err);
   }
+  return outcome;
+}
+
+async function replayFailedEvent(webhook, eventId) {
+  const now = new Date();
+  const match = { eventId, kind: "email", status: "failed", replayUntil: { $gt: now }, replayedAt: { $exists: false } };
+  const claimed = await getWebhooksCollection().findOneAndUpdate(
+    { ...configurationQuery(webhook), enabled: true, deliveryHistory: { $elemMatch: match } },
+    { $set: { "deliveryHistory.$.replayedAt": now } },
+    { projection: { deliveryHistory: { $elemMatch: { eventId, kind: "email" } } }, returnDocument: "after" },
+  );
+  const event = claimed?.deliveryHistory?.[0];
+  if (!(event?.messageId instanceof ObjectId)) return null;
+
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - (await getEffectiveRetentionDays()));
+  const messages = getDB().collection("emails");
+  const messageQuery = () => ({
+    _id: event.messageId, emailId: webhook.emailId,
+    $nor: [{ date: { $lt: cutoff } }, { privateExpiresAt: { $lte: new Date() } }],
+  });
+  const message = await messages.findOne(messageQuery(), {
+    projection: { "from.text": 1, subject: 1, date: 1, text: 1, "attachments.filename": 1 },
+  });
+  if (!message) return null;
+
+  let outcome;
+  try {
+    const status = await attemptDelivery(webhook, buildEmailPayload(webhook.emailId, message), {
+      eventId,
+      authorize: async () => Date.now() < event.replayUntil.getTime() &&
+        Boolean(await messages.findOne(messageQuery(), { projection: { _id: 1 } })) &&
+        await canDeliverWebhook(webhook),
+    });
+    if (status === null) return null;
+    outcome = { ok: true, status, attempts: 1 };
+  } catch {
+    outcome = { ok: false, attempts: 1 };
+  }
+  await recordOutcome(webhook, outcome, "replay", { id: eventId });
   return outcome;
 }
 
@@ -444,5 +509,7 @@ module.exports = {
   deliverWithRetries,
   deliverForEmail,
   sendTestDelivery,
+  replayFailedEvent,
+  configurationQuery,
   getWebhooksCollection,
 };

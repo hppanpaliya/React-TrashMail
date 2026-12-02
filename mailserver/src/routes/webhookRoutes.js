@@ -1,7 +1,7 @@
 const express = require("express");
-const { body } = require("express-validator");
+const { body, param } = require("express-validator");
 const { webhookController } = require("../controllers/webhookController");
-const { validateEmailId, emailAccessLimit, handleValidationErrors } = require("../middleware/validationMiddleware");
+const { validateExactEmailId, emailAccessLimit, handleValidationErrors } = require("../middleware/validationMiddleware");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const webhookService = require("../services/webhookService");
 
@@ -12,7 +12,7 @@ const router = express.Router();
 
 // All webhook routes require authentication (applied per-route rather than
 // via router.use so unrelated /api requests falling through this router are
-// unaffected - it is mounted ahead of the other /api routers). validateEmailId
+// unaffected - it is mounted ahead of the other /api routers). validateExactEmailId
 // enforces the per-user allowed-domains policy exactly like the email routes.
 // NOTE: the generic sanitizeInput middleware is intentionally NOT applied
 // here - HTML-escaping would corrupt webhook URLs (e.g. `&` in query
@@ -35,21 +35,26 @@ const validateWebhookBody = [
   body("enabled").optional().isBoolean().withMessage("enabled must be a boolean"),
 ];
 
-router.get("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.getWebhook);
+router.get("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateExactEmailId, handleValidationErrors, own, webhookController.getWebhook);
 
 router.put(
   "/webhooks/:emailId",
   authMiddleware,
   emailAccessLimit,
-  validateEmailId,
+  validateExactEmailId,
   validateWebhookBody,
   handleValidationErrors,
   own,
   webhookController.upsertWebhook
 );
 
-router.delete("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.deleteWebhook);
+router.delete("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateExactEmailId, handleValidationErrors, own, webhookController.deleteWebhook);
 
-router.post("/webhooks/:emailId/test", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.testWebhook);
+router.post("/webhooks/:emailId/test", authMiddleware, emailAccessLimit, validateExactEmailId, handleValidationErrors, own, webhookController.testWebhook);
+
+router.post(
+  "/webhooks/:emailId/replay/:eventId", authMiddleware, emailAccessLimit,
+  validateExactEmailId, param("eventId").isUUID(4), handleValidationErrors, own, webhookController.replayWebhook,
+);
 
 module.exports = router;

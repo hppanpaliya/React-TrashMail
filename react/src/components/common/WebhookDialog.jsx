@@ -35,11 +35,12 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [replaying, setReplaying] = useState(null);
   const [configured, setConfigured] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [hasSecret, setHasSecret] = useState(false);
   const [status, setStatus] = useState(null);
-  const [testResult, setTestResult] = useState(null);
+  const [deliveryResult, setDeliveryResult] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const endpoint = `/api/webhooks/${encodeURIComponent(emailId)}`;
 
@@ -48,7 +49,7 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
 
     const controller = new AbortController();
     setLoading(true);
-    setTestResult(null);
+    setDeliveryResult(null);
     setUnavailable(false);
 
     api
@@ -111,7 +112,7 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
       setForm(EMPTY_FORM);
       setHasSecret(false);
       setStatus(null);
-      setTestResult(null);
+      setDeliveryResult(null);
       showSnackbar("Webhook removed", "success");
     } catch (error) {
       console.error("Error deleting webhook:", error);
@@ -123,15 +124,32 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
 
   const handleTest = async () => {
     setTesting(true);
-    setTestResult(null);
+    setDeliveryResult(null);
     try {
       const response = await api.post(`${endpoint}/test`);
-      setTestResult({ ok: response.data?.ok === true });
+      setDeliveryResult({ kind: "test", ok: response.data?.ok === true });
       await api.get(endpoint).then(({ data }) => setStatus(data)).catch(() => {});
     } catch {
-      setTestResult({ ok: false });
+      setDeliveryResult({ kind: "test", ok: false });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const busy = saving || testing || Boolean(replaying);
+  const canReplay = status?.enabled && form.enabled && form.url.trim() === status.url && !form.secret;
+
+  const handleReplay = async (eventId) => {
+    setReplaying(eventId);
+    setDeliveryResult(null);
+    try {
+      const { data } = await api.post(`${endpoint}/replay/${eventId}`);
+      setDeliveryResult({ kind: "replay", ok: data?.ok === true });
+    } catch {
+      setDeliveryResult({ kind: "replay", ok: false });
+    } finally {
+      await api.get(endpoint).then(({ data }) => setStatus(data)).catch(() => {});
+      setReplaying(null);
     }
   };
 
@@ -177,17 +195,27 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
                   <p className={`mt-1 font-medium ${status.lastStatus === "success" ? "text-success" : "text-danger"}`}>
                     {status.lastStatus === "success" ? "Delivered" : "Failed"}
                     {status.lastDeliveryKind === "test" && " · Test delivery"}
+                    {status.lastDeliveryKind === "replay" && " · Replay"}
                     {status.lastAttempts && ` · ${status.lastAttempts} ${status.lastAttempts === 1 ? "attempt" : "attempts"}`}
                   </p>
-                  {status.deliveryHistory?.length > 1 && (
+                  {(status.deliveryHistory?.length > 1 || status.deliveryHistory?.some((entry) => entry.replayAvailable)) && (
                     <details className="mt-2">
                       <summary className="cursor-pointer rounded focus-ring">Recent deliveries</summary>
                       <ol className="mt-1 divide-y divide-hairline">
                         {status.deliveryHistory.map((entry, index) => (
                           <li key={index} className="py-1.5">
                             <time dateTime={entry.at}>{formatAbsoluteTime(entry.at)}</time>
-                            {" · "}{entry.kind === "test" ? "Test" : "Email"} · {entry.status === "success" ? "Delivered" : "Failed"}
+                            {" · "}{entry.kind === "test" ? "Test" : entry.kind === "replay" ? "Replay" : "Email"} · {entry.status === "success" ? "Delivered" : "Failed"}
                             {" · "}{entry.attempts} {entry.attempts === 1 ? "attempt" : "attempts"}
+                            {entry.replayAvailable && (
+                              <Button
+                                size="sm" className="ml-2 min-h-10" disabled={busy || !canReplay}
+                                aria-label={`Replay delivery from ${formatAbsoluteTime(entry.at)}`}
+                                onClick={() => handleReplay(entry.eventId)}
+                              >
+                                {replaying === entry.eventId ? "Replaying…" : "Replay"}
+                              </Button>
+                            )}
                           </li>
                         ))}
                       </ol>
@@ -205,25 +233,27 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
             </div>
           )}
 
-          {testResult && (
+          {deliveryResult && (
             <div
               role="status"
               className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13px] ${
-                testResult.ok ? "border-success/40 bg-success/10 text-success" : "border-danger/40 bg-danger/10 text-danger"
+                deliveryResult.ok ? "border-success/40 bg-success/10 text-success" : "border-danger/40 bg-danger/10 text-danger"
               }`}
             >
-              {testResult.ok ? (
+              {deliveryResult.ok ? (
                 <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
                 <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               )}
-              <span>{testResult.ok ? "Test delivery succeeded" : "Test delivery failed"}</span>
+              <span>{deliveryResult.kind === "replay"
+                ? (deliveryResult.ok ? "Webhook replay succeeded" : "Webhook replay failed or is unavailable")
+                : (deliveryResult.ok ? "Test delivery succeeded" : "Test delivery failed")}</span>
             </div>
           )}
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             {configured ? (
-              <Button variant="dangerOutline" size="sm" onClick={handleDelete} disabled={saving || testing}>
+              <Button variant="dangerOutline" size="sm" onClick={handleDelete} disabled={busy}>
                 <Trash2 aria-hidden="true" className="h-4 w-4" />
                 Remove
               </Button>
@@ -231,11 +261,11 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
               <span />
             )}
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleTest} disabled={saving || testing || !configured}>
+              <Button variant="outline" size="sm" onClick={handleTest} disabled={busy || !configured}>
                 <Send aria-hidden="true" className="h-4 w-4" />
                 {testing ? "Testing…" : "Send test"}
               </Button>
-              <Button variant="primary" size="sm" onClick={handleSave} disabled={saving || testing}>
+              <Button variant="primary" size="sm" onClick={handleSave} disabled={busy}>
                 {saving ? "Saving…" : "Save"}
               </Button>
             </div>

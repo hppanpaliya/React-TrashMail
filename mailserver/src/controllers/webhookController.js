@@ -14,7 +14,10 @@ const toResponse = (doc) => ({
   lastAttemptAt: doc.lastAttemptAt || (doc.lastStatus === "success" ? doc.lastDeliveredAt : null) || null,
   lastAttempts: doc.lastAttempts || null,
   lastDeliveryKind: doc.lastDeliveryKind || null,
-  deliveryHistory: (doc.deliveryHistory || []).slice(0, 10).map(({ status, kind, attempts, at }) => ({ status, kind, attempts, at })),
+  deliveryHistory: (doc.deliveryHistory || []).slice(0, 10).map(({ status, kind, attempts, at, eventId, replayUntil, replayedAt }) => ({
+    status, kind, attempts, at,
+    ...(eventId ? { eventId, replayAvailable: doc.enabled && Boolean(!replayedAt && replayUntil > new Date()) } : {}),
+  })),
 });
 
 const webhookQuery = (req, emailId) => ({
@@ -50,38 +53,35 @@ const webhookController = {
         enabled: enabled === undefined ? (existing ? existing.enabled : true) : enabled === true || enabled === "true",
         updatedAt: new Date(),
       };
-      const update = {
-        $set: set,
-        $setOnInsert: {
-          emailId,
-          createdBy: new ObjectId(req.user.id),
-          createdAt: new Date(),
-        },
-      };
-
       const unset = {};
-      if (existing && existing.url !== url) {
+      if (!existing || existing.url !== url || typeof secret === "string") {
+        set.configurationId = new ObjectId();
         Object.assign(unset, {
           lastStatus: "", lastError: "", lastDeliveredAt: "", lastAttemptAt: "", lastAttempts: "",
           lastDeliveryKind: "", consecutiveFailures: "", disabledReason: "", deliveryHistory: "",
         });
       }
-      // Secret semantics: omitted -> keep existing, empty string -> clear,
-      // non-empty string -> replace.
-      if (secret === "") {
-        unset.secret = "";
-      } else if (typeof secret === "string") {
-        set.secret = secret;
+      if (secret === "") unset.secret = "";
+      else if (typeof secret === "string") set.secret = secret;
+
+      let saved;
+      if (existing) {
+        const update = { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) };
+        saved = await collection.findOneAndUpdate(
+          { ...webhookQuery(req, emailId), ...webhookService.configurationQuery(existing) },
+          update, { returnDocument: "after" },
+        );
+        if (!saved) return res.status(409).json({ message: "Webhook configuration changed. Reload and try again." });
+      } else {
+        saved = { ...webhookQuery(req, emailId), ...set, createdBy: new ObjectId(req.user.id), createdAt: new Date() };
+        await collection.insertOne(saved);
       }
-      if (Object.keys(unset).length) update.$unset = unset;
 
-      await collection.updateOne(webhookQuery(req, emailId), update, { upsert: true });
-      const saved = await collection.findOne(webhookQuery(req, emailId));
-
-      await auditService.logActivity(new ObjectId(req.user.id), "WEBHOOK_CONFIGURED", { emailId, url }, req.user.role);
+      await auditService.logActivity(new ObjectId(req.user.id), "WEBHOOK_CONFIGURED", { emailId }, req.user.role);
 
       res.status(200).json(toResponse(saved));
     } catch (error) {
+      if (error.code === 11000) return res.status(409).json({ message: "Webhook configuration changed. Reload and try again." });
       console.error("Error saving webhook:", error);
       res.status(500).json({ message: "Internal server error" });
     }
@@ -102,6 +102,18 @@ const webhookController = {
       console.error("Error deleting webhook:", error);
       res.status(500).json({ message: "Internal server error" });
     }
+  },
+
+  replayWebhook: async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const { emailId, eventId } = req.params;
+    const webhook = await webhookService.getWebhooksCollection().findOne(webhookQuery(req, emailId));
+    const outcome = webhook && await webhookService.replayFailedEvent(webhook, eventId);
+    if (!outcome) return res.status(404).json({ message: "This webhook delivery is unavailable for replay." });
+    await auditService.logActivity(
+      new ObjectId(req.user.id), "WEBHOOK_REPLAY", { emailId, eventId, ok: outcome.ok }, req.user.role,
+    );
+    return res.json({ ok: outcome.ok });
   },
 
   testWebhook: async (req, res) => {

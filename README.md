@@ -152,6 +152,9 @@ All routes are served under the `/api` base path.
 - `GET /api/config` - `{ retentionDays, domains }` for the authenticated user (drives frontend expiry chips and domain picker)
 - `GET|PUT|DELETE /api/webhooks/:emailId` - Per-inbox webhook configuration (HMAC-signed deliveries with retries and SSRF protection)
 - `POST /api/webhooks/:emailId/test` - Send a test delivery
+- `POST /api/webhooks/:emailId/replay/:eventId` - Replay an eligible failed email delivery once to its original configured URL
+
+Webhook requests include an `Idempotency-Key`. Keep that key when processing a request so retries and manual replays can be deduplicated. In the inbox webhook dialog, open **Recent deliveries** to replay a failed email delivery. Replay is available for up to 24 hours and only while the original message remains stored, the webhook remains enabled, and its URL and signing secret are unchanged. The newest ten delivery outcomes are retained. A replay makes one request and uses the original event's key.
 
 See `mailserver/README.md` for full request/response details.
 

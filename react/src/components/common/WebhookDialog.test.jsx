@@ -25,3 +25,22 @@ test("shows a retry summary and refreshes it after a test delivery", async () =>
   expect(screen.getByRole("status")).toHaveTextContent("Test delivery succeeded");
   expect(api.post).toHaveBeenCalledWith("/api/webhooks/ops%2Balerts%40example.test/test");
 });
+
+test("replays an eligible failed event from recent deliveries", async () => {
+  const user = userEvent.setup();
+  const at = "2026-07-12T10:00:00.000Z";
+  const settings = { url: "https://example.test/webhook", enabled: true, lastAttemptAt: at };
+  const failed = { eventId: "fixture-event", at, kind: "email", status: "failed", attempts: 5, replayAvailable: true };
+  api.get
+    .mockResolvedValueOnce({ data: { ...settings, lastStatus: "failed", deliveryHistory: [failed] } })
+    .mockResolvedValueOnce({ data: { ...settings, lastStatus: "success", lastDeliveryKind: "replay",
+      deliveryHistory: [{ ...failed, replayAvailable: false }] } });
+  api.post.mockResolvedValue({ data: { ok: true } });
+
+  render(<WebhookDialog open onClose={() => {}} emailId="ops@example.test" />);
+  await user.click(await screen.findByText("Recent deliveries"));
+  await user.click(screen.getByRole("button", { name: /Replay delivery from/ }));
+  expect(await screen.findByText("Webhook replay succeeded")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Replay delivery from/ })).not.toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledWith("/api/webhooks/ops%40example.test/replay/fixture-event");
+});

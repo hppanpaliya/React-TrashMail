@@ -19,6 +19,7 @@ let authToken;
 let receiver;
 let receiverPort;
 let received = [];
+let acceptReplay = false;
 
 const INBOX = "webhook-user@myserver.pw";
 const SECRET = "integration-secret";
@@ -62,7 +63,7 @@ beforeAll(async () => {
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       received.push({ url: req.url, headers: req.headers, body });
-      if (req.url === "/fail") {
+      if (req.url === "/fail" || (req.url === "/unstable" && !acceptReplay)) {
         res.writeHead(500);
         res.end("nope");
       } else {
@@ -83,6 +84,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   received = [];
+  acceptReplay = false;
   config.webhookAllowPrivate = true;
   const db = getDB();
   await db.collection("webhooks").deleteMany({});
@@ -351,5 +353,88 @@ describe("Incoming email triggers webhook delivery", () => {
 
     const stored = await getDB().collection("emails").findOne({ emailId: INBOX, subject: "Still stored" });
     expect(stored).toBeTruthy();
+  });
+});
+
+async function failedEmail(inbox = INBOX) {
+  const doc = {
+    emailId: inbox, subject: "Private message", from: { text: "Sender" },
+    date: new Date(), text: "Private contents", attachments: [{ filename: "mail-file.txt" }],
+  };
+  const { insertedId } = await getDB().collection("emails").insertOne(doc);
+  await deliverForEmail(inbox, { ...doc, _id: insertedId }, { maxAttempts: 2, schedule: [0] });
+  const webhook = await getDB().collection("webhooks").findOne({ emailId: inbox });
+  return { messageId: insertedId, eventId: webhook.deliveryHistory[0].eventId };
+}
+
+describe("Manual webhook replay", () => {
+  const endpoint = `/api/webhooks/${INBOX}`;
+  test("replays one failed event to the same destination with the original idempotency key", async () => {
+    await auth(api().put(endpoint)).send({ url: receiverUrl("/unstable"), secret: SECRET }).expect(200);
+    const { eventId } = await failedEmail();
+    expect(received).toHaveLength(2);
+    expect(received.every((delivery) => delivery.headers["idempotency-key"] === eventId)).toBe(true);
+    const before = await auth(api().get(endpoint)).expect(200);
+    expect(before.body.deliveryHistory[0]).toMatchObject({ eventId, replayAvailable: true });
+    expect(JSON.stringify(before.body)).not.toMatch(/Private contents|Private message|integration-secret|messageId/);
+
+    acceptReplay = true;
+    const path = `${endpoint}/replay/${eventId}`;
+    const requests = await Promise.all([auth(api().post(path)), auth(api().post(path))]);
+    expect(requests.map(({ status }) => status).sort()).toEqual([200, 404]);
+    expect(requests.find(({ status }) => status === 200).body).toEqual({ ok: true });
+    expect(received).toHaveLength(3);
+    expect(received[2].url).toBe("/unstable");
+    expect(received[2].body).toBe(received[0].body);
+    expect(received[2].headers["idempotency-key"]).toBe(eventId);
+    expect(received[2].headers["x-trashmail-signature"]).toBe(received[0].headers["x-trashmail-signature"]);
+    const outcome = await auth(api().get(endpoint)).expect(200);
+    expect(outcome.body.deliveryHistory).toEqual([
+      expect.objectContaining({ eventId, kind: "replay", status: "success", replayAvailable: false }),
+      expect.objectContaining({ eventId, kind: "email", status: "failed", replayAvailable: false }),
+    ]);
+  });
+
+  test("denies replays after message removal, expiry, secret rotation, and webhook replacement", async () => {
+    const configure = (secret = SECRET) => auth(api().put(endpoint)).send({ url: receiverUrl("/unstable"), secret });
+    await configure().expect(200);
+    const removed = await failedEmail();
+    await getDB().collection("emails").deleteOne({ _id: removed.messageId });
+    await auth(api().post(`${endpoint}/replay/${removed.eventId}`)).expect(404);
+
+    const expired = await failedEmail();
+    await getDB().collection("webhooks").updateOne(
+      { emailId: INBOX, "deliveryHistory.eventId": expired.eventId },
+      { $set: { "deliveryHistory.$.replayUntil": new Date(0) } },
+    );
+    await auth(api().post(`${endpoint}/replay/${expired.eventId}`)).expect(404);
+
+    const rotated = await failedEmail();
+    await configure("replacement-secret").expect(200);
+    await auth(api().post(`${endpoint}/replay/${rotated.eventId}`)).expect(404);
+    const replaced = await failedEmail();
+    await auth(api().delete(endpoint)).expect(200);
+    await configure().expect(200);
+    await auth(api().post(`${endpoint}/replay/${replaced.eventId}`)).expect(404);
+    expect(received).toHaveLength(8);
+  });
+
+  test("checks private mailbox ownership and does not retry a failed replay", async () => {
+    const inbox = `private-${"a".repeat(32)}@myserver.pw`;
+    const db = getDB();
+    const owner = await db.collection("users").findOne({ username: "webhooktester" });
+    const { insertedId: readerId } = await db.collection("users").insertOne({ username: "replay-reader", allowedDomains: ["myserver.pw"] });
+    await db.collection("privateMailboxes").insertOne({ _id: inbox, ownerId: owner._id, readerIds: [readerId] });
+    const url = `/api/webhooks/${inbox}`;
+    await auth(api().put(url)).send({ url: receiverUrl("/unstable"), secret: SECRET }).expect(200);
+    const { eventId } = await failedEmail(inbox);
+    const path = `${url}/replay/${eventId}`;
+    const readerToken = jwt.sign({ id: readerId.toString() }, config.jwtSecret);
+    await api().post(path).set("Authorization", `Bearer ${readerToken}`).expect(404);
+    expect(received).toHaveLength(2);
+    await auth(api().post(path)).expect(200, { ok: false });
+    expect(received).toHaveLength(3);
+    await auth(api().post(path)).expect(404);
+    expect(received).toHaveLength(3);
   });
 });
