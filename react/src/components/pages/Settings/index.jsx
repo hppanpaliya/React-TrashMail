@@ -71,7 +71,7 @@ const IntegrationGrants = ({ token }) => {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] items-start gap-4">
       <section className={cardClass} aria-labelledby="integration-key-heading">
         <h3 id="integration-key-heading" className="font-semibold text-ink">Create an API key</h3>
         <p className="mt-1 text-sm text-muted">Give a script read-only access to one inbox for 30 days.</p>
@@ -123,7 +123,7 @@ const IntegrationGrants = ({ token }) => {
   );
 };
 
-const Settings = () => {
+export const SettingsSections = () => {
   const { token, loading } = useAuth();
   const [config, setConfig] = useState(null);
   const [error, setError] = useState("");
@@ -145,9 +145,8 @@ const Settings = () => {
   };
 
   return (
-    <div className={`mx-auto w-full max-w-6xl pt-4 sm:pt-10 ${token ? "" : "px-4 sm:px-6"}`}>
-      <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Settings</h1>
-      <section className="mt-6 grid gap-4" aria-labelledby="integrations-heading">
+    <>
+      <section className="grid gap-4" aria-labelledby="integrations-heading">
         <h2 id="integrations-heading" className="text-xl font-semibold text-ink">Integrations</h2>
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         {!config && !error && <p className="text-sm text-muted" role="status">Loading integration settings…</p>}
@@ -163,17 +162,27 @@ const Settings = () => {
                 <code className="min-w-0 rounded-xl border border-hairline bg-raised px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]">{config.mcpUrl}</code>
                 <Button className="min-h-11" onClick={copyEndpoint}><Copy aria-hidden="true" className="h-4 w-4" /> Copy endpoint</Button>
               </div>
-              {!loading && !token && (
-                <p className="mt-4 text-sm text-muted">
-                  <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">Sign in</Link> to create API keys and manage connections.
-                </p>
-              )}
             </section>
             {!loading && token && <IntegrationGrants key={token} token={token} />}
           </>
         )}
       </section>
       {!loading && token && <EmlPreview key={token} />}
+    </>
+  );
+};
+
+const Settings = () => {
+  const { token } = useAuth();
+  return (
+    <div className={`mx-auto w-full max-w-6xl pt-4 sm:pt-10 ${token ? "" : "px-4 sm:px-6"}`}>
+      <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Settings</h1>
+      {!token && (
+        <p className="mt-2 text-sm text-muted">
+          <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">Sign in</Link> to manage connections and preview test emails.
+        </p>
+      )}
+      <div className="mt-6"><SettingsSections /></div>
     </div>
   );
 };

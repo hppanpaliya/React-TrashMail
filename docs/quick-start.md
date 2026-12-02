@@ -16,7 +16,7 @@ Set the search, read filter and sort order, then open **Saved views (this device
 
 ## Preview a test message
 
-In **Settings**, open **Test tools** and choose a local `.eml` file up to 1 MB. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.
+Open **Settings → Test tools** and choose a local `.eml` file up to 1 MB. Administrators find **Test tools** in **Admin → Settings**. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.
 
 ## Self-host locally
 
@@ -57,7 +57,7 @@ Web Push needs a stable VAPID key pair and a contact address. Generate the keys 
 ## Connect other clients
 
 - Pair a watch or subscribe to RSS from the inbox controls. Follow the [Watch and RSS guide](watch-rss.md).
-- Read the [API and MCP quick start](integrations.md). Open the **Settings** gear and use **Integrations**. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
+- Read the [API and MCP quick start](integrations.md). Open **Settings → Integrations**, or **Admin → Settings → Integrations** if you are an administrator. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
 - For incoming webhooks, select **Webhook settings** in the inbox. Configure an HTTPS destination and signing secret. Validate signatures at the receiver and deduplicate retries.
 
 ## Run the browser acceptance check

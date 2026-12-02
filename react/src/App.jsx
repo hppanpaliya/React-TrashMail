@@ -58,6 +58,12 @@ const PublicOnlyRoute = ({ children }) => {
   return token ? <Navigate to={pathname === "/login" && state?.returnTo === "/settings" ? "/settings" : "/"} replace /> : children;
 };
 
+const SettingsRoute = () => {
+  const { token, user, loading } = useAuth();
+  if (loading || (token && !user)) return <CenteredLoader />;
+  return user?.role === "admin" ? <Navigate to="/admin?section=settings" replace /> : <Settings />;
+};
+
 // Remount the reader on navigation so image consent stays with the open message.
 const MailRoutes = () => {
   const location = useLocation();
@@ -80,7 +86,7 @@ const MailRoutes = () => {
           </PublicOnlyRoute>
         }
       />
-      <Route path="/settings" element={<Settings />} />
+      <Route path="/settings" element={<SettingsRoute />} />
       <Route path="/integrations" element={<Navigate to="/settings" replace />} />
       <Route
         path="/admin"

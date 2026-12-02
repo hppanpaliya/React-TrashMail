@@ -5,6 +5,7 @@ import Input from "../../ui/Input";
 import Button from "../../ui/Button";
 import Skeleton from "../../ui/Skeleton";
 import DomainSetup from "./DomainSetup";
+import { SettingsSections } from "../Settings";
 
 const SettingsTab = () => {
   const showSnackbar = useSnackbar();
@@ -84,6 +85,7 @@ const SettingsTab = () => {
         )}
       </section>
       <DomainSetup />
+      <div className="pt-4"><SettingsSections /></div>
     </div>
   );
 };
