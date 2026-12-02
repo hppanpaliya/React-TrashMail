@@ -51,6 +51,7 @@ function createEmailDocument(html, loadRemote) {
       body { margin: 0; overflow-wrap: anywhere; }
       table { max-width: 100vw; }
       img { max-width: 100%; object-fit: contain; }
+      ${loadRemote ? "" : 'img:is([src^="https:" i], [src^="http:" i]):is(:not([alt]), [alt=""]) { visibility: hidden; }'}
     </style>
     ${html}`;
 }

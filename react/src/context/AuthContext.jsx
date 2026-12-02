@@ -7,12 +7,20 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [verificationFailed, setVerificationFailed] = useState(false);
   const [token, setToken] = useState(localStorage.getItem("token"));
   const [mailListHistory] = useState(() => new Map());
 
   const logout = useCallback(() => {
+    navigator.serviceWorker?.getRegistration().then(async registration => {
+      const subscription = await registration?.pushManager?.getSubscription();
+      await subscription?.unsubscribe();
+    }).catch(() => {});
     localStorage.removeItem("token");
     mailListHistory.clear();
+    localStorage.removeItem("recentInboxes");
+    localStorage.removeItem("lastEmailId");
+    setVerificationFailed(false);
     setToken(null);
     setUser(null);
   }, [mailListHistory]);
@@ -50,13 +58,14 @@ export const AuthProvider = ({ children }) => {
         if (response.ok) {
           const userData = await response.json();
           if (!ignore) setUser(userData);
-        } else {
+        } else if (response.status === 401 || response.status === 403) {
           logout();
+        } else {
+          setVerificationFailed(true);
         }
       } catch (error) {
         if (error.name === "AbortError" || ignore) return; // expected on token change/unmount
-        console.error("Error fetching user:", error);
-        logout();
+        if (!ignore) setVerificationFailed(true);
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -109,6 +118,15 @@ export const AuthProvider = ({ children }) => {
   );
 
   const value = useMemo(() => ({ user, token, loading, login, signup, logout, mailListHistory }), [user, token, loading, login, signup, logout, mailListHistory]);
+
+  if (verificationFailed && token) {
+    return <main className="mx-auto max-w-md px-5 py-12">
+      <h1 className="text-xl font-semibold">Could not reconnect</h1>
+      <p className="my-3">Check your connection and try again to open your inbox.</p>
+      <button className="mr-6 min-h-11 underline" onClick={() => window.location.reload()}>Try again</button>
+      <button className="min-h-11 underline" onClick={logout}>Sign out</button>
+    </main>;
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

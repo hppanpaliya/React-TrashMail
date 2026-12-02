@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Dialog from "../ui/Dialog";
 import Switch from "../ui/Switch";
 import { watchPath } from "../../utils/routes";
+
+const QRCodeSVG = lazy(() => import("qrcode.react").then(module => ({ default: module.QRCodeSVG })));
 
 // QR code for an email address, scannable on a phone.
 // Optionally encodes the /watch/:emailId URL instead — handy for opening
@@ -24,7 +25,9 @@ const QrCodeDialog = ({ open, onClose, value, title = "Scan email address" }) =>
     <Dialog open={open} onClose={onClose} title={showWatchMode ? "Scan to open watch view" : title} maxWidth="max-w-xs">
       <div className="flex flex-col items-center gap-4 pt-1">
         <div className="rounded-2xl bg-white p-3 leading-none shadow-card">
-          <QRCodeSVG value={encoded} size={208} bgColor="#ffffff" fgColor="#000000" marginSize={1} />
+          <Suspense fallback={<div className="h-52 w-52" role="status" aria-label="Loading QR code" />}>
+            <QRCodeSVG value={encoded} size={208} bgColor="#ffffff" fgColor="#000000" marginSize={1} />
+          </Suspense>
         </div>
         <p className="max-w-full break-all text-center text-xs text-muted">{encoded}</p>
         {isAddress && (

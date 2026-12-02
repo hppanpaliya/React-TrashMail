@@ -18,7 +18,7 @@ Four production messages and the All Mail list were opened in a signed-in deskto
 | All Mail | Five complete cards visible on a desktop window, though a page contained 50 messages. | Reuse a denser accessible row in both list views. Test keyboard, touch, long recipients, BCC and the route back to the originating list. |
 | Admin conflicts | Seven historic visits, only one current account, zero retained messages. Historical access was grouped before looking up current accounts. | Count recent views from at least two existing enabled accounts. Preserve historical audit records. |
 
-The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. The baseline repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. The updated reader records one deliberate shortcut: it estimates short-message height and offers Expand for unusual sender layouts. No per-repository cost or speed savings have been measured.
+The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. The baseline repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. The release records two deliberate shortcuts. The reader estimates short-message height and offers Expand for unusual sender layouts. The macOS Playwright WebKit smoke run blocks worker registration after a reproducible networking-process crash; re-enable it when the engine passes that case. No per-repository cost or speed savings have been measured.
 
 ## Competitive research
 
@@ -47,6 +47,12 @@ Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity an
 | 4. Developer integration | HTTPS MCP endpoint, discovery, browser login, per-inbox consent, scoped REST credentials and connection management. | Demonstrate connect → list tools → read test mail → revoke. Test invalid scopes, changed domains, expired tokens, cross-mailbox access and two independent clients. Publish client-specific limitations. |
 | 5. Notifications | Subscribe per inbox and device. Send Web Push after successful deduplicated delivery. Keep lock-screen content generic. | Permission follows a user gesture. Disabling stops delivery. Expired subscriptions are cleaned up. Failed push cannot block SMTP. Verify iOS Home Screen installation, Android delivery and opening a notification from a locked device. |
 | 6. Self-host operations | Quick start, configuration, smoke tests, rollout and restore procedure. | A new install receives a message; recreating the container preserves MongoDB, attachments and stable credentials. Demonstrate a rollback on a disposable instance before production migration. |
+
+## Current implementation
+
+The repository includes the renderer/list fixes, recent-conflicts report, named pins, pairing, RSS, REST, MCP, Web Push and the independent-browser smoke harness. The initial MCP tools list/search a selected inbox and read a message with bounded attachment metadata. Both personal API keys and OAuth connections can be revoked. Detailed client instructions are in the [integration guide](integrations.md).
+
+Physical-device acceptance is tracked separately from browser-engine checks. Opt-in delivery on iPhone and Android still needs testing with a real device subscription. A standards-client test cannot certify that every commercial AI provider accepts a custom remote connector.
 
 ## Subsequent feature backlog
 
