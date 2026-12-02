@@ -98,6 +98,9 @@ function createApp() {
   // Parse JSON bodies first so downstream sanitizers see req.body
   app.use(express.json({ limit: "10kb" })); // Limit body size
 
+  // OAuth and JSON-RPC validate their own inputs and must preserve parameter names and values.
+  require("./routes/integrationRoutes")(app, limiter, allowedOrigins);
+
   // Data Sanitization against NoSQL query injection (must run AFTER body parse)
   app.use(mongoSanitize());
 

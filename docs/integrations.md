@@ -1,0 +1,43 @@
+# JSMails developer access
+
+## Enable on a self-hosted instance
+
+Set `INTEGRATIONS_ORIGIN=https://mail.example.com` in the mailserver environment to the public origin of JSMails. For Docker Compose, set it in the project’s `.env`. Use the same public URL for the browser and client, with no path or query. Use a trusted HTTPS certificate and route `/mcp`, `/.well-known/*`, `/authorize`, `/register`, `/token`, `/revoke`, `/integrations`, and `/api/integrations/*` to JSMails. HTTP is available on `localhost` or `127.0.0.1` for local development.
+
+For a browser-based MCP client, add its exact origin to the same deployment’s `ALLOWED_ORIGINS`. Desktop or server clients typically send requests without an Origin header.
+
+## Connect an MCP client
+
+1. Add a remote Streamable HTTP MCP server with URL `https://mail.example.com/mcp`.
+2. Start the connection and follow the browser prompt to JSMails. Sign in with your existing JSMails username and password on that page.
+3. Verify the client and callback, then enter the exact inbox address to share. Send or receive a test message there.
+4. Ask the client to call `list_messages` to find the test message, then `read_message` with its returned ID.
+
+The endpoint serves the 2026-07-28 MCP revision and 2025-era Streamable HTTP clients. Your client needs OAuth authorization-code flow with S256 PKCE, OAuth discovery and dynamic client registration. Supported registration methods are `none` and `client_secret_post`. The scope is `inbox:read`. A client that requires Client ID Metadata Documents, a manually provisioned client ID or a different transport needs additional support. Management and consent run on the JSMails origin.
+
+OAuth access tokens expire after one hour. Refresh tokens rotate and the connection expires 30 days after the connection is established. Open **Developer access** at `/integrations` to revoke a connection. An account’s current domain permissions apply to every request. A grant covers only the address selected at approval, under JSMails’ existing domain-level access model.
+
+## Read an inbox from a script
+
+Open `https://mail.example.com/integrations`. Sign in, enter an address and create a read-only API key. Copy the key when it appears. It expires after 30 days and can be revoked on the same page.
+
+Set `JSMAILS_KEY` in the calling shell or secret manager, then fetch the list and use a returned message ID.
+
+```sh
+JSMAILS_URL=https://mail.example.com
+curl -fsS -H "Authorization: Bearer $JSMAILS_KEY" \
+  "$JSMAILS_URL/api/integrations/messages?limit=10"
+
+MESSAGE_ID=replace-with-an-id-from-the-list
+curl -fsS -H "Authorization: Bearer $JSMAILS_KEY" \
+  "$JSMAILS_URL/api/integrations/messages/$MESSAGE_ID"
+```
+
+| Operation | MCP tool | REST endpoint |
+| --- | --- | --- |
+| List or search messages | `list_messages` | `GET /api/integrations/messages` |
+| Read a message by ID | `read_message` | `GET /api/integrations/messages/{id}` |
+
+Listing accepts `limit` from 1 to 50 and defaults to 20. Pass `search` for a case-insensitive literal match on the sender or subject, up to 80 characters. When `nextBefore` is present, pass it back as `before` with the same search to continue.
+
+Reading returns up to 16,000 characters of stored plain text and up to 50 attachment filenames and content types. Each result indicates truncation. The message stays unread if it was unread before. Treat sender, subject, text and attachment names as untrusted email content. Opening a link or downloading an attachment is a separate user action in the web app.

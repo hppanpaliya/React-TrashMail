@@ -67,6 +67,17 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         console.error("Warning: could not create unique index on webhooks.emailId:", indexErr.message);
       }
 
+      try {
+        const grants = db.collection("integrationGrants");
+        await grants.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+        await grants.createIndex({ secretHash: 1 }, { unique: true });
+        await grants.createIndex({ refreshHash: 1 }, { unique: true, sparse: true });
+        await grants.createIndex({ ownerId: 1, _id: -1 });
+        await db.collection("emails").createIndex({ emailId: 1, _id: -1 });
+      } catch (indexErr) {
+        console.error("Warning: could not create integration indexes:", indexErr.message);
+      }
+
       console.log("Connected to MongoDB");
       return;
     } catch (err) {
