@@ -14,6 +14,7 @@ const ConflictsTab = () => {
 
   return (
     <div>
+      <p className="mb-3 text-sm text-muted">Inboxes viewed by two or more current, enabled accounts during the mail retention period.</p>
       <TableSearch value={search} onChange={setSearch} placeholder="Search conflicts…" />
       <DataTable columns={conflictColumns} {...tableProps} noDataMessage="No conflicts found" getRowKey={(row, i) => row.emailId ?? i} />
     </div>

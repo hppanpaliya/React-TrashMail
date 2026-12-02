@@ -1,4 +1,5 @@
 const { getDB } = require("../db");
+const { getEffectiveRetentionDays } = require("./settingsService");
 const sseService = require("./sseService");
 const { escapeRegex } = require("../utils/regex");
 
@@ -78,65 +79,36 @@ const auditService = {
     const db = getDB();
     const skip = (page - 1) * limit;
 
-    // Find emailIds that have been accessed (VIEW_INBOX) by more than one distinct user
-    const pipeline = [
-      { $match: { action: "VIEW_INBOX" } },
-      { 
-        $group: { 
-          _id: "$details.emailId", 
-          users: { $addToSet: "$userId" },
-          accessCount: { $sum: 1 },
-          lastAccess: { $max: "$timestamp" }
-        } 
-      },
-      { $match: { $expr: { $gt: [{ $size: "$users" }, 1] } } },
-      { $project: { emailId: "$_id", users: 1, accessCount: 1, lastAccess: 1, _id: 0 } }
-    ];
+    const days = await getEffectiveRetentionDays();
+    const since = new Date(Date.now() - days * 86400000);
+    const match = { action: "VIEW_INBOX", timestamp: { $gte: since } };
+    if (search) match["details.emailId"] = { $regex: escapeRegex(String(search).slice(0, 128)), $options: "i" };
+    const sortKey = CONFLICT_SORT.has(sortBy) ? sortBy : "lastAccess";
+    const sort = { [sortKey]: sortOrder === "asc" ? 1 : -1 };
+    if (sortKey !== "emailId") sort.emailId = 1;
 
-    if (search) {
-      // Escape metacharacters and cap length: user input is matched literally.
-      pipeline.push({ $match: { emailId: { $regex: escapeRegex(String(search).slice(0, 128)), $options: 'i' } } });
-    }
-
-    const sortKey = CONFLICT_SORT.has(sortBy) ? sortBy : 'lastAccess';
-    const sort = { [sortKey]: sortOrder === 'asc' ? 1 : -1 };
-    pipeline.push({ $sort: sort });
-
-    // Count total before pagination
-    const countPipeline = [...pipeline, { $count: "total" }];
-    const countResult = await db.collection("audit_logs").aggregate(countPipeline).toArray();
-    const total = countResult.length > 0 ? countResult[0].total : 0;
-
-    pipeline.push({ $skip: skip });
-    pipeline.push({ $limit: limit });
-
-    // Lookup usernames
-    pipeline.push({
-      $lookup: {
-        from: "users",
-        localField: "users",
-        foreignField: "_id",
-        as: "userDetails"
-      }
-    });
-    
-    pipeline.push({
-      $addFields: {
-        users: {
-          $map: {
-            input: "$userDetails",
-            as: "u",
-            in: "$$u.username"
-          }
-        }
-      }
-    });
-    
-    pipeline.push({ $project: { userDetails: 0 } });
-
-    const conflicts = await db.collection("audit_logs").aggregate(pipeline).toArray();
-
-    return { conflicts, total, page, totalPages: Math.ceil(total / limit) };
+    const [result] = await db.collection("audit_logs").aggregate([
+      { $match: match },
+      { $group: {
+        _id: { inbox: "$details.emailId", user: "$userId" },
+        views: { $sum: 1 }, latest: { $max: "$timestamp" }
+      } },
+      { $lookup: { from: "users", localField: "_id.user", foreignField: "_id", as: "account" } },
+      { $unwind: "$account" },
+      { $match: { "account.disabled": { $ne: true } } },
+      { $group: {
+        _id: "$_id.inbox", users: { $push: "$account.username" },
+        accessCount: { $sum: "$views" }, lastAccess: { $max: "$latest" }
+      } },
+      { $match: { "users.1": { $exists: true } } },
+      { $project: { emailId: "$_id", _id: 0, users: 1, accessCount: 1, lastAccess: 1 } },
+      { $facet: {
+        conflicts: [{ $sort: sort }, { $skip: skip }, { $limit: limit }],
+        count: [{ $count: "total" }]
+      } }
+    ]).toArray();
+    const total = result.count[0]?.total || 0;
+    return { conflicts: result.conflicts, total, page, totalPages: Math.ceil(total / limit) };
   },
 
   // retentionDays === null means "delete all"; callers must gate that path

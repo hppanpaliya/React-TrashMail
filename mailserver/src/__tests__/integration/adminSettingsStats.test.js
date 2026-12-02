@@ -116,3 +116,25 @@ describe("DELETE /api/admin/logs confirmDeleteAll", () => {
     expect(res.status).toBe(400);
   });
 });
+
+test("conflicts count recent views by distinct existing, enabled accounts", async () => {
+  const db = getDB();
+  const users = db.collection("users");
+  const accounts = await users.insertMany([{ username: "current" }, { username: "gone" }, { username: "disabled", disabled: true }]);
+  await users.deleteOne({ _id: accounts.insertedIds[1] });
+  const current = accounts.insertedIds[0];
+  const old = new Date(Date.now() - 4000 * 86400000);
+  const now = new Date();
+  const view = (emailId, userId, timestamp = now) => ({ details: { emailId }, action: "VIEW_INBOX", timestamp, userId });
+  const logs = [
+    view("stale@test.com", admin._id), view("stale@test.com", current, old),
+    view("stale@test.com", accounts.insertedIds[1]), view("stale@test.com", accounts.insertedIds[2]),
+    view("active@test.com", admin._id), view("active@test.com", current), view("active@test.com", current)
+  ];
+  await db.collection("audit_logs").insertMany(logs);
+  const res = await request(app).get("/api/admin/conflicts").set("Authorization", `Bearer ${adminToken}`);
+  expect(res.status).toBe(200);
+  expect(res.body.total).toBe(1);
+  expect(res.body.conflicts[0]).toMatchObject({ emailId: "active@test.com", accessCount: 3, users: expect.arrayContaining(["current", "settingsadmin"]) });
+  expect(await db.collection("audit_logs").countDocuments({ action: "VIEW_INBOX" })).toBe(7);
+});
