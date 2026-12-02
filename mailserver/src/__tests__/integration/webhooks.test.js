@@ -9,7 +9,8 @@ const { connectMongoDB, closeMongoDB, getDB } = require("../../db");
 const createApp = require("../../app");
 const config = require("../../config");
 const { handleIncomingEmail } = require("../../services/emailService");
-const { deliverForEmail } = require("../../services/webhookService");
+const webhookService = require("../../services/webhookService");
+const { deliverForEmail } = webhookService;
 
 let mongoServer;
 let app;
@@ -259,6 +260,22 @@ describe("POST /api/webhooks/:emailId/test", () => {
 });
 
 describe("Incoming email triggers webhook delivery", () => {
+  let deliveries;
+
+  beforeEach(() => {
+    // Keep every production attempt while eliminating the delay in this fixture.
+    deliveries = jest.spyOn(webhookService, "deliverForEmail")
+      .mockImplementation((emailId, message) => deliverForEmail(emailId, message, { schedule: [0] }));
+  });
+
+  afterEach(async () => {
+    try {
+      await Promise.all(deliveries.mock.results.map(({ value }) => value));
+    } finally {
+      deliveries.mockRestore();
+    }
+  });
+
   const deliverEmail = async (to, subject, text) => {
     const emailStream = new Readable();
     emailStream.push(
@@ -331,7 +348,7 @@ describe("Incoming email triggers webhook delivery", () => {
     await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl(), enabled: false });
 
     await deliverEmail(INBOX, "No webhook", "Should not be delivered");
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(deliveries.mock.results[0].value).resolves.toBeNull();
 
     expect(received.length).toBe(0);
     // Email is still stored normally
@@ -341,18 +358,19 @@ describe("Incoming email triggers webhook delivery", () => {
 
   test("does not deliver for inboxes without a webhook", async () => {
     await deliverEmail("other@myserver.pw", "No config", "Nothing configured");
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(deliveries.mock.results[0].value).resolves.toBeNull();
     expect(received.length).toBe(0);
   });
 
-  test("email ingestion succeeds even when webhook delivery cannot start", async () => {
-    // Unreachable port (and allowPrivate on, so it gets as far as fetch)
-    await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: "http://127.0.0.1:1/hook" });
+  test("email ingestion succeeds even when all webhook attempts fail", async () => {
+    await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl("/fail") }).expect(200);
 
     await deliverEmail(INBOX, "Still stored", "Webhook target is down");
 
     const stored = await getDB().collection("emails").findOne({ emailId: INBOX, subject: "Still stored" });
     expect(stored).toBeTruthy();
+    await expect(deliveries.mock.results[0].value).resolves.toMatchObject({ ok: false, attempts: 5 });
+    expect(received).toHaveLength(5);
   });
 });
 
