@@ -1,12 +1,16 @@
 import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
+import { useAuth } from "../../../context/AuthContext";
 import Input from "../../ui/Input";
 
-export const InboxLink = ({ to, children }) => (
-  <Link to={to} target="_blank" className="break-all text-accent hover:underline focus-ring rounded">
-    {children}
-  </Link>
-);
+export const InboxLink = ({ to, children }) => {
+  const demo = useAuth()?.demo;
+  return (
+    <Link to={to} target={demo ? undefined : "_blank"} className="break-all text-accent hover:underline focus-ring rounded">
+      {children}
+    </Link>
+  );
+};
 
 export const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
 

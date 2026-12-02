@@ -1,0 +1,169 @@
+{
+  "settings": { "emailRetentionDays": 30, "source": "env" },
+  "observability": {
+    "smtp": { "averageMs": 42, "processed": 38, "failed": 1 },
+    "webhooks": { "configured": 4, "attempted": 3, "failing": 1, "disabledAfterFailures": 1 },
+    "cleanup": { "lagMs": 7800000, "status": "ok" }
+  },
+  "domains": {
+    "demo.example": {
+      "status": "found",
+      "records": [
+        { "exchange": "mx1.demo.example", "priority": 10 },
+        { "exchange": "mx2.demo.example", "priority": 20 }
+      ],
+      "challenge": { "value": "jsmails-verification=sample-studio-domain", "verifiedHoursAgo": 72 },
+      "txtMatches": true
+    },
+    "team.demo.example": {
+      "status": "empty",
+      "records": [],
+      "txtMatches": false
+    }
+  },
+  "users": [
+    { "_id": "demo-admin", "username": "studio-admin", "role": "admin", "allowedDomains": "*" },
+    { "_id": "demo-cedar", "username": "cedar", "role": "user", "allowedDomains": ["demo.example"] },
+    { "_id": "demo-finley", "username": "finley", "role": "user", "allowedDomains": ["demo.example", "team.demo.example"] },
+    { "_id": "demo-harbor", "username": "harbor", "role": "user", "allowedDomains": null },
+    { "_id": "demo-rowan", "username": "rowan", "role": "user", "allowedDomains": null, "disabled": true }
+  ],
+  "invites": [
+    { "code": "DEMO-INVITE-OPEN", "role": "user", "createdHoursAgo": 8, "expiresInHours": 160 },
+    { "code": "DEMO-INVITE-ADMIN", "role": "admin", "createdHoursAgo": 12 },
+    { "code": "DEMO-INVITE-USED", "role": "user", "createdHoursAgo": 145, "usedBy": "demo-finley" },
+    { "code": "DEMO-INVITE-EXPIRED", "role": "user", "createdHoursAgo": 240, "expiresInHours": -72 }
+  ],
+  "logs": [
+    { "hoursAgo": 0.25, "userId": "demo-cedar", "action": "VIEW_INBOX", "details": { "emailId": "studio@demo.example" } },
+    {
+      "hoursAgo": 0.5,
+      "userId": "demo-finley",
+      "action": "READ_EMAIL",
+      "details": { "emailId": "studio@demo.example", "messageId": "coffee-receipt" }
+    },
+    { "hoursAgo": 1, "userId": "demo-finley", "action": "VIEW_INBOX", "details": { "emailId": "studio@demo.example" } },
+    {
+      "hoursAgo": 2,
+      "userId": "demo-harbor",
+      "action": "READ_EMAIL",
+      "details": { "emailId": "project@demo.example", "messageId": "print-inventory" }
+    },
+    { "hoursAgo": 2.5, "userId": "demo-harbor", "action": "VIEW_INBOX", "details": { "emailId": "project@demo.example" } },
+    { "hoursAgo": 4, "userId": "demo-admin", "action": "VIEW_INBOX", "details": { "emailId": "project@demo.example" } },
+    { "hoursAgo": 5, "userId": "demo-cedar", "action": "READ_EMAIL", "details": { "emailId": "studio@demo.example", "messageId": "workshop-plan" } },
+    { "hoursAgo": 7, "userId": "demo-cedar", "action": "READ_EMAIL", "details": { "emailId": "studio@demo.example", "messageId": "studio-arrival" } },
+    { "hoursAgo": 8, "userId": "demo-admin", "action": "GENERATE_INVITE", "details": { "code": "DEMO-INVITE-OPEN", "role": "user" } },
+    { "hoursAgo": 9, "userId": "demo-admin", "action": "UPDATE_USER_STATUS", "details": { "username": "rowan", "disabled": true } },
+    { "hoursAgo": 12, "userId": "demo-admin", "action": "GENERATE_INVITE", "details": { "code": "DEMO-INVITE-ADMIN", "role": "admin" } },
+    { "hoursAgo": 29, "userId": "demo-cedar", "action": "VIEW_INBOX", "details": { "emailId": "studio@demo.example" } },
+    { "hoursAgo": 196, "userId": "demo-harbor", "action": "VIEW_INBOX", "details": { "emailId": "project@demo.example" } },
+    { "hoursAgo": 864, "userId": "demo-admin", "action": "UPDATE_SETTINGS", "details": { "emailRetentionDays": 30 } }
+  ],
+  "inboxes": [
+    {
+      "name": "Project inbox",
+      "address": "project@demo.example",
+      "messages": [
+        {
+          "_id": "print-inventory",
+          "subject": "Print run inventory",
+          "sender": "Paper Street Studio",
+          "senderAddress": "print@paperstreet.example",
+          "receivedHoursAgo": 3,
+          "text": "The sample inventory includes the remaining paper stock for this week's print run.",
+          "attachments": [
+            {
+              "filename": "print-inventory.csv",
+              "contentType": "text/csv",
+              "content": "Stock,Sheets\nCotton rag,80\nRecycled kraft,120\nBristol,60\n"
+            }
+          ]
+        },
+        {
+          "_id": "print-proof",
+          "subject": "Proofs ready for review",
+          "sender": "Cedar Press",
+          "senderAddress": "proofs@cedarpress.example",
+          "receivedHoursAgo": 9,
+          "text": "The proofs are ready. Please review the indigo and warm gray samples at the studio."
+        },
+        {
+          "_id": "supply-pickup",
+          "subject": "Paper order ready for pickup",
+          "sender": "Birch Paper Company",
+          "senderAddress": "pickup@birchpaper.example",
+          "receivedHoursAgo": 19,
+          "text": "Your paper order is on the pickup shelf. Bring the sample order reference BPC-420."
+        },
+        {
+          "_id": "project-notes",
+          "subject": "Notes from the launch meeting",
+          "sender": "Paper Street Studio",
+          "senderAddress": "workshops@paperstreet.example",
+          "receivedHoursAgo": 27,
+          "text": "The team approved the first two print runs. The attached checklist is for the next review.",
+          "attachments": [
+            {
+              "filename": "launch-checklist.txt",
+              "contentType": "text/plain",
+              "content": "Sample launch checklist\n- Review final layout\n- Confirm paper stock\n- Assemble proof packets\n"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Postmaster inbox",
+      "address": "postmaster@demo.example",
+      "messages": [
+        {
+          "_id": "delivery-summary",
+          "subject": "Daily sample delivery summary",
+          "sender": "Mail Operations",
+          "senderAddress": "reports@ops.example",
+          "receivedHoursAgo": 1,
+          "text": "The demo SMTP service processed 38 messages in its latest reporting window. One sample message failed."
+        },
+        {
+          "_id": "tls-rotation",
+          "subject": "Scheduled TLS certificate rotation",
+          "sender": "Mail Operations",
+          "senderAddress": "notices@ops.example",
+          "receivedHoursAgo": 20,
+          "text": "The fictional mail cluster will rotate its certificate during the next maintenance window."
+        },
+        {
+          "_id": "mx-change-summary",
+          "subject": "MX configuration review",
+          "sender": "Mail Operations",
+          "senderAddress": "notices@ops.example",
+          "receivedHoursAgo": 51,
+          "text": "The demo.example configuration lists two sample mail exchanges. Both are shown in the Admin settings."
+        }
+      ]
+    },
+    {
+      "name": "Abuse inbox",
+      "address": "abuse@demo.example",
+      "messages": [
+        {
+          "_id": "case-218",
+          "subject": "Sample abuse report CS-218",
+          "sender": "Mailbox Integrity",
+          "senderAddress": "reports@integrity.example",
+          "receivedHoursAgo": 14,
+          "text": "The fictional report CS-218 was reviewed and closed. It was generated for demonstration."
+        },
+        {
+          "_id": "mail-policy-review",
+          "subject": "Mail policy review complete",
+          "sender": "Mailbox Integrity",
+          "senderAddress": "reports@integrity.example",
+          "receivedHoursAgo": 72,
+          "text": "This sample confirms that the quarterly review closed with no open items."
+        }
+      ]
+    }
+  ]
+}
