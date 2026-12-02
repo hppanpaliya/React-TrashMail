@@ -36,6 +36,7 @@
     "mime-types": "^3.0.2",
     "mongodb": "^7.5.0",
     "node-cron": "^4.6.0",
+    "parse5": "^7.3.0",
     "sanitize-html": "^2.18.2",
     "smtp-server": "^3.19.24",
     "undici": "^8.12.4",

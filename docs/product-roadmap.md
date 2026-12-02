@@ -12,7 +12,7 @@ Four production messages and the All Mail list were opened in a signed-in deskto
 
 | Case | Baseline | Release check |
 | --- | --- | --- |
-| Social notification | The original contained 15 nested tables and five cells spanning columns. The production sanitizer kept all 15 tables and discarded every span. Buttons and footer landed in different narrow columns. | Test the sanitizer with a redacted multi-column example, then compare screenshots with images blocked and allowed. Preserve the email sandbox. |
+| Social notification | The original contained 15 nested tables and five cells spanning columns. The production sanitizer kept all 15 tables and discarded every span. The sanitizer also reparented rows when the sender omitted a closing row tag and included a stray end tag. Matching the browser’s HTML5 tree construction before sanitizing restored the original table hierarchy and footer width. | Test the sanitizer with a redacted multi-column example, then compare screenshots with images blocked and allowed. Preserve the email sandbox. |
 | Meeting confirmation | A short text-heavy HTML body sat above a large empty white area with a remote-image control. | Simple HTML has a compact reader. Offer image consent only if external resources are present. |
 | Usage alert and verification mail | The text column and primary button were readable. The blocked logo displayed as a broken image. | Keep the button legible and usable, with a reasonable logo fallback. |
 | All Mail | Five complete cards visible on a desktop window, though a page contained 50 messages. | Reuse a denser accessible row in both list views. Test keyboard, touch, long recipients, BCC and the route back to the originating list. |

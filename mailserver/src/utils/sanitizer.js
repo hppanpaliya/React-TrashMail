@@ -1,4 +1,5 @@
 const sanitizeHtml = require('sanitize-html');
+const { parse, serialize } = require('parse5');
 
 // The result is displayed in the email viewer's sandboxed iframe. Its CSP
 // controls network access so embedded styles can retain the sender's layout.
@@ -7,7 +8,10 @@ const sanitizeEmailHTML = (html) => {
     return '';
   }
 
-  return sanitizeHtml(html, {
+  // Mail clients repair omitted and stray table tags using HTML5 tree construction.
+  // Normalize first so the sanitizer cannot move a footer into a neighboring table.
+  const document = /<table[\s>]/i.test(html) ? serialize(parse(html)) : html;
+  return sanitizeHtml(document, {
     allowVulnerableTags: true, // Retain <style> for the sandboxed email viewer.
     allowedTags: sanitizeHtml.defaults.allowedTags.concat([
       'html', 'head', 'body', 'style', 'center', 'font', 'img'

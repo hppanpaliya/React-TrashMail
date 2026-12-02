@@ -50,7 +50,9 @@ test("keeps remote image URLs for opt-in and strips active markup", () => {
 test("preserves table cell spans and header scope", () => {
   const html = '<table><tr><th colspan="3" scope="colgroup">Heading</th></tr>' +
     '<tr><td rowspan="2">Logo</td><td colspan="2">Message</td></tr></table>';
-  expect(sanitizeEmailHTML(html)).toBe(html);
+  const rendered = sanitizeEmailHTML(html);
+  expect(rendered).toContain('<th colspan="3" scope="colgroup">Heading</th>');
+  expect(rendered).toContain('<td rowspan="2">Logo</td><td colspan="2">Message</td>');
 });
 
 test("serves attachments with Unicode filenames", () => {
@@ -71,4 +73,12 @@ test("serves attachments with Unicode filenames", () => {
   expect(headers.get("Content-Disposition")).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
   expect(headers.get("Content-Type")).toBe("application/pdf");
   expect(response.sendFile).toHaveBeenCalledWith(expect.stringContaining(filename), expect.any(Function));
+});
+
+test("keeps a footer in its own row when sender tables have omitted and stray end tags", () => {
+  const html = '<table><tr><td><table><tr><td>One</td><tr><td>Two</td></tr></tr>' +
+    '</table></td></tr><tr><td>Footer</td></tr></table>';
+  expect(sanitizeEmailHTML(html)).toContain(
+    'Two</td></tr></tbody></table></td></tr><tr><td>Footer</td></tr>'
+  );
 });
