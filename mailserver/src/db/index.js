@@ -26,6 +26,7 @@ async function connectWithRetry(retries = 5, delay = 5000) {
       // but do not prevent startup.
       try {
         await db.collection("emails").createIndex({ emailId: 1 });
+        await db.collection("push_subscriptions").createIndex({ inbox: 1 });
         await db.collection("emails").createIndex({ date: -1 }); // For sorting by date
       } catch (indexErr) {
         console.error("Warning: could not create emails indexes:", indexErr.message);

@@ -19,10 +19,16 @@ services:
       - MONGO_URI=mongodb://mongo:27017
       - DB_NAME=${DB_NAME:-myemails}
       - PORT=4000
+      - ALLOWED_DOMAINS=${ALLOWED_DOMAINS:-example.com}
       - SMTP_PORT=2525 # >1024 so the non-root user can bind without extra caps
       - TRUST_PROXY=${TRUST_PROXY:-1}
       # NODE_ENV=production activates the JWT_SECRET fail-fast guard.
       - NODE_ENV=production
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      - INTEGRATIONS_ORIGIN=${INTEGRATIONS_ORIGIN:-}
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
     volumes:
       # Bind mount must be writable by UID 1000 (the image runs as user `node`).

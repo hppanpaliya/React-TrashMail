@@ -6,7 +6,8 @@ const { ObjectId } = require('mongodb');
 const authMiddleware = async (req, res, next) => {
   // Get token from header or query parameter (for SSE)
   // Support both 'Authorization: Bearer TOKEN' and 'x-auth-token: TOKEN' formats
-  let token = req.header('x-auth-token') || req.query.token;
+  const legacyStream = req.method === 'GET' && /^\/api\/sse(?:-all|\/[^/]+)\/?$/.test(req.originalUrl.split('?')[0]);
+  let token = req.header('x-auth-token') || (legacyStream && req.query.token);
   
   // Check for Bearer token in Authorization header
   const authHeader = req.header('Authorization');

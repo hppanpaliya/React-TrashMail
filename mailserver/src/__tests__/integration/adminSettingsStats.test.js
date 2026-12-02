@@ -56,6 +56,9 @@ describe("Admin settings (email retention)", () => {
     const res = await request(app).get("/api/admin/settings").set("Authorization", `Bearer ${adminToken}`);
     expect(res.body).toEqual({ emailRetentionDays: 90, source: "db" });
 
+    const clientConfig = await request(app).get("/api/config").set("Authorization", `Bearer ${adminToken}`);
+    expect(clientConfig.body.retentionDays).toBe(90);
+
     // The cron path resolves the same effective value
     expect(await settingsService.getEffectiveRetentionDays()).toBe(90);
 

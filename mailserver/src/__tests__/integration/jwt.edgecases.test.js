@@ -36,6 +36,12 @@ afterAll(async () => {
 const hit = (token) => request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
 
 describe("JWT edge cases", () => {
+  test("account tokens in URLs do not authorize ordinary API calls", async () => {
+    const token = jwt.sign({ id: user._id.toString() }, config.jwtSecret);
+    await request(app).get("/api/auth/me").query({ token }).expect(401);
+    await hit(token).expect(200);
+  });
+
   test("expired token is rejected with 401", async () => {
     const token = jwt.sign({ id: user._id.toString(), role: "user" }, config.jwtSecret, { expiresIn: "-10s" });
     const res = await hit(token);

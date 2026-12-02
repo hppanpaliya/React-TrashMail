@@ -37,7 +37,7 @@ COPY react/index.html react/vite.config.js react/jsconfig.json /React-TrashMail/
 COPY mailserver/server.js /React-TrashMail/mailserver/
 COPY mailserver/src /React-TrashMail/mailserver/src
 COPY mailserver/scripts /React-TrashMail/mailserver/scripts
-COPY mailserver/jest-config.js /React-TrashMail/mailserver/
+COPY mailserver/jest.config.js /React-TrashMail/mailserver/
 COPY mailserver/jest-setup.js /React-TrashMail/mailserver/
 
 # Build React

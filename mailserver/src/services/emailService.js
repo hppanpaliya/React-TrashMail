@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const { getDB } = require("../db");
 const { ObjectId, Binary } = require("mongodb");
 const sseService = require("./sseService");
+const { notifyInbox } = require("./pushService");
 const webhookService = require("./webhookService");
 const { sanitizeEmailHTML, textToHTML } = require("../utils/sanitizer");
 const { sanitizeAttachmentFilename, dedupeFilename } = require("../utils/filename");
@@ -196,6 +197,8 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
       readStatus: emailDoc.readStatus,
       accessedBy: [], // Initially no one has accessed it
     });
+
+    notifyInbox(toAddress, emailDoc._id).catch(() => console.warn("Push dispatch failed"));
 
     // Fire-and-forget webhook delivery; a .catch (not try/catch) is required
     // because a floating async rejection would otherwise be unhandled. Never

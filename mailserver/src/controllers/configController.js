@@ -1,3 +1,4 @@
+const { getEffectiveRetentionDays } = require("../services/settingsService");
 const config = require("../config");
 
 /**
@@ -22,9 +23,9 @@ const resolveDomainsForUser = (user) => {
 const configController = {
   // GET /api/config - client-facing runtime config (authenticated, any role).
   // Used by the frontend for per-email expiry countdowns and the domain picker.
-  getConfig: (req, res) => {
+  getConfig: async (req, res) => {
     res.status(200).json({
-      retentionDays: config.emailRetentionDays,
+      retentionDays: await getEffectiveRetentionDays(),
       domains: resolveDomainsForUser(req.user),
     });
   },

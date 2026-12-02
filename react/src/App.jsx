@@ -1,7 +1,5 @@
-import { useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import Main from "./components/pages/Main";
 import Generate from "./components/pages/Generate";
 import Inbox from "./components/Inbox";
 import InboxEmail from "./components/pages/InboxEmail";
@@ -9,7 +7,7 @@ import InboxList from "./components/pages/InboxList";
 import AllEmailList from "./components/pages/AllEmailList";
 import Login from "./components/pages/Login";
 import Signup from "./components/pages/Signup";
-import AdminDashboard from "./components/pages/AdminDashboard";
+
 import WatchView from "./components/pages/WatchView";
 import AppShell from "./components/layout/AppShell";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -21,6 +19,8 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SnackbarProvider } from "./context/SnackbarContext";
 import { ConfigProvider } from "./context/ConfigContext";
+
+const AdminDashboard = lazy(() => import("./components/pages/AdminDashboard"));
 
 const CenteredLoader = () => (
   <div className="flex min-h-[50dvh] items-center justify-center">
@@ -56,96 +56,85 @@ const PublicOnlyRoute = ({ children }) => {
   return token ? <Navigate to="/" replace /> : children;
 };
 
-// Location-keyed route transitions so page animations actually run.
-const AnimatedRoutes = () => {
+// Remount the reader on navigation so image consent stays with the open message.
+const MailRoutes = () => {
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={location.pathname}
-        initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-      >
-        <Routes location={location}>
-          <Route
-            path="/login"
-            element={
-              <PublicOnlyRoute>
-                <Login />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route
-            path="/signup"
-            element={
-              <PublicOnlyRoute>
-                <Signup />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <AdminRoute>
-                <AdminDashboard />
-              </AdminRoute>
-            }
-          />
-          <Route
-            path="/"
-            element={
-              <PrivateRoute>
-                <Main />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/generate"
-            element={
-              <PrivateRoute>
-                <Generate />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/inbox"
-            element={
-              <PrivateRoute>
-                <Inbox />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/inbox/:emailId/:email_id"
-            element={
-              <PrivateRoute>
-                <InboxEmail />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/inbox/:emailId/"
-            element={
-              <PrivateRoute>
-                <InboxList />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/all"
-            element={
-              <PrivateRoute>
-                <AllEmailList />
-              </PrivateRoute>
-            }
-          />
-        </Routes>
-      </motion.div>
-    </AnimatePresence>
+    <Routes key={location.pathname} location={location}>
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute>
+            <Login />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnlyRoute>
+            <Signup />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <Suspense fallback={<CenteredLoader />}><AdminDashboard /></Suspense>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/"
+        element={
+          <PrivateRoute>
+            <Generate />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/generate"
+        element={
+          <PrivateRoute>
+            <Generate />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/inbox"
+        element={
+          <PrivateRoute>
+            <Inbox />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/inbox/:emailId/:email_id"
+        element={
+          <PrivateRoute>
+            <InboxEmail />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/inbox/:emailId/"
+        element={
+          <PrivateRoute>
+            <InboxList />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/all"
+        element={
+          <AdminRoute>
+            <AllEmailList />
+          </AdminRoute>
+        }
+      />
+    </Routes>
   );
 };
 
@@ -187,7 +176,7 @@ const AppContent = () => {
 
   return (
     <AppShell onOpenPalette={token ? openPalette : undefined}>
-      <AnimatedRoutes />
+      <MailRoutes />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onShowShortcuts={openShortcuts} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </AppShell>

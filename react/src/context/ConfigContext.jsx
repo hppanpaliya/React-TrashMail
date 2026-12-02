@@ -27,7 +27,7 @@ export const ConfigProvider = ({ children }) => {
         const { retentionDays, domains } = response.data || {};
         setConfig({
           retentionDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : null,
-          domains: Array.isArray(domains) && domains.length > 0 ? domains : null,
+          domains: Array.isArray(domains) ? domains : null,
         });
       })
       .catch((error) => {

@@ -14,3 +14,9 @@ coverage
 *.swp
 *.swo
 *~
+**/node_modules
+**/.env
+**/.env.*
+**/attachments
+**/coverage
+**/.DS_Store

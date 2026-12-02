@@ -25,12 +25,11 @@ const Wordmark = ({ className }) => (
 const NAV_ITEMS = [
   { to: "/generate", label: "Generate", icon: PenLine },
   { to: "/inbox", label: "Inbox", icon: Inbox },
-  { to: "/all", label: "All Mail", icon: Mails },
 ];
 
 const useNav = () => {
   const { user } = useAuth();
-  return user?.role === "admin" ? [...NAV_ITEMS, { to: "/admin", label: "Admin", icon: ShieldCheck }] : NAV_ITEMS;
+  return user?.role === "admin" ? [...NAV_ITEMS, { to: "/all", label: "All Mail", icon: Mails }, { to: "/admin", label: "Admin", icon: ShieldCheck }] : NAV_ITEMS;
 };
 
 const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/");

@@ -49,5 +49,9 @@ Web Push needs a stable VAPID key pair and a contact address. Generate the keys 
 ## Connect other clients
 
 - Pair a watch or subscribe to RSS from the inbox controls. Follow the [Watch and RSS guide](watch-rss.md).
-- Open **Connect an API client or AI assistant** on the address screen. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
+- Read the [API and MCP quick start](integrations.md). Open **Connect an API client or AI assistant** on the address screen. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
 - For incoming webhooks, select **Webhook settings** in the inbox. Configure an HTTPS destination and signing secret. Validate signatures at the receiver and deduplicate retries.
+
+## Run the browser acceptance check
+
+Install dependencies in both `mailserver` and `react` with `pnpm install --frozen-lockfile`. From `react`, run `pnpm run build` and `pnpm exec playwright install chromium firefox webkit`. From the repository root run `node scripts/browser-smoke.cjs chromium`, then repeat with `firefox` and `webkit`. To use installed Google Chrome set `CHROME_CHANNEL=chrome` for the chromium run. Each run starts a disposable MongoDB, SMTP and web service on loopback. It creates its own account and sends a synthetic message.

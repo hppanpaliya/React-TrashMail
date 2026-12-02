@@ -1,4 +1,4 @@
-require("dotenv").config();
+if (process.env.NODE_ENV !== "test") require("dotenv").config();
 
 // Parse an integer environment variable with radix 10 and strict validation.
 // - unset/empty  -> defaultValue (silent)

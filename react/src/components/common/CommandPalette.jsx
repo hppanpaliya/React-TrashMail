@@ -44,10 +44,10 @@ const CommandPalette = ({ open, onClose, onShowShortcuts }) => {
     const items = [
       { id: "nav-generate", label: "Go to Generate", icon: PenLine, run: () => navigate("/generate") },
       { id: "nav-inbox", label: "Go to Inbox", icon: Inbox, run: () => navigate("/inbox") },
-      { id: "nav-all", label: "Go to All Mail", icon: Mails, run: () => navigate("/all") },
     ];
 
     if (user?.role === "admin") {
+      items.push({ id: "nav-all", label: "Go to All Mail", icon: Mails, run: () => navigate("/all") });
       items.push({ id: "nav-admin", label: "Go to Admin", icon: ShieldCheck, run: () => navigate("/admin") });
     }
 

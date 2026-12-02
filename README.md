@@ -2,7 +2,7 @@
 
 TrashMail is a web application for generating disposable/temporary email addresses and viewing emails sent to those addresses. The project consists of a React frontend and a Node.js and MongoDB backend mail server.
 
-[Quick start](docs/quick-start.md) · [Product roadmap and competitor research](docs/product-roadmap.md)
+[Quick start](docs/quick-start.md) · [Watch and RSS](docs/watch-rss.md) · [API and MCP](docs/integrations.md) · [Product roadmap and competitor research](docs/product-roadmap.md)
 
 ## Features
 

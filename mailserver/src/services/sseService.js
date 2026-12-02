@@ -88,6 +88,7 @@ class SSEService extends EventEmitter {
       Connection: "keep-alive",
     });
 
+    this._safeWrite(res, ": connected\n\n");
     let closed = false;
     const cleanup = () => {
       if (closed) return;

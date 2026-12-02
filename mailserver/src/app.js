@@ -14,7 +14,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
 const { watchRouter, inboxAccessRouter } = require("./routes/watchRoutes");
 
-function createApp() {
+function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
   const app = express();
   // Configure proxy trust based on your deployment:
   // - 0 or false: Direct connection (local development, no proxy)
@@ -111,6 +111,7 @@ function createApp() {
   app.use("/api/auth", authRoutes);
   app.use("/api/pinned-inboxes", require("./routes/pinnedInboxRoutes"));
   app.use("/api/admin", adminRoutes);
+  app.use("/api/push", require("./routes/pushRoutes"));
   app.use("/watch", watchRouter);
   app.use("/api", inboxAccessRouter);
   // Webhook routes are mounted BEFORE emailRoutes: emailRoutes applies a
@@ -140,7 +141,6 @@ function createApp() {
   });
 
   // Serve static files from the React app build directory
-  const buildPath = path.join(__dirname, ".", "build");
   app.use(express.static(buildPath));
 
   if (fs.existsSync(path.join(buildPath, "index.html"))) {

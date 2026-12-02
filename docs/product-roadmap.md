@@ -18,7 +18,7 @@ Four production messages and the All Mail list were opened in a signed-in deskto
 | All Mail | Five complete cards visible on a desktop window, though a page contained 50 messages. | Reuse a denser accessible row in both list views. Test keyboard, touch, long recipients, BCC and the route back to the originating list. |
 | Admin conflicts | Seven historic visits, only one current account, zero retained messages. Historical access was grouped before looking up current accounts. | Count recent views from at least two existing enabled accounts. Preserve historical audit records. |
 
-The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. A repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. No per-repository cost or speed savings have been measured.
+The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. The baseline repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. The updated reader records one deliberate shortcut: it estimates short-message height and offers Expand for unusual sender layouts. No per-repository cost or speed savings have been measured.
 
 ## Competitive research
 
@@ -52,8 +52,8 @@ Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity an
 
 | Priority | Feature | Evidence of completion / dependency |
 | --- | --- | --- |
-| Next | Pinned and named inboxes; optional saved searches | Opening a saved mailbox survives recent-history eviction, honors account/domain changes and works by touch. Store per account. |
-| Next | Webhook delivery history, test delivery and retry | Show redacted destination, attempt time, status and next retry. Prevent duplicate retry side effects. Reuse existing signed outbound webhook implementation. |
+| Implemented | Pinned and named inboxes | Saved on the account, with a 20-pin cap. Test opening, renaming and unpinning after login, as well as changed domain permissions. |
+| Implemented / next | Webhook delivery status | Settings expose the last delivery outcome, attempt count and completion time. A multi-event history and deliberate replay require persisted event IDs and deduplication. |
 | Next | Developer test inbox and bounded wait API | Match inbox, sender or subject after a specific cursor. Respect timeout/cancellation, disconnect cleanup, limits and deduplicated deliveries. |
 | Next | Custom domain setup | Guided MX/hostname and external SMTP reachability checks, confirmed domain ownership and a test receipt with actionable failure details. |
 | Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |

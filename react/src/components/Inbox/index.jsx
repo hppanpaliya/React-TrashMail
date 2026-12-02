@@ -1,3 +1,4 @@
+import { inboxPath } from "../../utils/routes";
 import Generate from "../pages/Generate";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +11,7 @@ const Inbox = () => {
 
   useEffect(() => {
     if (lastEmail) {
-      navigate(`/inbox/${lastEmail}`, { replace: true }); // By using "replace" to effectively delete '/inbox' from the history stack
+      navigate(inboxPath(lastEmail), { replace: true }); // By using "replace" to effectively delete '/inbox' from the history stack
     }
   }, [lastEmail, navigate]);
 

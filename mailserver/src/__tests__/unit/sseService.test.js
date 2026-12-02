@@ -11,6 +11,8 @@ describe("SSE Service", () => {
     sseService.clients = new Map();
   });
 
+  afterEach(() => mockResponse.emit("close"));
+
   test("should add client and send updates", () => {
     sseService.addClient("test@example.com", mockResponse);
 

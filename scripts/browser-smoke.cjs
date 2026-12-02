@@ -1,0 +1,117 @@
+// Run from a built checkout. All credentials, mail and MongoDB data exist only for this test.
+const assert = require("node:assert/strict");
+const { once } = require("node:events");
+const { randomBytes } = require("node:crypto");
+const path = require("node:path");
+const { createRequire } = require("node:module");
+const root = path.join(__dirname, "..");
+const backend = createRequire(path.join(root, "mailserver/package.json"));
+const frontend = createRequire(path.join(root, "react/package.json"));
+const { MongoMemoryServer } = backend("mongodb-memory-server");
+const { chromium, firefox, webkit } = frontend("playwright");
+const inbox = "audit@example.test";
+const password = randomBytes(20).toString("hex");
+const subject = "Your test receipt";
+Object.assign(process.env, {
+  NODE_ENV: "test", JWT_SECRET: randomBytes(32).toString("hex"), ALLOWED_DOMAINS: "example.test",
+  SMTP_PORT: "0", TRUST_PROXY: "0", FORCE_HTTPS: "false", VAPID_PRIVATE_KEY: ""
+});
+
+async function run() {
+  const engine = process.argv[2] || "chromium";
+  const browserType = { chromium, firefox, webkit }[engine];
+  assert(browserType, "Choose chromium, firefox or webkit");
+  const db = backend("./src/db");
+  const mongo = await MongoMemoryServer.create();
+  let http, smtp, browser, page;
+  try {
+    backend("./src/config").mongoURL = mongo.getUri();
+    await db.connectMongoDB();
+    const hashed = await backend("bcrypt").hash(password, 4);
+    await db.getDB().collection("users").insertOne({ username: "browseradmin", password: hashed, role: "admin", allowedDomains: ["example.test"] });
+    const testServer = backend("express")();
+    // Override local Vite API URLs exactly as the production container overrides them.
+    testServer.get("/env.js", (_req, res) => res.type("js").send('window.env={REACT_APP_API_URL:"",REACT_APP_DOMAINS:["example.test"]};'));
+    testServer.use(backend("./src/app")({ buildPath: path.join(root, "react/build") }));
+    http = testServer.listen(0, "127.0.0.1");
+    await once(http, "listening");
+    const origin = "http://127.0.0.1:" + http.address().port;
+    smtp = await backend("./src/services/smtpService").startSMTPServer();
+    if (!smtp.server.listening) await once(smtp.server, "listening");
+    browser = await browserType.launch(engine === "chromium" && process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: "reduce",
+      // shortcut: Playwright WebKit on macOS can terminate the page after worker registration, re-enable after the browser issue is fixed.
+      serviceWorkers: engine === "webkit" && process.platform === "darwin" ? "block" : "allow",
+    });
+    page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(origin);
+    await page.getByLabel("Username", { exact: true }).fill("browseradmin");
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await page.getByRole("heading", { name: "Create an address" }).waitFor();
+    assert(await page.getByLabel("Username").inputValue(), "Fresh login should have an address ready to copy");
+    await page.getByLabel("Username").fill("audit");
+    const live = page.waitForResponse(response => response.url().includes("/api/sse/") && response.status() === 200);
+    await page.getByRole("button", { name: "Open inbox" }).click();
+    await live;
+    await page.getByRole("heading", { name: inbox }).waitFor();
+    const mail = backend("nodemailer").createTransport({ host: "127.0.0.1", port: smtp.server.address().port, ignoreTLS: true });
+    await mail.sendMail({
+      from: "Receipts <sender@example.test>", to: inbox, subject, text: "Order complete",
+      html: '<table width="640"><tr><td>Item</td><td>Amount</td></tr><tr><td colspan="2">Order complete</td></tr></table>'
+    });
+    await page.getByRole("link").filter({ hasText: subject }).click();
+    await page.getByRole("heading", { name: subject }).waitFor();
+    const frame = page.frameLocator("iframe[title='Email content']");
+    const total = frame.getByRole("cell", { name: "Order complete" });
+    assert.equal(await total.getAttribute("colspan"), "2");
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Reader overflows at " + width);
+      assert(await total.evaluate(el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.defaultView.innerWidth + 1), "Email overflows at " + width);
+    }
+    await page.goto(origin + "/all");
+    await page.getByRole("link").filter({ hasText: subject }).click();
+    await page.getByRole("heading", { name: subject }).waitFor();
+    const session = await page.evaluate(() => localStorage.getItem("token"));
+    const grant = await context.request.post(origin + "/api/inbox-access/" + inbox, { headers: { "x-auth-token": session }, data: { kind: "pairing" } });
+    assert.equal(grant.status(), 201);
+    const { code } = await grant.json();
+    const wrist = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 200, height: 300 } });
+    const watch = await wrist.newPage();
+    watch.setDefaultTimeout(8000);
+    await watch.goto(origin + "/watch");
+    await watch.getByLabel("Pairing code").fill(code);
+    await watch.getByRole("button", { name: "Pair watch" }).click();
+    const inboxRow = watch.getByRole("link").filter({ hasText: subject });
+    assert(await inboxRow.count(), "Watch pairing did not open the inbox: " + (await watch.locator("body").innerText()).slice(0, 180));
+    await inboxRow.click();
+    await watch.getByRole("heading", { name: subject }).waitFor();
+    await watch.getByText("Order complete", { exact: true }).waitFor();
+    if (engine === "chromium") {
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await context.setOffline(true);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { name: "You’re offline" }).waitFor();
+    }
+    assert.deepEqual(errors, []);
+    console.log("PASS " + engine + ": login, suggested address, SMTP, inbox, table spans, four viewport widths, All Mail and script-free Watch");
+  } catch (error) {
+    if (page && !page.isClosed()) console.error("Failed at", new URL(page.url()).pathname, (await page.locator("main").innerText({ timeout: 2000 }).catch(() => "")).slice(0, 350));
+    throw error;
+  } finally {
+    await browser?.close();
+    if (http) { http.closeAllConnections(); await new Promise(resolve => http.close(resolve)); }
+    if (smtp) await new Promise(resolve => smtp.close(resolve));
+    await db.closeMongoDB();
+    await mongo.stop();
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

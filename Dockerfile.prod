@@ -30,7 +30,7 @@ RUN pnpm install --frozen-lockfile
 COPY mailserver/server.js ./
 COPY mailserver/src ./src
 COPY mailserver/scripts ./scripts
-COPY mailserver/jest-config.js ./
+COPY mailserver/jest.config.js ./
 COPY mailserver/jest-setup.js ./
 
 # React build (prebuilt by GitHub Actions) -> directly into mailserver build dir

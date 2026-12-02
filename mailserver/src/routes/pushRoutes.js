@@ -1,0 +1,37 @@
+const express = require("express");
+const { ObjectId } = require("mongodb");
+const { getDB } = require("../db");
+const { authMiddleware } = require("../middleware/authMiddleware");
+const { validateEmailId, handleValidationErrors } = require("../middleware/validationMiddleware");
+const { vapidDetails, validEndpoint, subscriptionId } = require("../services/pushService");
+
+const router = express.Router();
+router.use(authMiddleware);
+router.post("/:emailId/:action", validateEmailId, handleValidationErrors, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const { emailId, action } = req.params;
+  const { endpoint, keys } = req.body || {};
+  const vapid = vapidDetails();
+  const subscriptions = getDB().collection("push_subscriptions");
+  if (endpoint != null && !validEndpoint(endpoint)) return res.status(400).json({ message: "Unsupported push endpoint" });
+  const _id = subscriptionId(req.user.id, emailId, endpoint);
+  if (action === "status") {
+    return res.json({ publicKey: vapid?.publicKey || null, subscribed: !!endpoint && !!await subscriptions.findOne({ _id }, { projection: { _id: 1 } }) });
+  }
+  if (!endpoint) return res.status(400).json({ message: "A browser subscription is required" });
+  if (action === "disable") {
+    await subscriptions.deleteOne({ _id });
+    return res.sendStatus(204);
+  }
+  if (action !== "enable") return res.sendStatus(404);
+  if (!vapid) return res.status(503).json({ message: "Push is unavailable" });
+  if (typeof keys?.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth) ||
+      typeof keys?.p256dh !== "string" || !/^[A-Za-z0-9_-]{87}$/.test(keys.p256dh)) {
+    return res.status(400).json({ message: "Invalid browser subscription keys" });
+  }
+  await subscriptions.updateOne({ _id }, { $set: {
+    userId: new ObjectId(req.user.id), inbox: emailId, subscription: { endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } }
+  } }, { upsert: true });
+  return res.sendStatus(204);
+});
+module.exports = router;

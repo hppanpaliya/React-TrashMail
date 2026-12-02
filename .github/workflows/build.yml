@@ -9,7 +9,31 @@ env:
   DOCKER_REPOSITORY: hppanpaliya/react-trashmail
 
 jobs:
+  verify:
+    name: Test mailbox, watch and browser flows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: corepack enable
+      - working-directory: mailserver
+        run: pnpm install --frozen-lockfile
+      - working-directory: react
+        run: pnpm install --frozen-lockfile
+      - working-directory: mailserver
+        run: pnpm test --runInBand
+      - working-directory: react
+        run: |
+          pnpm run lint
+          pnpm test
+          pnpm run build
+          pnpm exec playwright install --with-deps chromium
+      - run: node scripts/browser-smoke.cjs chromium
+
   build-and-push-amd64:
+    needs: verify
     name: Build & push (linux/amd64) - native
     runs-on: ubuntu-latest
 
@@ -38,6 +62,7 @@ jobs:
             ${{ env.DOCKER_REPOSITORY }}:${{ github.sha }}-amd64
 
   build-and-push-arm64:
+    needs: verify
     name: Build & push (linux/arm64) - native ARM runner
     runs-on: ubuntu-24.04-arm
 
