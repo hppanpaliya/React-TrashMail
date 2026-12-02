@@ -38,17 +38,26 @@ async function updateLabels(req, res) {
     return res.json(record?.labels || []);
   }
 
+  const labels = await addLabel(ownerId, messageId, emailId, label);
+  if (!labels) return res.status(404).json({ error: "Message not found." });
+  if (!labels.includes(label)) return res.status(409).json({ error: `You can add up to ${maximumLabels} labels to a message.` });
+  return res.json(labels);
+}
+
+async function addLabel(ownerId, messageId, emailId, label) {
+  const _id = labelKey(ownerId, messageId);
+  const collection = labelsCollection();
   const current = { $ifNull: ["$labels", []] };
   const record = await collection.findOneAndUpdate({ _id }, [{ $set: {
     ownerId, emailId: { $literal: emailId }, messageId,
     labels: { $cond: [{ $lt: [{ $size: current }, maximumLabels] }, { $setUnion: [current, { $literal: [label] }] }, current] },
-  } }], { ...options, upsert: true });
-  if (!(await emails.findOne(emailQuery, { projection: { _id: 1 } }))) {
+  } }], { returnDocument: "after", projection: { labels: 1 }, upsert: true });
+  const exists = await getDB().collection("emails").findOne({ _id: messageId, emailId }, { projection: { _id: 1 } });
+  if (!exists) {
     await collection.deleteOne({ _id });
-    return res.status(404).json({ error: "Message not found." });
+    return null;
   }
-  if (!record.labels.includes(label)) return res.status(409).json({ error: `You can add up to ${maximumLabels} labels to a message.` });
-  return res.json(record.labels);
+  return record.labels;
 }
 
 async function filterMessages({ ownerId, emailId, label, query, projection, sort, skip, limit }) {
@@ -82,4 +91,4 @@ async function removeOrphanedInboxLabels(emailId) {
   for await (const { _id } of orphans) await collection.deleteOne({ _id });
 }
 
-module.exports = { collectionName, parseLabel, getLabels, updateLabels, filterMessages, removeOrphanedInboxLabels };
+module.exports = { collectionName, parseLabel, getLabels, updateLabels, addLabel, filterMessages, removeOrphanedInboxLabels };

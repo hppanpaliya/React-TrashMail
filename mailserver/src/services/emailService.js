@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { getDB } = require("../db");
+const { applyIncomingRules } = require("./messageRuleService");
 const { ObjectId, Binary } = require("mongodb");
 const sseService = require("./sseService");
 const { notifyInbox } = require("./pushService");
@@ -170,6 +171,9 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
       return;
     }
     console.log("Email saved to MongoDB collection: emails (for user " + toAddress + ")");
+
+    // Personal label errors must not roll back an accepted SMTP delivery.
+    await applyIncomingRules(emailDoc).catch(() => console.error("Could not apply incoming message rules"));
 
     const updatePayload = {
       _id: emailDoc._id,

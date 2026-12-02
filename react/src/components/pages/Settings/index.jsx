@@ -8,6 +8,7 @@ import { copyText } from "../../../utils/clipboard";
 import Button from "../../ui/Button";
 import Input from "../../ui/Input";
 import EmlPreview from "./EmlPreview";
+import MessageRules from "./MessageRules";
 
 const grantsPath = "/api/integrations/grants";
 const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
@@ -167,6 +168,7 @@ export const SettingsSections = () => {
           </>
         )}
       </section>
+      {!loading && token && <MessageRules key={`rules-${token}`} />}
       {!loading && token && <EmlPreview key={token} />}
     </>
   );
@@ -179,7 +181,7 @@ const Settings = () => {
       <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">Settings</h1>
       {!token && (
         <p className="mt-2 text-sm text-muted">
-          <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">Sign in</Link> to manage connections and preview test emails.
+          <Link to="/login" state={{ returnTo: "/settings" }} className="rounded font-medium text-accent underline focus-ring">Sign in</Link> to manage connections and message rules, and preview test emails.
         </p>
       )}
       <div className="mt-6"><SettingsSections /></div>

@@ -111,6 +111,7 @@ function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
   // Define routes
   app.use("/api/auth", authRoutes);
   app.use("/api/pinned-inboxes", require("./routes/pinnedInboxRoutes"));
+  app.use("/api/message-rules", require("./routes/messageRuleRoutes"));
   app.use("/api/admin", adminRoutes);
   app.use("/api/push", require("./routes/pushRoutes"));
   app.use("/watch", watchRouter);

@@ -7,3 +7,11 @@ In an inbox, enter the exact label in **Filter by label** and select **Apply**. 
 Labels are private to your signed-in account, including when multiple accounts can read the same inbox. Each message supports up to ten labels per account. Label names are case-sensitive and can include up to 40 letters, numbers, spaces, dots, hyphens, or underscores. Start each name with a letter or number.
 
 Labels are removed when the message is deleted or expires. Deleting an account removes access to its labels immediately. Its stored labels are cleaned up with the associated messages.
+
+## Automatic labeling
+
+In **Settings → Message rules**, enter an inbox address, a label, and the sender or subject text to match. Rules use case-insensitive literal substring matching. Sender text includes the name and address shown in the From header. When you enter both conditions, both must match. Each condition supports up to 120 characters.
+
+Select **Test rule** to check the latest 100 stored messages in that inbox. The test shows the number of matches and up to 10 sample subjects and senders. Select **Save and enable** to label matching messages as they arrive. Testing leaves messages unchanged. You can save up to 20 rules per account.
+
+Use **Disable**, **Enable**, or **Delete** next to a saved rule. Labels already added remain on the message until you remove them or the message expires. A rule applies its label only for your account and within the ten-label limit per message. Rules only run while your account has access to the inbox.

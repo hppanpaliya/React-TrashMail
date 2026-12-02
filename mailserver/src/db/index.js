@@ -83,6 +83,7 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         const labels = db.collection("messageLabels");
         await labels.createIndex({ ownerId: 1, emailId: 1, labels: 1 });
         await labels.createIndex({ emailId: 1, messageId: 1 });
+        await db.collection("users").createIndex({ "messageRules.emailId": 1 }, { sparse: true });
       } catch (indexErr) {
         console.error("Warning: could not create message label indexes:", indexErr.message);
       }
