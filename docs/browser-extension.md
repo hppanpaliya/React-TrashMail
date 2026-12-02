@@ -1,16 +1,16 @@
-# JSMails browser extension
+# React Trash Mail browser extension
 
 Generate a disposable address, copy it, and open its inbox from the browser toolbar.
 
-1. Open the **JSMails** extension and enter your JSMails site URL, such as `https://mail.example.com`. Enter the site origin including its port if applicable.
-2. Enter one of the mail domains available on your JSMails **Generate** page.
+1. Open the **React Trash Mail** extension and enter your React Trash Mail site URL, such as `https://mail.example.com`. Enter the site origin including its port if applicable.
+2. Enter one of the mail domains available on your React Trash Mail **Generate** page.
 3. Select **Generate address**, then **Copy address** or **Open inbox**. If the site asks you to sign in, sign in there and open the inbox again from the extension. The extension remembers the chosen site, domain, and latest address on this browser.
 
-Your JSMails instance must already receive mail for the chosen domain, and your account must have access to it. The extension uses browser-local storage and copies only when you click the button. Selecting **Open inbox** sends the address to your JSMails site in the inbox URL. The extension requests no browser or website permissions.
+Your React Trash Mail instance must already receive mail for the chosen domain, and your account must have access to it. The extension uses browser-local storage and copies only when you click the button. Selecting **Open inbox** sends the address to your React Trash Mail site in the inbox URL. The extension requests no browser or website permissions.
 
 ## Install from source
 
-**Chrome and Edge** · Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and select **Load unpacked**. Choose the repository’s `extension/` directory. Open **JSMails** from the browser’s extensions menu.
+**Chrome and Edge** · Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, and select **Load unpacked**. Choose the repository’s `extension/` directory. Open **React Trash Mail** from the browser’s extensions menu.
 
 **Firefox** · Open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `extension/manifest.json` or the ZIP below. Firefox removes a temporary add-on on restart. Mozilla signing is required for a persistent install on standard Firefox.
 

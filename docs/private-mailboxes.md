@@ -14,7 +14,7 @@ Set an optional mailbox expiry when creating the address. The mailbox accepts in
 
 ## API
 
-All endpoints below require an authenticated JSMails session.
+All endpoints below require an authenticated React Trash Mail session.
 
 | Request | Purpose |
 | --- | --- |
@@ -50,7 +50,7 @@ for (const [collection, field] of [
 
 An operator can enable outbound email by setting `OUTBOUND_SMTP_URL` and `OUTBOUND_SMTP_FROM` on the application. Use an authorized SMTP relay and a bare sender address that the relay accepts. The URL must use `smtps://` or `smtp://`. The latter requires STARTTLS. Credentials can be included as percent-encoded URL user information. Forwarding is available for source mailboxes on domains explicitly configured in `ALLOWED_DOMAINS`.
 
-In **Mailbox settings**, the owner can request a confirmation code for one external address. The recipient receives the code and shares it with the owner to enter in JSMails. The code is valid for ten minutes and can be used once. Owners can disable forwarding at any time. A pending replacement takes effect only after confirmation.
+In **Mailbox settings**, the owner can request a confirmation code for one external address. The recipient receives the code and shares it with the owner to enter in React Trash Mail. The code is valid for ten minutes and can be used once. Owners can disable forwarding at any time. A pending replacement takes effect only after confirmation.
 
 New messages up to 10 MiB are forwarded as an original email attachment. Automatic messages, mailing-list messages, bounces, and likely loops are skipped. Forwarding runs after the local delivery has been saved and deduplicated. The relay is tried once per message. If the relay declines a message or a limit is reached, the message remains in the inbox.
 
@@ -68,8 +68,8 @@ Mailbox owners can connect a mail client with a revocable app password when the 
 
 ### Trusting an inbound authentication gateway
 
-An operator can set `INBOUND_VERIFIED_GATEWAY_IP` to the exact IPv4 or IPv6 address of one trusted SMTP gateway. Use the gateway's socket address as seen by JSMails. The gateway must have an exclusive network path to the SMTP listener from that address. A shared proxy or NAT address is unsuitable because traffic from other clients could appear to come from that peer. Keep the feature disabled if you cannot isolate the peer.
+An operator can set `INBOUND_VERIFIED_GATEWAY_IP` to the exact IPv4 or IPv6 address of one trusted SMTP gateway. Use the gateway's socket address as seen by React Trash Mail. The gateway must have an exclusive network path to the SMTP listener from that address. A shared proxy or NAT address is unsuitable because traffic from other clients could appear to come from that peer. Keep the feature disabled if you cannot isolate the peer.
 
-Configure the gateway to strip **all** incoming copies of `X-JSMails-Verified-From` on every message, including on rejected authentication. After validating aligned sender authentication against the message's single RFC 5322 From address and authorizing that exact mailbox under the gateway's sender policy, add one header with the bare address, such as `X-JSMails-Verified-From: Sender@example.com`. DMARC establishes domain alignment. The gateway's sender policy must also establish that the specific From mailbox is authorized. Preserve the local part exactly. JSMails compares the domain without regard to case.
+Configure the gateway to strip **all** incoming copies of `X-JSMails-Verified-From` on every message, including on rejected authentication. After validating aligned sender authentication against the message's single RFC 5322 From address and authorizing that exact mailbox under the gateway's sender policy, add one header with the bare address, such as `X-JSMails-Verified-From: Sender@example.com`. DMARC establishes domain alignment. The gateway's sender policy must also establish that the specific From mailbox is authorized. Preserve the local part exactly. React Trash Mail compares the domain without regard to case.
 
-JSMails combines the SMTP socket peer check with the header check at receipt. It records the proof on new private mail and can reply to the authenticated From address even if the SMTP return path differs. Earlier messages do not gain proof when the gateway is enabled. Clearing the setting disables gateway-based replies, including for messages previously accepted from the gateway. The current reply switch, domain restrictions, loop controls and quotas still apply.
+React Trash Mail combines the SMTP socket peer check with the header check at receipt. It records the proof on new private mail and can reply to the authenticated From address even if the SMTP return path differs. Earlier messages do not gain proof when the gateway is enabled. Clearing the setting disables gateway-based replies, including for messages previously accepted from the gateway. The current reply switch, domain restrictions, loop controls and quotas still apply.

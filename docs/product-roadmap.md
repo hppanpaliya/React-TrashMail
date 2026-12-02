@@ -1,4 +1,4 @@
-# JSMails product and release plan
+# React Trash Mail product and release plan
 
 ## Current to-do list
 
@@ -76,7 +76,7 @@ Star counts are a rounded GitHub API snapshot on December 1, 2026. Similarity an
 
 | Product | Evidence | What to take forward |
 | --- | --- | --- |
-| Cloudflare Temp Email, 12.2k stars | Multi-domain disposable mail, attachments, IMAP, SMTP and bot access. [Repository](https://github.com/dreamhunter2333/cloudflare_temp_email) | Compare setup, domain onboarding and access from other clients. Invite-only JSMails benefits first from read-only integrations. |
+| Cloudflare Temp Email, 12.2k stars | Multi-domain disposable mail, attachments, IMAP, SMTP and bot access. [Repository](https://github.com/dreamhunter2333/cloudflare_temp_email) | Compare setup, domain onboarding and access from other clients. Invite-only React Trash Mail benefits first from read-only integrations. |
 | MoeMail, 2.8k | PWA, flexible lifetimes, webhook, OpenAPI, CLI, MCP, multilingual UI. [Repository](https://github.com/beilunyang/moemail) | Closest feature comparison. Expose connection setup from the app and distinguish message retention from address lifetime. |
 | MailHog, 16.2k, and MailDev, 6.2k | SMTP capture and a browser inspector for developers. [MailHog](https://github.com/mailhog/MailHog) · [MailDev](https://github.com/maildev/maildev) | A fresh self-host should receive and inspect one sample message through a documented local SMTP command. |
 | Mailpit, 11.1k | Browser notifications, HTML compatibility checks and link inspection. [Mailpit](https://mailpit.axllent.org/) | Test realistic MIME fixtures. Later add a local diagnostics view that can explain blocked images and unsupported HTML. |
@@ -107,7 +107,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 ## Operating checks that require a particular installation
 
 - Run an external delivery and reply through the operator’s configured SMTP relay. Confirm DNS ownership and return-path policy for the actual sending domain. The app leaves outbound sending off without explicit relay configuration.
-- For installations opting into SSO or IMAP, configure the intended OIDC tenant or IMAP certificate, then check the corresponding provider or client. JSMails uses password and passkey sign-in; SSO is intentionally disabled. Local regression uses a disposable issuer, a virtual passkey and TLS loopback IMAP.
+- For installations opting into SSO or IMAP, configure the intended OIDC tenant or IMAP certificate, then check the corresponding provider or client. React Trash Mail uses password and passkey sign-in; SSO is intentionally disabled. Local regression uses a disposable issuer, a virtual passkey and TLS loopback IMAP.
 - Exercise an actual iPhone Home Screen and an Android device with notifications permitted, including locked-device receipt and tap-through. Simulator and browser-engine tests cover layout and navigation.
 - Confirm assistive-technology usability with VoiceOver/TalkBack on physical hardware; automated semantics, focus, wrapping and zoom tests cover different failure modes.
 - Rehearse deployment-specific backups with the operator’s secret storage, attachment path and database. The [restore check](backup-restore.md) restored original raw message bytes and the matching attachment to a fresh database.

@@ -1,4 +1,4 @@
-# Back up and restore JSMails
+# Back up and restore React Trash Mail
 
 A recoverable installation needs its MongoDB database, attachment files and deployment secrets. Keep the JWT signing secret, VAPID keys, API origins and configured domains in the operator’s secret store. The database and attachment archive contain private mail. Store and transfer them with access controls appropriate for that mail.
 

@@ -1,10 +1,10 @@
-# JSMails
+# React Trash Mail
 
 A self-hosted disposable email workspace. Generate an address, receive a message over SMTP, and open it in a live inbox. Use a catch-all address for a quick test, or create an expiring private mailbox and choose who can read it.
 
 **[Launch the interactive demo →](https://jsmails.com/demo/)** · [Jump to Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [15-second walkthrough](#watch-the-walkthrough) · [Self-host locally](#self-host-locally)
 
-[![The Juniper Coffee receipt in the JSMails dark-mode desktop reader](docs/screenshots/showcase-reader.png)](https://jsmails.com/demo/#/inbox/studio%40demo.example/coffee-receipt)
+[![The Juniper Coffee receipt in the React Trash Mail dark-mode desktop reader](docs/screenshots/showcase-reader.png)](https://jsmails.com/demo/#/inbox/studio%40demo.example/coffee-receipt)
 
 ## Take the tour
 
@@ -18,7 +18,7 @@ The demo opens on **All Mail** as a fictional administrator. It runs the same Re
 | [System settings](https://jsmails.com/demo/#/admin?section=settings) | Change retention, inspect sample MX and TXT records, or try the API key and connection controls. |
 | [Empty inbox](https://jsmails.com/demo/#/inbox/empty%40demo.example) | See the waiting state. Use **View as** to explore member permissions or the signed-out experience. |
 
-[![JSMails Admin Overview with delivery health and the full admin navigation](docs/screenshots/showcase-admin.png)](https://jsmails.com/demo/#/admin)
+[![React Trash Mail Admin Overview with delivery health and the full admin navigation](docs/screenshots/showcase-admin.png)](https://jsmails.com/demo/#/admin)
 
 ### Watch the walkthrough
 
@@ -27,7 +27,7 @@ In 15 seconds, open a receipt, visit Admin Overview, and check the sample domain
 <details>
 <summary>Show the animated preview</summary>
 
-![Recorded preview of the JSMails product tour](docs/media/product-tour.gif)
+![Recorded preview of the React Trash Mail product tour](docs/media/product-tour.gif)
 
 </details>
 
@@ -104,4 +104,4 @@ The frontend build produces the live app in `react/build/` and the standalone de
 | [Release plan](docs/product-roadmap.md) | Shipped features, competitive research, acceptance checks and remaining operator verification |
 | [Support](https://github.com/hppanpaliya/React-TrashMail/issues) | Bug reports and feature requests |
 
-JSMails is built on open-source projects. Thanks to the contributors who maintain them.
+React Trash Mail is built on open-source projects. Thanks to the contributors who maintain them.

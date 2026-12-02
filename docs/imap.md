@@ -16,11 +16,11 @@ Set these variables for the mailserver and restart it.
 | `IMAP_PUBLIC_HOST` | Hostname shown to users, defaults to the bind host |
 | `IMAP_PUBLIC_PORT` | Public port shown to users, defaults to the listen port |
 
-Use a certificate trusted by your clients for the public hostname. TLS 1.2 or later is required on every connection. The optional listener uses a separate TCP socket, so HTTP reverse proxy paths cannot route IMAP. A container deployment must explicitly mount the certificate and key, bind to the intended interface, and publish or forward the dedicated port. Restart JSMails after changing the TLS files.
+Use a certificate trusted by your clients for the public hostname. TLS 1.2 or later is required on every connection. The optional listener uses a separate TCP socket, so HTTP reverse proxy paths cannot route IMAP. A container deployment must explicitly mount the certificate and key, bind to the intended interface, and publish or forward the dedicated port. Restart React Trash Mail after changing the TLS files.
 
 ## Connect a client
 
-1. Create a private mailbox in JSMails.
+1. Create a private mailbox in React Trash Mail.
 2. In **Settings → Integrations → Read-only IMAP**, select the mailbox and create its credential. Administrators open **Admin → Settings**.
 3. Configure the hostname and port shown on the settings screen. Choose **SSL/TLS** and normal password authentication. Enter the generated username and app password. Save the app password when it is shown.
 4. Open **INBOX**. Replace or revoke the credential from the same settings screen. The credential expires after 30 days or when the mailbox expires, whichever comes first.

@@ -1,4 +1,4 @@
-# JSMails product showcase
+# React Trash Mail product showcase
 
 [Open the demo](https://jsmails.com/demo/) · [Admin dashboard](https://jsmails.com/demo/#/admin) · [System settings](https://jsmails.com/demo/#/admin?section=settings) · [Sample inbox](https://jsmails.com/demo/#/inbox/studio%40demo.example)
 

@@ -1,4 +1,4 @@
-# JSMails quick start
+# React Trash Mail quick start
 
 To explore before signing up or installing anything, open the [interactive demo](https://jsmails.com/demo/) or jump to [Admin settings](https://jsmails.com/demo/#/admin?section=settings).
 
@@ -26,7 +26,7 @@ Mail visibility follows the instance retention cutoff across inbox views, downlo
 
 ## Preview a test message
 
-Open **Settings → Test tools** and choose a local `.eml` file up to 1 MB. Administrators find **Test tools** in **Admin → Settings**. **Preview file** uploads it to your JSMails instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.
+Open **Settings → Test tools** and choose a local `.eml` file up to 1 MB. Administrators find **Test tools** in **Admin → Settings**. **Preview file** uploads it to your React Trash Mail instance for temporary MIME parsing. The preview shows available HTML and plain-text parts and counts attachments. Remote images stay blocked. The file is discarded after parsing and no mailbox receives a message. Use **Clear file** to remove the preview from the page.
 
 ## Self-host locally
 
@@ -49,7 +49,7 @@ from smtplib import SMTP
 message = EmailMessage()
 message["From"] = "sender@example.test"
 message["To"] = "replace-me@your-configured-domain.example"
-message["Subject"] = "JSMails delivery check"
+message["Subject"] = "React Trash Mail delivery check"
 message.set_content("Your local SMTP receiver works.")
 with SMTP("localhost", 2525, timeout=10) as client:
     client.send_message(message)
@@ -60,14 +60,14 @@ For public mail, publish MX and address records, route external SMTP port 25 to 
 
 ## Install and enable Web Push
 
-Install JSMails from a supported browser’s install menu. On iPhone/iPad, add it to the Home Screen and open the installed app. A network connection is needed to read mail. The service worker displays an offline retry page without storing mail or private links.
+Install React Trash Mail from a supported browser’s install menu. On iPhone/iPad, add it to the Home Screen and open the installed app. A network connection is needed to read mail. The service worker displays an offline retry page without storing mail or private links.
 
 Web Push needs a stable VAPID key pair and a contact address. Generate the keys once with `docker compose exec app ./node_modules/.bin/web-push generate-vapid-keys`, store them as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to an operator contact such as `mailto:postmaster@example.org`. Recreate the app container with these settings. Avoid committing keys. In a supported browser, choose **Notify me for this inbox** and grant permission. The bell toggles notifications for that inbox on the current device. The lock screen shows generic new-mail text. Once subscribed, select **Test notifications on this device** beside the bell to send a generic check through your existing subscription. The confirmation means the push service accepted the request. Look for the notification to confirm it reached the device.
 
 ## Connect other clients
 
 - Pair a watch or subscribe to RSS from the inbox controls. Follow the [Watch and RSS guide](watch-rss.md).
-- Read the [API and MCP quick start](integrations.md). Open **Settings → Integrations**, or **Admin → Settings → Integrations** if you are an administrator. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the JSMails origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
+- Read the [API and MCP quick start](integrations.md). Open **Settings → Integrations**, or **Admin → Settings → Integrations** if you are an administrator. The self-host operator must configure `INTEGRATIONS_ORIGIN` to the externally reachable HTTPS origin. Enter credentials only on the React Trash Mail origin and grant access to the intended inbox. Copy the remote MCP URL into a compatible client. Test with a disposable message and revoke the connection when finished.
 - For incoming webhooks, select **Webhook settings** in the inbox. Configure an HTTPS destination and signing secret. Validate signatures at the receiver and deduplicate retries.
 
 ## Run the browser acceptance check
@@ -86,7 +86,7 @@ These browser captures use synthetic mail delivered over local SMTP. The Watch r
 
 Open **Settings → Test tools** and preview an .eml file up to 1 MB. Select **Save to my test inbox** to keep the sanitized preview. **My test inbox** lists your saved messages so you can reopen or delete them. The same file is saved only once while it remains in your inbox.
 
-Your test inbox holds up to ten messages for seven days per message. It has no SMTP address, and saved imports do not trigger delivery, forwarding, rules, webhooks, or notifications. The stored preview keeps the body and attachment names and counts. JSMails discards the uploaded source and attachment files.
+Your test inbox holds up to ten messages for seven days per message. It has no SMTP address, and saved imports do not trigger delivery, forwarding, rules, webhooks, or notifications. The stored preview keeps the body and attachment names and counts. React Trash Mail discards the uploaded source and attachment files.
 
 ### Sync your theme
 
