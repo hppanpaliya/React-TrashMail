@@ -5,9 +5,11 @@ const { authMiddleware } = require("../middleware/authMiddleware");
 const { validateEmailId, handleValidationErrors } = require("../middleware/validationMiddleware");
 const { vapidDetails, validEndpoint, subscriptionId } = require("../services/pushService");
 
+const { requireMailboxAccess } = require("../services/privateMailboxService");
+
 const router = express.Router();
 router.use(authMiddleware);
-router.post("/:emailId/:action", validateEmailId, handleValidationErrors, async (req, res) => {
+router.post("/:emailId/:action", validateEmailId, handleValidationErrors, requireMailboxAccess(), async (req, res) => {
   res.set("Cache-Control", "no-store");
   const { emailId, action } = req.params;
   const { endpoint, keys } = req.body || {};

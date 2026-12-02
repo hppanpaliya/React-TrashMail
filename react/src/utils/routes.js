@@ -4,3 +4,5 @@
 export const inboxPath = (address) => `/inbox/${encodeURIComponent(address)}`;
 export const watchPath = (address) => `/watch/${encodeURIComponent(address)}`;
 export const inboxExportPath = (address) => `/api/emails/${encodeURIComponent(address)}/export`;
+
+export const isPrivateMailbox = (address) => /^private-[0-9a-f]{32}@/i.test(address ?? "");

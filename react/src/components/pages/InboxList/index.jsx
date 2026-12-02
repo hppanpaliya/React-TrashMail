@@ -1,3 +1,4 @@
+import { PrivateMailboxAccess } from "../../common/PrivateMailbox";
 import PushButton from "../../common/PushButton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -24,12 +25,17 @@ import useUnreadTitle from "../../../hooks/useUnreadTitle";
 import { copyText } from "../../../utils/clipboard";
 import { downloadBlob } from "../../../utils/download";
 import { addRecentInbox } from "../../../utils/recentInboxes";
-import { inboxExportPath, inboxPath, watchPath } from "../../../utils/routes";
+import { inboxExportPath, inboxPath, isPrivateMailbox, watchPath } from "../../../utils/routes";
 
 const ITEMS_PER_PAGE = 50;
 
 const EmailList = () => {
   const { emailId } = useParams();
+  const privateMailbox = isPrivateMailbox(emailId);
+  const [access, setAccess] = useState(null);
+  const role = access?.address === emailId ? access.role : undefined;
+  const canRead = !privateMailbox || Boolean(role);
+  const canManage = !privateMailbox || role === "owner";
   const [emailData, setEmailData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -106,6 +112,7 @@ const EmailList = () => {
           },
           signal: controller.signal,
         });
+        setAccess({ address: emailId, role: response.headers["x-mailbox-role"] });
         const pages = parseInt(response.headers["x-total-pages"]) || 1;
         if (page > pages) {
           setPage(pages);
@@ -117,7 +124,8 @@ const EmailList = () => {
         setLoading(false);
       } catch (err) {
         if (isCanceled(err)) return;
-        if (err.response && err.response.status === 404) {
+        setAccess(null);
+        if (!privateMailbox && err.response?.status === 404) {
           // Older backends signalled an empty inbox with a 404.
           setEmailData([]);
           setTotalCount(0);
@@ -125,7 +133,7 @@ const EmailList = () => {
         } else {
           console.error("Error fetching email data:", err);
           setEmailData([]);
-          setError(err.response?.data?.error || "Could not load this inbox. Please try again.");
+          setError(err.response?.data?.message || err.response?.data?.error || "Could not load this inbox. Please try again.");
         }
         setLoading(false);
       }
@@ -134,7 +142,7 @@ const EmailList = () => {
     fetchEmails();
 
     return () => controller.abort();
-  }, [emailId, token, page, debouncedSearch, filterRead, labelFilter, sortBy, querySig, setPage]);
+  }, [emailId, token, page, debouncedSearch, filterRead, labelFilter, sortBy, querySig, setPage, privateMailbox]);
 
   // SSE lifecycle: keyed on emailId/token only. Token travels in the
   // x-auth-token header (openSSE), never the URL.
@@ -261,27 +269,28 @@ const EmailList = () => {
           <IconButton label="Show QR code" size="sm" onClick={() => setOpenQrDialog(true)}>
             <QrCode />
           </IconButton>
-          <PushButton emailId={emailId} />
+          {canRead && <PushButton emailId={emailId} />}
           <RecentInboxesMenu current={emailId} />
-          <IconButton label="Webhook settings" size="sm" onClick={() => setOpenWebhookDialog(true)}>
+          {canManage && <IconButton label="Webhook settings" size="sm" onClick={() => setOpenWebhookDialog(true)}>
             <Webhook />
-          </IconButton>
-          <IconButton label="Open watch view" size="sm" onClick={() => navigate(watchPath(emailId))}>
+          </IconButton>}
+          {canManage && <IconButton label="Open watch view" size="sm" onClick={() => navigate(watchPath(emailId))}>
             <Watch />
-          </IconButton>
-          <InboxAccessButton key={emailId} emailId={emailId} />
+          </IconButton>}
+          {canManage && <InboxAccessButton key={emailId} emailId={emailId} />}
+          {role === "owner" && <PrivateMailboxAccess key={emailId} address={emailId} />}
           <IconButton
             label={exporting ? "Exporting inbox" : "Export inbox as mbox"}
             title="Export latest 25 emails as mbox (up to 10 MiB)"
             size="sm"
-            disabled={exporting}
+            disabled={exporting || !canRead}
             onClick={handleExport}
           >
             <Download />
           </IconButton>
-          <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
+          {canManage && <IconButton label="Delete all emails" size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
-          </IconButton>
+          </IconButton>}
         </div>
       </div>
 
@@ -322,7 +331,7 @@ const EmailList = () => {
               email={email}
               href={`${inboxPath(emailId)}/${email._id}`}
               linkProps={linkProps}
-              onDelete={() => confirmDeleteEmail(email)}
+              onDelete={canManage ? () => confirmDeleteEmail(email) : undefined}
             />
           ))}
         </ul>

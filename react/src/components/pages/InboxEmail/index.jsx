@@ -49,6 +49,7 @@ const InboxEmail = () => {
   const backTo = state?.returnTo === "/all" ? "/all" : inboxPath(emailId);
   const backLabel = backTo === "/all" ? "Back to All Mail" : "Back to inbox";
   const messageUrl = `/api/email/${encodeURIComponent(emailId)}/${email_id}`;
+  const [mailboxRole, setMailboxRole] = useState(null);
   const [emailData, setEmailData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -84,6 +85,7 @@ const InboxEmail = () => {
       setViewMode("html");
       try {
         const response = await api.get(messageUrl, { signal: controller.signal });
+        setMailboxRole(response.headers?.["x-mailbox-role"]);
         setEmailData(response.data?.[0] || null);
         setLoading(false);
       } catch (err) {
@@ -245,10 +247,10 @@ const InboxEmail = () => {
                 <IconButton label="Download raw email (.eml)" size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
-                <Button aria-label="Delete" variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
+                {mailboxRole !== "reader" && <Button aria-label="Delete" variant="dangerOutline" size="sm" onClick={() => setOpenDeleteModal(true)}>
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Delete</span>
-                </Button>
+                </Button>}
               </div>
             </motion.div>
 

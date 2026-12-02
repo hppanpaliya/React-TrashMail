@@ -7,6 +7,8 @@ const config = require("../config");
 const { getDB } = require("../db");
 const { ObjectId } = require("mongodb");
 
+const { isPrivateMailbox, mailboxRole, requireMailboxAccess } = require("../services/privateMailboxService");
+
 const router = express.Router();
 
 // The global /api limiter skips /sse/, so throttle connection establishment
@@ -40,6 +42,9 @@ const sseAuthMiddleware = async (req, res, next) => {
       return res.status(401).json({ message: "User not found" });
     }
 
+    if (user.disabled) return res.status(403).json({ message: "Account disabled" });
+    req.sseTokenExpiry = decoded.exp;
+
     req.user = {
       id: user._id.toString(),
       username: user.username,
@@ -56,9 +61,18 @@ const sseAuthMiddleware = async (req, res, next) => {
 // validateEmailId enforces the same per-user domain authorization used by the
 // REST email routes (user.allowedDomains or the global config.allowedDomains),
 // so users can only subscribe to inboxes on domains they may view.
-router.get("/sse/:emailId", sseLimiter, sseAuthMiddleware, validateEmailId, handleValidationErrors, (req, res) => {
+router.get("/sse/:emailId", sseLimiter, sseAuthMiddleware, validateEmailId, handleValidationErrors, requireMailboxAccess(), (req, res) => {
   const { emailId } = req.params;
-  if (!sseService.addClient(emailId, res, { ip: req.ip, userId: req.user.id })) {
+  const userId = req.user.id;
+  const tokenExpiry = req.sseTokenExpiry;
+  const canReceive = isPrivateMailbox(emailId) ? async () => {
+    if (tokenExpiry && tokenExpiry <= Date.now() / 1000) return false;
+    const user = await getDB().collection("users").findOne(
+      { _id: new ObjectId(userId) }, { projection: { disabled: 1, allowedDomains: 1 } }
+    );
+    return Boolean(await mailboxRole(emailId, user));
+  } : undefined;
+  if (!sseService.addClient(emailId, res, { ip: req.ip, userId, canReceive })) {
     return res.status(429).json({ message: "Too many concurrent connections" });
   }
 });

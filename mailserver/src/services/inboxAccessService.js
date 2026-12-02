@@ -1,7 +1,7 @@
 const { createHash, randomBytes } = require("node:crypto");
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../db");
-const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { canManageMailbox } = require("./privateMailboxService");
 
 const PAIRING_MS = 10 * 60 * 1000;
 const ACCESS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -46,7 +46,7 @@ async function findGrant(kind, secret, emailId) {
   if (!grant) return null;
 
   const owner = await getDB().collection("users").findOne({ _id: grant.ownerId }, { projection: { disabled: 1, allowedDomains: 1 } });
-  if (!owner || owner.disabled || !canAccessEmailDomain(grant.emailId, owner)) return null;
+  if (!await canManageMailbox(grant.emailId, owner)) return null;
   return grant;
 }
 

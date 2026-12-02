@@ -7,7 +7,7 @@ import { copyText } from "../../../utils/clipboard";
 import { formatRelativeTime } from "../../../utils/time";
 import { getRecentInboxes } from "../../../utils/recentInboxes";
 import { cx } from "../../../utils/cx";
-import { watchPath } from "../../../utils/routes";
+import { isPrivateMailbox, watchPath } from "../../../utils/routes";
 
 const POLL_INTERVAL_MS = 30000;
 
@@ -75,7 +75,7 @@ const WatchView = () => {
         if (isCanceled(err)) return;
         if (err.response?.status === 404) {
           setEmails([]);
-          setError(null);
+          setError(isPrivateMailbox(emailId) ? "Mailbox unavailable" : null);
         } else {
           // Only show the error screen on the initial load; keep a good list
           // visible through a transient background-poll failure.

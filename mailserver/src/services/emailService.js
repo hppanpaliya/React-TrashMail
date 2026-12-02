@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const { getDB } = require("../db");
 const { applyIncomingRules } = require("./messageRuleService");
 const { ObjectId, Binary } = require("mongodb");
+const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
 const sseService = require("./sseService");
 const { notifyInbox } = require("./pushService");
 const webhookService = require("./webhookService");
@@ -118,6 +119,10 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
   };
 
   try {
+    const privateMailbox = isPrivateMailbox(toAddress);
+    const mailbox = privateMailbox ? await liveMailbox(toAddress) : null;
+    if (privateMailbox && !mailbox) return;
+
     const db = getDB();
     const collection = db.collection("emails");
 
@@ -145,6 +150,7 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     emailDoc.emailId = toAddress; // Add emailId field for single collection schema
     emailDoc.readStatus = false;
     emailDoc.createdAt = new Date();
+    if (mailbox?.expiresAt) emailDoc.privateExpiresAt = mailbox.expiresAt;
 
     // Store the raw RFC822 source (for .eml download) unless it is too large
     // to fit comfortably inside a MongoDB document. Storing it per email up to
@@ -162,6 +168,10 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     const rawHash = rawBuffer ? crypto.createHash("sha256").update(rawBuffer).digest("hex") : "";
     emailDoc.dedupeKey = `${parsedEmail.messageId || ""}:${rawHash}:${toAddress}`;
 
+    if (mailbox?.expiresAt && mailbox.expiresAt <= new Date()) {
+      await cleanupAttachments();
+      return;
+    }
     const upsertResult = await collection.updateOne({ dedupeKey: emailDoc.dedupeKey }, { $setOnInsert: emailDoc }, { upsert: true });
     if (!upsertResult.upsertedId) {
       // Duplicate delivery (retry): drop the freshly written attachment folder
@@ -188,19 +198,18 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
     // Send SSE update
     sseService.sendUpdate(toAddress, updatePayload);
 
-    // Send SSE update for all emails page
-    sseService.sendAllEmailsUpdate(updatePayload);
-
-    // Send Admin SSE update
-    sseService.sendAdminUpdate("NEW_EMAIL", {
-      _id: emailDoc._id,
-      emailId: toAddress,
-      subject: emailDoc.subject,
-      from: emailDoc.from,
-      date: emailDoc.date,
-      readStatus: emailDoc.readStatus,
-      accessedBy: [], // Initially no one has accessed it
-    });
+    if (!privateMailbox) {
+      sseService.sendAllEmailsUpdate(updatePayload);
+      sseService.sendAdminUpdate("NEW_EMAIL", {
+        _id: emailDoc._id,
+        emailId: toAddress,
+        subject: emailDoc.subject,
+        from: emailDoc.from,
+        date: emailDoc.date,
+        readStatus: emailDoc.readStatus,
+        accessedBy: [],
+      });
+    }
 
     notifyInbox(toAddress, emailDoc._id).catch(() => console.warn("Push dispatch failed"));
 

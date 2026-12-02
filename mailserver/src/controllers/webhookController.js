@@ -17,11 +17,16 @@ const toResponse = (doc) => ({
   deliveryHistory: (doc.deliveryHistory || []).slice(0, 10).map(({ status, kind, attempts, at }) => ({ status, kind, attempts, at })),
 });
 
+const webhookQuery = (req, emailId) => ({
+  emailId,
+  ...(req.mailboxRole === "owner" ? { privateOwnerId: new ObjectId(req.user.id) } : {}),
+});
+
 const webhookController = {
   getWebhook: async (req, res) => {
     try {
       const emailId = req.params.emailId.toLowerCase();
-      const webhook = await webhookService.getWebhooksCollection().findOne({ emailId });
+      const webhook = await webhookService.getWebhooksCollection().findOne(webhookQuery(req, emailId));
       if (!webhook) {
         return res.status(404).json({ message: "No webhook configured" });
       }
@@ -38,7 +43,7 @@ const webhookController = {
       const { url, secret, enabled } = req.body;
 
       const collection = webhookService.getWebhooksCollection();
-      const existing = await collection.findOne({ emailId });
+      const existing = await collection.findOne(webhookQuery(req, emailId));
 
       const set = {
         url,
@@ -70,8 +75,8 @@ const webhookController = {
       }
       if (Object.keys(unset).length) update.$unset = unset;
 
-      await collection.updateOne({ emailId }, update, { upsert: true });
-      const saved = await collection.findOne({ emailId });
+      await collection.updateOne(webhookQuery(req, emailId), update, { upsert: true });
+      const saved = await collection.findOne(webhookQuery(req, emailId));
 
       await auditService.logActivity(new ObjectId(req.user.id), "WEBHOOK_CONFIGURED", { emailId, url }, req.user.role);
 
@@ -85,7 +90,7 @@ const webhookController = {
   deleteWebhook: async (req, res) => {
     try {
       const emailId = req.params.emailId.toLowerCase();
-      const result = await webhookService.getWebhooksCollection().deleteOne({ emailId });
+      const result = await webhookService.getWebhooksCollection().deleteOne(webhookQuery(req, emailId));
       if (result.deletedCount === 0) {
         return res.status(404).json({ message: "No webhook configured" });
       }
@@ -102,7 +107,7 @@ const webhookController = {
   testWebhook: async (req, res) => {
     try {
       const emailId = req.params.emailId.toLowerCase();
-      const webhook = await webhookService.getWebhooksCollection().findOne({ emailId });
+      const webhook = await webhookService.getWebhooksCollection().findOne(webhookQuery(req, emailId));
       if (!webhook) {
         return res.status(404).json({ message: "No webhook configured" });
       }

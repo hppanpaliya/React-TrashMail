@@ -2,6 +2,7 @@ const { body, param, validationResult } = require('express-validator');
 const validator = require('validator');
 const rateLimit = require('express-rate-limit');
 const config = require('../config');
+const { isPrivateMailbox } = require('../utils/mailboxes');
 
 const canAccessEmailDomain = (emailId, user) => {
   const domains = user?.allowedDomains;
@@ -36,7 +37,7 @@ const validateInboxDomain = (address) =>
       }
       return true;
     });
-const validateEmailId = [validateInboxDomain(emailAddressParam().normalizeEmail())];
+const validateEmailId = [validateInboxDomain(emailAddressParam().customSanitizer((value) => isPrivateMailbox(value) ? value.toLowerCase() : validator.normalizeEmail(value)))];
 const validateExactEmailId = [validateInboxDomain(emailAddressParam().customSanitizer((value) => value.toLowerCase()))];
 
 const validateMongoId = [

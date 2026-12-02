@@ -1,6 +1,7 @@
 const { getDB } = require("../db");
 const { getEffectiveRetentionDays } = require("./settingsService");
 const sseService = require("./sseService");
+const { isPrivateMailbox } = require("./privateMailboxService");
 const { escapeRegex } = require("../utils/regex");
 
 // Sort keys clients may request; anything else falls back to the default.
@@ -32,7 +33,9 @@ const auditService = {
       const db = getDB();
       const auditCollection = db.collection("audit_logs");
 
+      const privateMailbox = isPrivateMailbox(details.emailId);
       const logEntry = {
+        ...(privateMailbox ? { privateMailbox: true } : {}),
         userId,
         action,
         details: redactDetails(details),
@@ -43,7 +46,7 @@ const auditService = {
       const result = await auditCollection.insertOne(logEntry);
       
       // Emit real-time update to admins
-      sseService.sendAdminUpdate('NEW_LOG', { ...logEntry, _id: result.insertedId });
+      if (!privateMailbox) sseService.sendAdminUpdate('NEW_LOG', { ...logEntry, _id: result.insertedId });
 
     } catch (error) {
       console.error("Audit logging failed:", error);
@@ -61,7 +64,7 @@ const auditService = {
     for (const key of Object.keys(filter || {})) {
       if (LOG_FILTER_KEYS.has(key)) safeFilter[key] = filter[key];
     }
-    filter = safeFilter;
+    filter = { ...safeFilter, privateMailbox: { $ne: true } };
 
     const logs = await db.collection("audit_logs")
       .find(filter)
@@ -81,7 +84,7 @@ const auditService = {
 
     const days = await getEffectiveRetentionDays();
     const since = new Date(Date.now() - days * 86400000);
-    const match = { action: "VIEW_INBOX", timestamp: { $gte: since } };
+    const match = { privateMailbox: { $ne: true }, action: "VIEW_INBOX", timestamp: { $gte: since } };
     if (search) match["details.emailId"] = { $regex: escapeRegex(String(search).slice(0, 128)), $options: "i" };
     const sortKey = CONFLICT_SORT.has(sortBy) ? sortBy : "lastAccess";
     const sort = { [sortKey]: sortOrder === "asc" ? 1 : -1 };

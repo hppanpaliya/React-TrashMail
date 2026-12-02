@@ -1,5 +1,6 @@
 const { SMTPServer } = require("smtp-server");
 const { handleIncomingEmail } = require("./emailService");
+const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
 const config = require("../config");
 
 const DEFAULT_MAX_SIZE = 25 * 1024 * 1024;
@@ -56,6 +57,19 @@ function createSMTPServer() {
         const error = new Error("Mailbox unavailable: recipient domain not accepted here");
         error.responseCode = 550;
         return callback(error);
+      }
+      if (isPrivateMailbox(address.address)) {
+        liveMailbox(address.address).then((mailbox) => {
+          if (mailbox) return callback();
+          const error = new Error("Mailbox unavailable");
+          error.responseCode = 550;
+          callback(error);
+        }, () => {
+          const error = new Error("Mailbox lookup unavailable");
+          error.responseCode = 451;
+          callback(error);
+        });
+        return;
       }
       return callback();
     },

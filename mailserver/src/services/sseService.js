@@ -1,9 +1,11 @@
 const { EventEmitter } = require("events");
 const config = require("../config");
+const { isPrivateMailbox } = require("../utils/mailboxes");
 
 class SSEService extends EventEmitter {
   constructor() {
     super();
+    this.clientChecks = new WeakMap();
     this.clients = new Map();
     this.adminClients = new Set();
     this.allEmailsClients = new Set();
@@ -43,12 +45,13 @@ class SSEService extends EventEmitter {
   }
 
   // Returns false (and writes nothing) when the connection is not admitted.
-  addClient(emailId, res, { ip, userId } = {}) {
+  addClient(emailId, res, { ip, userId, canReceive } = {}) {
     if (!this._tryReserve(ip, userId)) return false;
     if (!this.clients.has(emailId)) {
       this.clients.set(emailId, new Set());
     }
     this.clients.get(emailId).add(res);
+    if (canReceive) this.clientChecks.set(res, canReceive);
 
     this.setupConnection(res, () => {
       const set = this.clients.get(emailId);
@@ -84,7 +87,7 @@ class SSEService extends EventEmitter {
   setupConnection(res, onClose) {
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      "Cache-Control": res.getHeader?.("Cache-Control") || "no-cache",
       Connection: "keep-alive",
     });
 
@@ -148,7 +151,21 @@ class SSEService extends EventEmitter {
   sendUpdate(emailId, data) {
     const set = this.clients.get(emailId);
     if (!set) return;
-    this._broadcast(set, `data: ${JSON.stringify(data)}\n\n`);
+    const payload = `data: ${JSON.stringify(data)}\n\n`;
+    if (isPrivateMailbox(emailId)) {
+      for (const client of [...set]) {
+        const check = this.clientChecks.get(client);
+        Promise.resolve(check?.()).then(
+          (allowed) => {
+            if (allowed && this._safeWrite(client, payload)) return;
+            client.end();
+          },
+          () => client.end()
+        ).catch(() => client.destroy());
+      }
+      return;
+    }
+    this._broadcast(set, payload);
     if (set.size === 0) this.clients.delete(emailId);
   }
 

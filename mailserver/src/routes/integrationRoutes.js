@@ -10,6 +10,7 @@ const { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } = require("@modelc
 const { requireBearerAuth } = require("@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js");
 const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
+const { canManageMailbox } = require("../services/privateMailboxService");
 const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
 const access = require("../services/integrationAccessService");
 const { escapeRegex } = require("../utils/regex");
@@ -299,10 +300,11 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
     res.set("Cache-Control", "no-store");
     next();
   };
-  const checkInbox = (req, res, next) => {
+  const checkInbox = async (req, res, next) => {
     const emailId = access.parseInbox(req.body?.emailId);
     if (!emailId) return res.status(400).json({ error: "Enter a valid inbox address." });
     if (!canAccessEmailDomain(emailId, req.user)) return res.status(403).json({ error: "This inbox domain is unavailable to your account." });
+    if (!await canManageMailbox(emailId, req.user)) return res.status(404).json({ error: "Mailbox unavailable" });
     req.integrationInbox = emailId;
     next();
   };

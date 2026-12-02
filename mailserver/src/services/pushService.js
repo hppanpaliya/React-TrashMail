@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const webpush = require("web-push");
 const { getDB } = require("../db");
-const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { mailboxRole } = require("./privateMailboxService");
 
 function vapidDetails() {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = process.env;
@@ -33,7 +33,7 @@ async function notifyInbox(inbox, messageId) {
   const subscriptions = db.collection("push_subscriptions");
   for await (const sub of subscriptions.find({ inbox })) {
     const owner = await db.collection("users").findOne({ _id: sub.userId }, { projection: { disabled: 1, allowedDomains: 1 } });
-    if (!owner || owner.disabled || !canAccessEmailDomain(inbox, owner)) {
+    if (!await mailboxRole(inbox, owner)) {
       await subscriptions.deleteOne({ _id: sub._id });
       continue;
     }

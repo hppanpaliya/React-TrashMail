@@ -79,7 +79,7 @@ function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
         if (allowedOrigins.includes(origin)) return cb(null, true);
         return cb(null, false);
       },
-      exposedHeaders: ["X-Total-Count", "X-Total-Pages", "X-Current-Page"],
+      exposedHeaders: ["X-Total-Count", "X-Total-Pages", "X-Current-Page", "X-Mailbox-Role"],
     })
   );
 
@@ -110,6 +110,7 @@ function createApp({ buildPath = path.join(__dirname, "build") } = {}) {
 
   // Define routes
   app.use("/api/auth", authRoutes);
+  app.use("/api/private-mailboxes", require("./routes/privateMailboxRoutes"));
   app.use("/api/pinned-inboxes", require("./routes/pinnedInboxRoutes"));
   app.use("/api/message-rules", require("./routes/messageRuleRoutes"));
   app.use("/api/admin", adminRoutes);

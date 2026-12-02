@@ -55,8 +55,10 @@ test("preserves table cell spans and header scope", () => {
   expect(rendered).toContain('<td rowspan="2">Logo</td><td colspan="2">Message</td>');
 });
 
-test("serves attachments with Unicode filenames", () => {
+test("serves attachments with Unicode filenames", async () => {
   const express = require("express");
+  const db = require("../../db");
+  jest.spyOn(db, "getDB").mockReturnValue({ collection: () => ({ findOne: async () => ({ emailId: "legacy@example.com" }) }) });
   const { getAttachment } = require("../../controllers/attachmentController");
   const filename = "領収書.pdf";
   const headers = new Map();
@@ -68,7 +70,11 @@ test("serves attachments with Unicode filenames", () => {
     sendFile: jest.fn(),
   };
 
-  getAttachment({ params: { directory: "email-id", filename } }, response);
+  try {
+    await getAttachment({ params: { directory: "507f1f77bcf86cd799439011", filename } }, response);
+  } finally {
+    jest.restoreAllMocks();
+  }
 
   expect(headers.get("Content-Disposition")).toContain(`filename*=UTF-8''${encodeURIComponent(filename)}`);
   expect(headers.get("Content-Type")).toBe("application/pdf");

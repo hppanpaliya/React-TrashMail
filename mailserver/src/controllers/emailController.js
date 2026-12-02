@@ -1,12 +1,13 @@
 const { getDB } = require("../db");
 const { Binary, ObjectId } = require("mongodb");
-const fs = require("fs");
+const fs = require("node:fs/promises");
 const path = require("path");
 const { finished } = require("node:stream/promises");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 const { attachmentsRoot } = require("../config/paths");
 const { sanitizeEmailHTML } = require("../utils/sanitizer");
+const { isPrivateMailbox, mailboxRole, publicMail } = require("../services/privateMailboxService");
 const messageLabels = require("../services/messageLabelService");
 
 const clampPage = (value) => Math.max(parseInt(value) || 1, 1);
@@ -80,12 +81,11 @@ async function deleteEmailAndAttachments(emailID, email_id) {
   const collection = db.collection("emails");
   email_id = new ObjectId(email_id);
 
-  // Ensure we only delete the email if it belongs to the user (emailID)
-  const deleteResult = await collection.deleteOne({ _id: email_id, emailId: emailID });
-  const attachmentsPath = attachmentFolderPath(email_id);
-  if (fs.existsSync(attachmentsPath)) {
-    fs.rmSync(attachmentsPath, { recursive: true, force: true });
-  }
+  // Verify the mailbox before removing its attachment folder.
+  const query = { _id: email_id, emailId: emailID };
+  if (!await collection.findOne(query, { projection: { _id: 1 } })) return 0;
+  await fs.rm(attachmentFolderPath(email_id), { recursive: true, force: true });
+  const deleteResult = await collection.deleteOne(query);
 
   if (deleteResult.deletedCount) {
     await db.collection(messageLabels.collectionName).deleteMany({ emailId: emailID, messageId: email_id })
@@ -105,7 +105,7 @@ async function getOldEmails(days) {
       .collection("emails")
       .find(
         {
-          date: { $lt: thresholdDate },
+          $or: [{ date: { $lt: thresholdDate } }, { privateExpiresAt: { $lte: new Date() } }],
         },
         { projection: { _id: 1, emailId: 1 } }
       )
@@ -201,7 +201,7 @@ const emailController = {
       const db = getDB();
       const collection = db.collection("emails");
 
-      const query = buildSearchFilterQuery({}, { search, filter });
+      const query = buildSearchFilterQuery(publicMail(), { search, filter });
       const sort = buildSort({ sortBy, sortOrder });
 
       // Get total count for pagination (reflects search/filter)
@@ -272,7 +272,7 @@ const emailController = {
         await auditService.logActivity(new ObjectId(req.user.id), "READ_EMAIL", { emailId: emailId, messageId: email_id }, req.user.role);
       }
 
-      if (!emails[0]["readStatus"]) {
+      if (!emails[0]["readStatus"] && req.mailboxRole !== "reader") {
         await collection.updateOne({ _id: email_id, emailId: emailId }, { $set: { readStatus: true } });
       }
 
@@ -376,6 +376,9 @@ const emailController = {
         return res.status(404).json({ message: "No raw messages are available among the latest 25 emails." });
       }
 
+      if (isPrivateMailbox(emailId) && !await mailboxRole(emailId, req.user)) {
+        return res.status(404).json({ message: "Mailbox unavailable" });
+      }
       await auditService.logActivity(new ObjectId(req.user.id), "DOWNLOAD_MAILBOX", { emailId, count: records.length, skipped }, req.user.role);
       res.append("Access-Control-Expose-Headers", "X-Exported-Messages, X-Skipped-Messages");
       res.set({
@@ -441,18 +444,13 @@ const emailController = {
       const db = getDB();
       const collection = db.collection("emails");
 
-      // Stream ids instead of materializing the whole inbox so large inboxes
-      // don't blow memory; attachment folders are removed per document.
-      const cursor = collection.find({ emailId: emailId }, { projection: { _id: 1 }, batchSize: 500 });
+      // Match each message and folder together so concurrent deliveries stay intact.
+      const cursor = collection.find({ emailId }, { projection: { _id: 1 }, batchSize: 500 });
+      let deletedCount = 0;
       for await (const email of cursor) {
-        const attachmentsPath = attachmentFolderPath(email._id);
-        if (fs.existsSync(attachmentsPath)) {
-          fs.rmSync(attachmentsPath, { recursive: true, force: true });
-        }
+        deletedCount += await deleteEmailAndAttachments(emailId, email._id);
       }
-
-      const deleteResult = await collection.deleteMany({ emailId: emailId });
-      if (deleteResult.deletedCount) {
+      if (deletedCount) {
         await messageLabels.removeOrphanedInboxLabels(emailId)
           .catch((error) => console.error("Could not remove deleted inbox labels:", error.message));
       }
@@ -462,12 +460,12 @@ const emailController = {
         await auditService.logActivity(
           new ObjectId(req.user.id),
           "DELETE_INBOX",
-          { emailId: emailId, deletedCount: deleteResult.deletedCount },
+          { emailId: emailId, deletedCount },
           req.user.role
         );
       }
 
-      return res.json({ deletedCount: deleteResult.deletedCount });
+      return res.json({ deletedCount });
     } catch (error) {
       console.error("Error deleting inbox:", error);
       return res.status(500).json({ message: "Internal server error" });

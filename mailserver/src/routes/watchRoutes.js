@@ -7,6 +7,9 @@ const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { canAccessEmailDomain, emailAccessLimit } = require("../middleware/validationMiddleware");
 const { createGrant, listGrants, revokeGrant, findGrant, exchangePairingCode } = require("../services/inboxAccessService");
+const { requireMailboxAccess } = require("../services/privateMailboxService");
+const own = requireMailboxAccess("owner");
+const read = requireMailboxAccess();
 const { getEffectiveRetentionDays } = require("../services/settingsService");
 
 const watchRouter = express.Router();
@@ -205,11 +208,11 @@ const manage = [privateResponse, (req, res, next) => {
   next();
 }];
 
-inboxAccessRouter.get("/inbox-access/:emailId", manage, async (req, res) => {
+inboxAccessRouter.get("/inbox-access/:emailId", manage, own, async (req, res) => {
   return res.json(await listGrants(req.user.id, req.mailbox));
 });
 
-inboxAccessRouter.post("/inbox-access/:emailId", manage, async (req, res) => {
+inboxAccessRouter.post("/inbox-access/:emailId", manage, own, async (req, res) => {
   const kind = req.body?.kind;
   if (kind !== "pairing" && kind !== "rss") return res.status(400).json({ error: "Invalid access type" });
 
@@ -219,16 +222,16 @@ inboxAccessRouter.post("/inbox-access/:emailId", manage, async (req, res) => {
     : { ...grant, feedPath: `/watch/feed/${secret}` });
 });
 
-inboxAccessRouter.delete("/inbox-access/:emailId/:id", manage, async (req, res) => {
+inboxAccessRouter.delete("/inbox-access/:emailId/:id", manage, own, async (req, res) => {
   if (!ObjectId.isValid(req.params.id) || !await revokeGrant(req.user.id, req.mailbox, req.params.id)) return res.sendStatus(404);
   return res.sendStatus(204);
 });
 
-inboxAccessRouter.get("/inbox-access/:emailId/messages", manage, async (req, res) => {
+inboxAccessRouter.get("/inbox-access/:emailId/messages", manage, read, async (req, res) => {
   return res.json(await latestEmails(req.mailbox, WATCH_PAGE_SIZE));
 });
 
-inboxAccessRouter.get("/inbox-access/:emailId/messages/:id", manage, async (req, res) => {
+inboxAccessRouter.get("/inbox-access/:emailId/messages/:id", manage, read, async (req, res) => {
   const message = await findWatchMessage(req.mailbox, req.params.id);
   if (!message) return res.status(404).json({ error: "Message unavailable" });
   return res.json({ subject: message.subject, from: message.from, date: message.date, text: watchMessageText(message) });

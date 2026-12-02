@@ -5,6 +5,9 @@ const { validateEmailId, emailAccessLimit, handleValidationErrors } = require(".
 const { authMiddleware } = require("../middleware/authMiddleware");
 const webhookService = require("../services/webhookService");
 
+const { requireMailboxAccess } = require("../services/privateMailboxService");
+const own = requireMailboxAccess("owner");
+
 const router = express.Router();
 
 // All webhook routes require authentication (applied per-route rather than
@@ -32,7 +35,7 @@ const validateWebhookBody = [
   body("enabled").optional().isBoolean().withMessage("enabled must be a boolean"),
 ];
 
-router.get("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, webhookController.getWebhook);
+router.get("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.getWebhook);
 
 router.put(
   "/webhooks/:emailId",
@@ -41,11 +44,12 @@ router.put(
   validateEmailId,
   validateWebhookBody,
   handleValidationErrors,
+  own,
   webhookController.upsertWebhook
 );
 
-router.delete("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, webhookController.deleteWebhook);
+router.delete("/webhooks/:emailId", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.deleteWebhook);
 
-router.post("/webhooks/:emailId/test", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, webhookController.testWebhook);
+router.post("/webhooks/:emailId/test", authMiddleware, emailAccessLimit, validateEmailId, handleValidationErrors, own, webhookController.testWebhook);
 
 module.exports = router;

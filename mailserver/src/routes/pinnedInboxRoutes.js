@@ -3,6 +3,7 @@ const { ObjectId } = require("mongodb");
 const validator = require("validator");
 const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
+const { mailboxRole } = require("../services/privateMailboxService");
 const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
 
 const router = express.Router();
@@ -34,6 +35,8 @@ router.put("/:emailId", validateAddress, async (req, res) => {
   if (!canAccessEmailDomain(address, req.user)) {
     return res.status(403).json({ error: "This inbox domain is unavailable for your account." });
   }
+
+  if (!await mailboxRole(address, req.user)) return res.sendStatus(404);
 
   const name = req.body?.name;
   if (typeof name !== "string" || name.trim().length > MAX_NAME_LENGTH) {

@@ -1,3 +1,5 @@
+import { isPrivateMailbox } from "./routes";
+
 const STORAGE_KEY = "recentInboxes";
 const MAX_RECENT = 8;
 
@@ -5,14 +7,14 @@ const MAX_RECENT = 8;
 export const getRecentInboxes = () => {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && item.length > 0) : [];
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && item.length > 0 && !isPrivateMailbox(item)) : [];
   } catch {
     return [];
   }
 };
 
 export const addRecentInbox = (emailId) => {
-  if (!emailId) return;
+  if (!emailId || isPrivateMailbox(emailId)) return;
   const list = [emailId, ...getRecentInboxes().filter((item) => item !== emailId)].slice(0, MAX_RECENT);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));

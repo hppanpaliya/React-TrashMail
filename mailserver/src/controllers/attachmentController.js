@@ -2,25 +2,27 @@ const path = require("path");
 const mime = require("mime-types");
 const { attachmentsRoot } = require("../config/paths");
 
+const { ObjectId } = require("mongodb");
+const { getDB } = require("../db");
+const { isPrivateMailbox, mailboxRole } = require("../services/privateMailboxService");
+
 const attachmentController = {
-  getAttachment: (req, res) => {
+  getAttachment: async (req, res) => {
     const { directory, filename } = req.params;
 
-    // Security: Prevent directory traversal
-    const safeDirectory = path.normalize(directory).replace(/^(\.\.[\/\\])+/, "");
-    const safeFilename = path.normalize(filename).replace(/^(\.\.[\/\\])+/, "");
-
-    const filePath = path.resolve(attachmentsRoot, safeDirectory, safeFilename);
-
-    // Ensure the resolved path is strictly inside the attachments root.
-    // Comparing with a trailing separator prevents sibling-directory escapes
-    // (e.g. /attachments-evil matching a bare startsWith check).
-    if (!filePath.startsWith(attachmentsRoot + path.sep)) {
+    // Authorize the same message directory that will be read from disk.
+    if (!/^[0-9a-f]{24}$/.test(directory) || !filename || filename === "." || filename === ".." || /[\\/]/.test(filename)) {
       return res.status(403).json({ error: "Access denied" });
     }
+    const filePath = path.join(attachmentsRoot, directory, filename);
+    const email = await getDB().collection("emails").findOne({ _id: new ObjectId(directory) }, { projection: { emailId: 1 } });
+    if (!email || (isPrivateMailbox(email.emailId) && !await mailboxRole(email.emailId, req.user))) {
+      return res.status(404).json({ error: "File not found" });
+    }
 
-    res.attachment(path.basename(safeFilename));
-    res.setHeader("Content-Type", mime.lookup(safeFilename) || "application/octet-stream");
+    res.set("Cache-Control", "private, no-store");
+    res.attachment(filename);
+    res.setHeader("Content-Type", mime.lookup(filename) || "application/octet-stream");
 
     res.sendFile(filePath, (err) => {
       if (err) {

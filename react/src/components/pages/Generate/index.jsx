@@ -9,6 +9,7 @@ import Select from "../../ui/Select";
 import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
 import Chip from "../../ui/Chip";
+import { PrivateMailboxes } from "../../common/PrivateMailbox";
 import PinnedInboxes from "../../common/PinnedInboxes";
 import ShareButton from "../../common/ShareButton";
 import { useSnackbar } from "../../../context/SnackbarContext";
@@ -167,6 +168,8 @@ const Generate = () => {
           </Button>
         </div>
       </motion.div>
+
+      {user && <PrivateMailboxes key={user._id} domain={domain} />}
 
       <PinnedInboxes key={user?._id} address={emailDetails.user.trim() ? fullEmail.toLowerCase() : ""} />
 

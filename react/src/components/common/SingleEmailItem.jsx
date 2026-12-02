@@ -38,7 +38,7 @@ const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete }) => {
           <ExpiryChip date={email.date} className="whitespace-nowrap px-1.5 py-0.5 text-[10px] max-sm:[&>svg]:hidden" />
         </span>
       </Row>
-      <IconButton
+      {onDelete && <IconButton
         label={`Delete ${subject}`}
         size="md"
         tone="danger"
@@ -47,7 +47,7 @@ const SingleEmailItem = ({ email, href, linkProps, recipient, onDelete }) => {
         disabled={!href}
       >
         <Trash2 />
-      </IconButton>
+      </IconButton>}
     </li>
   );
 };

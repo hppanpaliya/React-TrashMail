@@ -5,6 +5,7 @@ const { Resolver } = require("node:dns/promises");
 const { domainToASCII } = require("node:url");
 const { isFQDN } = require("validator");
 const config = require("../config");
+const { publicMail } = require("../services/privateMailboxService");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 
@@ -81,7 +82,7 @@ const adminController = {
       const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 100);
       const { userId, action, role, search, sortBy = "timestamp", sortOrder = "desc" } = req.query;
 
-      const filter = {};
+      const filter = { privateMailbox: { $ne: true } };
       if (userId) {
         const oid = toObjectId(userId);
         if (!oid) return res.status(400).json({ message: "Invalid userId" });
@@ -471,8 +472,8 @@ const adminController = {
       const [totalUsers, disabledUsers, totalEmails, emailsToday, activeInvites, usedInvites] = await Promise.all([
         db.collection("users").countDocuments({}),
         db.collection("users").countDocuments({ disabled: true }),
-        db.collection("emails").countDocuments({}),
-        db.collection("emails").countDocuments({ date: { $gte: startOfDay } }),
+        db.collection("emails").countDocuments(publicMail()),
+        db.collection("emails").countDocuments({ ...publicMail(), date: { $gte: startOfDay } }),
         db.collection("invites").countDocuments({
           used: false,
           $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
@@ -539,7 +540,7 @@ const adminController = {
       const auditCollection = db.collection("audit_logs");
       const usersCollection = db.collection("users");
 
-      const filter = {};
+      const filter = publicMail();
       if (search) {
         filter.$or = [
           { subject: { $regex: escapeRegex(search), $options: "i" } },
@@ -638,6 +639,7 @@ const adminController = {
       // Aggregate emails by emailId and count them
       const topEmails = await collection
         .aggregate([
+          { $match: publicMail() },
           {
             $group: {
               _id: "$emailId",
@@ -677,6 +679,7 @@ const adminController = {
       const collection = db.collection("emails");
 
       const filter = {
+        ...publicMail(),
         attachments: { $exists: true, $ne: [] },
       };
 

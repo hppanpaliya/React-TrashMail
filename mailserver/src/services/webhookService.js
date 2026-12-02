@@ -1,3 +1,4 @@
+const { isPrivateMailbox, canManageMailbox } = require("./privateMailboxService");
 const crypto = require("crypto");
 const net = require("net");
 const dns = require("dns");
@@ -310,12 +311,27 @@ async function attemptDelivery(webhook, payload, { fetchImpl, lookupImpl, timeou
  * backoff. Never throws - resolves with the final outcome:
  *   { ok: true, status, attempts } | { ok: false, error, attempts }
  */
+async function canDeliverWebhook(webhook, requireEnabled = true) {
+  if (!isPrivateMailbox(webhook.emailId)) return true;
+  if (!webhook.privateOwnerId) return false;
+  const db = getDB();
+  const [owner, current] = await Promise.all([
+    db.collection("users").findOne({ _id: webhook.privateOwnerId }, { projection: { disabled: 1, allowedDomains: 1 } }),
+    getWebhooksCollection().findOne(
+      { _id: webhook._id, privateOwnerId: webhook.privateOwnerId, url: webhook.url, ...(requireEnabled ? { enabled: true } : {}) },
+      { projection: { _id: 1 } }
+    ),
+  ]);
+  return Boolean(current && await canManageMailbox(webhook.emailId, owner));
+}
+
 async function deliverWithRetries(webhook, payload, options = {}) {
   const schedule = options.schedule || DEFAULT_BACKOFF_MS;
   const maxAttempts = options.maxAttempts || MAX_ATTEMPTS;
 
   let lastError = "unknown error";
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (!await canDeliverWebhook(webhook)) return null;
     try {
       const status = await attemptDelivery(webhook, payload, options);
       return { ok: true, status, attempts: attempt };
@@ -379,6 +395,7 @@ async function deliverForEmail(emailId, emailDoc, options = {}) {
 
     const payload = buildEmailPayload(emailId, emailDoc);
     const outcome = await deliverWithRetries(webhook, payload, options);
+    if (!outcome) return null;
     if (!outcome.ok) {
       // Redact the mailbox address at default log level (mild PII).
       const target = process.env.LOG_LEVEL === "debug" ? emailId : `${String(emailId).slice(0, 3)}…`;
@@ -400,6 +417,7 @@ async function deliverForEmail(emailId, emailDoc, options = {}) {
 async function sendTestDelivery(webhook, options = {}) {
   let outcome;
   try {
+    if (!await canDeliverWebhook(webhook, false)) return { ok: false, error: "Webhook unavailable", attempts: 0 };
     const payload = buildTestPayload(webhook.emailId);
     const status = await attemptDelivery(webhook, payload, options);
     outcome = { ok: true, status, attempts: 1 };

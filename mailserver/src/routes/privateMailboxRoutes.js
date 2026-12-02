@@ -1,0 +1,132 @@
+const express = require("express");
+const { randomBytes } = require("node:crypto");
+const { ObjectId } = require("mongodb");
+const validator = require("validator");
+const { getDB } = require("../db");
+const { authMiddleware } = require("../middleware/authMiddleware");
+const { emailAccessLimit, canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { isRecipientAllowed } = require("../services/smtpService");
+const { isPrivateMailbox, mailboxes, activeMailbox, requireMailboxAccess } = require("../services/privateMailboxService");
+
+const router = express.Router();
+const DAY = 86_400_000;
+const MAX_READERS = 20;
+const accountId = (req) => new ObjectId(req.user.id);
+const summary = (mailbox, viewer) => ({
+  address: mailbox._id,
+  role: mailbox.ownerId.equals(viewer) ? "owner" : "reader",
+  expiresAt: mailbox.expiresAt,
+});
+
+router.use(
+  (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  },
+  authMiddleware,
+  emailAccessLimit
+);
+
+router.get("/", async (req, res) => {
+  const viewer = accountId(req);
+  const rows = await mailboxes()
+    .find(
+      {
+        $and: [{ $or: [{ ownerId: viewer }, { readerIds: viewer }] }, activeMailbox()],
+      },
+      { projection: { ownerId: 1, expiresAt: 1 } }
+    )
+    .toArray();
+  res.json(rows.filter((row) => canAccessEmailDomain(row._id, req.user)).map((row) => summary(row, viewer)));
+});
+
+router.post("/", async (req, res) => {
+  const { domain, expiresInDays = null } = req.body ?? {};
+  if (typeof domain !== "string" || domain.includes("@")) {
+    return res.status(400).json({ message: "Choose an available domain." });
+  }
+  if (expiresInDays !== null && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365)) {
+    return res.status(400).json({ message: "Expiration must be between 1 and 365 days." });
+  }
+  const address = `private-${randomBytes(16).toString("hex")}@${domain.trim().toLowerCase()}`;
+  if (!validator.isEmail(address) || !isRecipientAllowed(address) || !canAccessEmailDomain(address, req.user)) {
+    return res.status(400).json({ message: "Choose an available domain." });
+  }
+
+  if (
+    await getDB()
+      .collection("emails")
+      .findOne({ emailId: address }, { projection: { _id: 1 } })
+  ) {
+    return res.status(409).json({ message: "Could not allocate this address. Try again." });
+  }
+  const ownerId = accountId(req);
+  const mailbox = { _id: address, ownerId, readerIds: [], expiresAt: expiresInDays === null ? null : new Date(Date.now() + expiresInDays * DAY) };
+  try {
+    await mailboxes().insertOne(mailbox);
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Could not allocate this address. Try again." });
+    throw error;
+  }
+  return res.status(201).json(summary(mailbox, ownerId));
+});
+
+router.use(
+  "/:emailId",
+  (req, res, next) => {
+    const emailId = req.params.emailId.toLowerCase();
+    if (!isPrivateMailbox(emailId) || !validator.isEmail(emailId)) return res.sendStatus(404);
+    req.mailbox = emailId;
+    next();
+  },
+  requireMailboxAccess()
+);
+
+const ownedMailbox = (req) => ({ _id: req.mailbox, ownerId: accountId(req), ...activeMailbox() });
+
+router.get("/:emailId", async (req, res) => {
+  const viewer = accountId(req);
+  const mailbox = await mailboxes().findOne({
+    _id: req.mailbox,
+    $and: [activeMailbox(), { $or: [{ ownerId: viewer }, { readerIds: viewer }] }],
+  });
+  if (!mailbox) return res.sendStatus(404);
+  const result = summary(mailbox, viewer);
+  if (result.role === "owner") {
+    const users = await getDB()
+      .collection("users")
+      .find({ _id: { $in: mailbox.readerIds } }, { projection: { username: 1 } })
+      .toArray();
+    const names = new Map(users.map((user) => [String(user._id), user.username]));
+    result.readers = mailbox.readerIds.map((id) => ({ id, username: names.get(String(id)) ?? "Deleted account" }));
+  }
+  return res.json(result);
+});
+
+router.put("/:emailId/readers", requireMailboxAccess("owner"), async (req, res) => {
+  const username = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+  if (!/^[a-z0-9]{3,30}$/i.test(username)) return res.status(400).json({ message: "Enter a valid username." });
+  const reader = await getDB()
+    .collection("users")
+    .findOne({ username, disabled: { $ne: true } }, { projection: { allowedDomains: 1 } });
+  if (!reader || reader._id.equals(req.user.id) || !canAccessEmailDomain(req.mailbox, reader)) {
+    return res.status(404).json({ message: "That account cannot access this mailbox." });
+  }
+  const result = await mailboxes().updateOne(
+    {
+      $and: [ownedMailbox(req), { $or: [{ readerIds: reader._id }, { [`readerIds.${MAX_READERS - 1}`]: { $exists: false } }] }],
+    },
+    { $addToSet: { readerIds: reader._id } }
+  );
+  if (!result.matchedCount)
+    return res.status(409).json({ message: `Could not add reader. An active mailbox supports up to ${MAX_READERS} readers.` });
+  return res.sendStatus(204);
+});
+
+router.delete("/:emailId/readers/:id", requireMailboxAccess("owner"), async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) return res.sendStatus(404);
+  const result = await mailboxes().updateOne(ownedMailbox(req), { $pull: { readerIds: new ObjectId(req.params.id) } });
+  return res.sendStatus(result.matchedCount ? 204 : 404);
+});
+
+module.exports = router;

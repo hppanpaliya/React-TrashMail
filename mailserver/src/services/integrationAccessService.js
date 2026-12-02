@@ -3,7 +3,7 @@ const { ObjectId } = require("mongodb");
 const validator = require("validator");
 const { getDB } = require("../db");
 const config = require("../config");
-const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { canManageMailbox } = require("./privateMailboxService");
 const errors = require("@modelcontextprotocol/sdk/server/auth/errors.js");
 const auditService = require("./auditService");
 
@@ -28,7 +28,7 @@ async function hasInboxAccess(grant, signal) {
   const user = await getDB()
     .collection("users")
     .findOne({ _id: grant.ownerId }, { projection: { disabled: 1, allowedDomains: 1 }, signal });
-  return Boolean(user && !user.disabled && canAccessEmailDomain(grant.emailId, user));
+  return canManageMailbox(grant.emailId, user, signal);
 }
 
 const publicGrant = ({ _id, kind, emailId, name, expiresAt }) => ({
