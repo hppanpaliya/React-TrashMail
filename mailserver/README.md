@@ -6,9 +6,9 @@ This is a Node.js-based mail server that provides SMTP (Simple Mail Transfer Pro
 
 Before running the mail server, ensure that you have the following prerequisites installed:
 
-- Node.js >= 22.12.0 (matches `engines` in `package.json`)
+- Node.js >= 24.15.0 (matches `engines` in `package.json`)
 - MongoDB
-- pnpm (the repo's package manager — `packageManager: pnpm@11`)
+- pnpm (the repo's package manager — `packageManager: pnpm@12`)
 
 ## Installation
 

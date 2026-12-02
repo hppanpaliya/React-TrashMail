@@ -1,8 +1,5 @@
 # Use a lightweight Node base image (no Mongo bundled).
-# Node 24 (current LTS). Minimum is 22.12: sanitize-html >=2.17 and vite 8
-# declare engines >=22.12.0. Node 24 images are Debian bookworm-based
-# (no bullseye variant exists) and bundle corepack.
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 
 # Install curl (used by healthcheck) + git, and pm2 for process management.
 # pm2 is a global CLI tool, so it is installed via npm (avoids PNPM_HOME
@@ -10,13 +7,10 @@ FROM node:24-bookworm-slim
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends curl git ca-certificates; \
-    npm install -g pm2; \
+    npm install -g pm2@7.1.2 pnpm@12.22.0; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# Enable pnpm via corepack (bundled with node:24). The pnpm version is pinned
-# by each app's "packageManager" field in package.json — do not hardcode one here.
-RUN corepack enable
 
 # ---------- Mailserver deps (copy only lockfiles first for caching) ----------
 # (pnpm-workspace.yaml carries the supply-chain policy: minimumReleaseAge 20160

@@ -1,12 +1,5 @@
 # pnpm settings (pnpm >= 11 reads settings from this file, not .npmrc/package.json).
 
-# Pin htmlparser2 to 9.1.0 under sanitize-html ONLY (converted from the yarn
-# "resolutions" field). sanitize-html 2.17.x declares htmlparser2 ^12, which is
-# ESM-only and cannot be require()d from this CommonJS app. html-to-text keeps
-# its own htmlparser2 version.
-overrides:
-  "sanitize-html>htmlparser2": "9.1.0"
-
 # Supply-chain safety: only install package versions published at least 14 days
 # (20160 minutes) ago, giving the ecosystem time to catch malicious releases.
 minimumReleaseAge: 20160
@@ -50,6 +43,7 @@ minimumReleaseAgeExclude:
 # mongodb-memory-server: postinstall downloads the mongod binary used in tests.
 # unrs-resolver: not needed; ships prebuilt platform binaries as optionalDependencies.
 allowBuilds:
+  '@parcel/watcher': false
   bcrypt: true
   mongodb-memory-server: true
   unrs-resolver: false

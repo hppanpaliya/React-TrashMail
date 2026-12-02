@@ -64,6 +64,6 @@ pnpm run format    # Prettier write; pnpm run format:check to verify
 
 ## Notes
 
-- Requires Node 22.12+ for Vite 8; the project targets Node 24 LTS (see the root `.nvmrc` and Docker base image).
+- Requires Node 24.15+ for Vite 8; the project targets Node 26 LTS (see the root `.nvmrc` and Docker base image).
 - The project is pnpm-only — `pnpm-lock.yaml` is the single source of truth. As a supply-chain precaution, new dependency releases are held back for 14 days before install (`minimumReleaseAge: 20160` in `pnpm-workspace.yaml`).
 - The build output directory is `build/` (not Vite's default `dist/`) — the Docker image and the mailserver's static file serving rely on it.

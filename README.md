@@ -116,7 +116,7 @@ The Node.js backend provides the mail server functionality for receiving emails 
 
 ### Tech Stack
 
-- Node.js >= 22.12.0 (24 LTS recommended)
+- Node.js >= 24.15.0 (26 LTS recommended)
 - Express 5
 - MongoDB
 - SMTP Server
@@ -246,7 +246,7 @@ The frontend and backend can be deployed separately. The React frontend can be b
 
 ### Deploying with Docker
 
-For those who prefer a containerized deployment, Docker can be used to easily set up and run TrashMail. The repository includes a Dockerfile (based on `node:24-bookworm-slim`, Node 24 LTS) and a `docker-compose.yml` to simplify this process.
+For those who prefer a containerized deployment, Docker can be used to easily set up and run TrashMail. The repository includes a Dockerfile (based on `node:26-bookworm-slim`, Node 26 LTS) and a `docker-compose.yml` to simplify this process.
 
 #### Docker Setup
 

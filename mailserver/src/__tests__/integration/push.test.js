@@ -2,6 +2,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 const { ObjectId } = require("mongodb");
 const request = require("supertest");
 const jwt = require("jsonwebtoken");
+jest.mock("web-push", () => ({ ...jest.requireActual("web-push"), sendNotification: jest.fn() }));
 const webpush = require("web-push");
 const config = require("../../config");
 const { getDB, connectMongoDB, closeMongoDB } = require("../../db");
@@ -30,7 +31,7 @@ test("only browser push endpoints and authorized inboxes can subscribe", async (
   expect((await post("enable", { endpoint, keys: {} })).status).toBe(400);
 });
 test("repeat registration, generic delivery, disabling and expired subscriptions", async () => {
-  const send = jest.spyOn(webpush, "sendNotification").mockResolvedValue({});
+  const send = webpush.sendNotification.mockResolvedValue({});
   try {
     await post("enable", { endpoint, keys }).expect(204);
     await post("enable", { endpoint, keys }).expect(204);
@@ -50,5 +51,5 @@ test("repeat registration, generic delivery, disabling and expired subscriptions
     await notifyInbox(inbox, id);
     expect(send).toHaveBeenCalledTimes(2);
     expect(await getDB().collection("push_subscriptions").countDocuments()).toBe(0);
-  } finally { send.mockRestore(); }
+  } finally { send.mockReset(); }
 });
