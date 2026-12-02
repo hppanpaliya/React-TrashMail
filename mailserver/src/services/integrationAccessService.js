@@ -24,10 +24,10 @@ function parseInbox(input) {
   return emailId.length <= 254 && emailId.indexOf("@") === emailId.lastIndexOf("@") && validator.isEmail(emailId) ? emailId : null;
 }
 
-async function hasInboxAccess(grant) {
+async function hasInboxAccess(grant, signal) {
   const user = await getDB()
     .collection("users")
-    .findOne({ _id: grant.ownerId }, { projection: { disabled: 1, allowedDomains: 1 } });
+    .findOne({ _id: grant.ownerId }, { projection: { disabled: 1, allowedDomains: 1 }, signal });
   return Boolean(user && !user.disabled && canAccessEmailDomain(grant.emailId, user));
 }
 
@@ -65,16 +65,19 @@ async function createRestGrant(ownerId, emailId, name, resource) {
   return { ...publicGrant(grant), token };
 }
 
-async function findAccess(kind, token, resource) {
+async function findAccess(kind, token, resource, signal) {
   if (typeof token !== "string" || !SECRET.test(token)) return null;
-  const grant = await grants().findOne({
-    kind,
-    resource,
-    secretHash: hash(token),
-    expiresAt: active(),
-    ...(kind === "oauth" ? { accessExpiresAt: active() } : {}),
-  });
-  return grant && (await hasInboxAccess(grant)) ? grant : null;
+  const grant = await grants().findOne(
+    {
+      kind,
+      resource,
+      secretHash: hash(token),
+      expiresAt: active(),
+      ...(kind === "oauth" ? { accessExpiresAt: active() } : {}),
+    },
+    { signal }
+  );
+  return grant && (await hasInboxAccess(grant, signal)) ? grant : null;
 }
 
 function createOAuthProvider(resource, renderConsent) {

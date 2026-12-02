@@ -4,7 +4,7 @@ const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const { StreamableHTTPClientTransport } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
 const { UnauthorizedError } = require("@modelcontextprotocol/sdk/client/auth.js");
 const bcrypt = require("bcrypt");
-const { ObjectId } = require("mongodb");
+const { Collection, ObjectId } = require("mongodb");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 const request = require("supertest");
 const config = require("../../config");
@@ -87,6 +87,8 @@ const rpc = (token, method, params) =>
     });
 const grants = "/api/integrations/grants";
 const messages = "/api/integrations/messages";
+const waits = `${messages}/wait`;
+const createKey = async (account = accountToken) => (await bearer(api().post(grants), account).send({ emailId: INBOX }).expect(201)).body;
 const tokenRequest = (params) => api().post("/token").type("form").send(params);
 const verifier = crypto.randomBytes(32).toString("base64url");
 const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
@@ -213,6 +215,121 @@ test("REST keys are owner-managed, exact-inbox scoped, hidden after creation and
     .updateOne({ _id: user }, { $set: { disabled: false } });
   await bearer(api().delete(`${grants}/${id}`)).expect(204);
   await bearer(api().get(messages), token).expect(401);
+});
+
+test("REST wait validates query inputs and returns the first newer literal match from the key's inbox", async () => {
+  const { token } = await createKey();
+  const wait = (query) => bearer(api().get(waits).query(query), token);
+  const query = { after: message.toHexString(), subject: "test message", sender: "sender@example.org" };
+  await api().get(waits).query(query).expect(401);
+  await wait({ subject: "Test" }).expect(400);
+  await wait({ after: message.toHexString() }).expect(400);
+  await wait({ ...query, subject: " " }).expect(400);
+  await wait({ ...query, subject: ["one", "two"] }).expect(400);
+  await wait({ ...query, emailId: OTHER }).expect(400);
+  await wait({ ...query, timeoutMs: 25001 }).expect(400);
+
+  const emails = getDB().collection("emails");
+  const matching = { subject: "Test message [run.42]", from: { text: "Sender <Sender@example.org>" }, text: "Test message body" };
+  await emails.insertMany([
+    { ...matching, emailId: OTHER },
+    { ...matching, emailId: INBOX, from: { text: "someone-else@example.org" } },
+    { ...matching, emailId: INBOX, subject: "Test message [runX42]" },
+  ]);
+  const observed = observeWaitQueries(1);
+  const response = wait({ ...query, subject: "test message [run.42]", timeoutMs: 3000 })
+    .expect(200)
+    .then((result) => result);
+  try {
+    await observed.ready;
+    const { insertedIds } = await emails.insertMany([
+      { ...matching, emailId: INBOX },
+      { ...matching, emailId: INBOX },
+    ]);
+    const { body, headers } = await response;
+    expect(headers["cache-control"]).toBe("no-store");
+    expect(body).toEqual({
+      inbox: INBOX,
+      message: { id: insertedIds[0].toHexString(), subject: matching.subject, from: matching.from.text, date: null, read: false },
+    });
+    expect((await emails.findOne({ _id: insertedIds[0] })).readStatus).toBeUndefined();
+    await wait({ after: insertedIds[1].toHexString(), sender: query.sender, timeoutMs: 100 }).expect(204);
+    await wait({ after: message.toHexString(), subject: ".*", timeoutMs: 100 }).expect(204);
+  } finally {
+    observed.restore();
+    await Promise.allSettled([response]);
+  }
+});
+
+function observeWaitQueries(count, beforeQuery) {
+  const original = Collection.prototype.findOne;
+  const signals = new Set();
+  let resolve;
+  const ready = new Promise((complete) => {
+    resolve = complete;
+  });
+  const spy = jest.spyOn(Collection.prototype, "findOne").mockImplementation(async function (predicate, options) {
+    if (this.collectionName === "emails" && predicate?._id?.$gt && options?.signal && !signals.has(options.signal)) {
+      signals.add(options.signal);
+      await beforeQuery?.();
+      const result = await original.call(this, predicate, options);
+      if (signals.size === count) resolve([...signals]);
+      return result;
+    }
+    return original.call(this, predicate, options);
+  });
+  return { ready, restore: () => spy.mockRestore() };
+}
+
+test.each(["revoke", "restrict"])("REST wait detects %s after polling begins, including before delivering a match", async (change) => {
+  const { id, token } = await createKey();
+  const query = { after: "000000000000000000000000", subject: change === "revoke" ? "Test message" : "No match", timeoutMs: 3000 };
+  const observed = observeWaitQueries(1, async () => {
+    if (change === "revoke")
+      await getDB()
+        .collection("integrationGrants")
+        .deleteOne({ _id: new ObjectId(id) });
+    else
+      await getDB()
+        .collection("users")
+        .updateOne({ _id: user }, { $set: { allowedDomains: [] } });
+  });
+  try {
+    await bearer(api().get(waits).query(query), token)
+      .expect(401)
+      .expect("WWW-Authenticate", /Bearer/);
+    await expect(observed.ready).resolves.toHaveLength(1);
+  } finally {
+    observed.restore();
+  }
+});
+
+test("REST wait limits an account across keys and releases a slot after disconnect", async () => {
+  const keys = await Promise.all([createKey(), createKey(), createKey(otherAccountToken)]);
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}${waits}?after=${message}&subject=Never`;
+  const fetchWait = (key, options = {}) => fetch(url, { headers: { Authorization: `Bearer ${key.token}` }, ...options });
+  const observed = observeWaitQueries(4);
+  const controllers = Array.from({ length: 4 }, () => new AbortController());
+  const pending = controllers.map(({ signal }, i) => fetchWait(keys[i % 2], { signal }).catch((error) => error));
+  try {
+    const signals = await observed.ready;
+    expect((await fetchWait(keys[0])).status).toBe(429);
+    const independent = await fetch(`${url}&timeoutMs=100`, { headers: { Authorization: `Bearer ${keys[2].token}` } });
+    expect(independent.status).toBe(204);
+    const disconnected = Promise.race(signals.map((signal) => new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))));
+    controllers[0].abort();
+    await disconnected;
+    expect((await pending[0]).name).toBe("AbortError");
+    const replacement = await fetch(`${url}&timeoutMs=100`, { headers: { Authorization: `Bearer ${keys[1].token}` } });
+    expect(replacement.status).toBe(204);
+  } finally {
+    controllers.forEach((controller) => controller.abort());
+    await Promise.allSettled(pending);
+    await new Promise((resolve) => server.close(resolve));
+    observed.restore();
+  }
 });
 
 test("OAuth approval and exchange require a registered redirect, PKCE, the exact resource and a one-use code", async () => {

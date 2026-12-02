@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { ObjectId } = require("mongodb");
 const { escape } = require("validator");
 const { McpServer, createMcpHandler } = require("@modelcontextprotocol/server");
@@ -17,11 +18,26 @@ const ID = /^[a-f0-9]{24}$/i;
 const metadata = { date: 1, subject: 1, "from.text": 1, readStatus: 1 };
 const mail = () => getDB().collection("emails");
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const matchText = z.string().max(80).trim().min(1).optional();
+const literal = (text) => ({ $regex: escapeRegex(text), $options: "i" });
 const listArgs = z.strictObject({
   limit: z.number().int().min(1).max(50).optional(),
   before: z.string().regex(ID).describe("Use the nextBefore cursor from a previous result.").optional(),
-  search: z.string().max(80).trim().min(1).optional(),
+  search: matchText,
 });
+const waitArgs = z
+  .strictObject({
+    after: z.string().regex(ID),
+    subject: matchText,
+    sender: matchText,
+    timeoutMs: z
+      .string()
+      .regex(/^\d{1,5}$/)
+      .transform(Number)
+      .pipe(z.number().min(1).max(25000))
+      .optional(),
+  })
+  .refine(({ subject, sender }) => subject || sender);
 
 function summary(message) {
   return {
@@ -37,7 +53,7 @@ async function listMessages(emailId, { limit = 20, before, search }) {
   const predicate = { emailId };
   if (before) predicate._id = { $lt: new ObjectId(before) };
   if (search) {
-    const text = { $regex: escapeRegex(search.trim()), $options: "i" };
+    const text = literal(search);
     predicate.$or = [{ subject: text }, { "from.text": text }];
   }
   const rows = await mail()
@@ -47,6 +63,18 @@ async function listMessages(emailId, { limit = 20, before, search }) {
     .toArray();
   const nextBefore = rows.length > limit ? rows[limit - 1]._id.toHexString() : null;
   return { inbox: emailId, messages: rows.slice(0, limit).map(summary), nextBefore };
+}
+
+function findMatchingMessage(emailId, { after, subject, sender }, signal) {
+  return mail().findOne(
+    {
+      emailId,
+      _id: { $gt: after },
+      ...(subject ? { subject: literal(subject) } : {}),
+      ...(sender ? { "from.text": literal(sender) } : {}),
+    },
+    { projection: metadata, sort: { _id: 1 }, maxTimeMS: 2000, signal }
+  );
 }
 
 async function readMessage(emailId, id) {
@@ -173,6 +201,9 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
   const origin = readOrigin(process.env.INTEGRATIONS_ORIGIN);
   if (!origin) {
     app.all("/mcp", (_req, res) => res.status(404).json({ error: "MCP is disabled on this instance." }));
+    app.get("/api/integrations/config", (_req, res) =>
+      res.set("Cache-Control", "no-store").status(503).json({ error: "This JSMails instance has disabled MCP and API access." })
+    );
     app.get("/integrations", (_req, res) => {
       res.status(503);
       page(
@@ -218,15 +249,20 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
     req.integrationInbox = emailId;
     next();
   };
-  const scriptAuth = async (req, res, next) => {
+  const findScriptAccess = (req, signal) => {
     const token = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.get("Authorization") || "")?.[1];
-    const grant = await access.findAccess("rest", token, restResource);
-    if (!grant) {
-      return res.set("WWW-Authenticate", 'Bearer realm="JSMails API"').status(401).json({ error: "A current API key for this inbox is required." });
-    }
+    return access.findAccess("rest", token, restResource, signal);
+  };
+  const denyScriptAccess = (res) =>
+    res.set("WWW-Authenticate", 'Bearer realm="JSMails API"').status(401).json({ error: "A current API key for this inbox is required." });
+  const scriptAuth = async (req, res, next) => {
+    const grant = await findScriptAccess(req);
+    if (!grant) return denyScriptAccess(res);
     req.integrationInbox = grant.emailId;
     next();
   };
+  const waitsByOwner = new Map();
+  let activeWaits = 0;
 
   router.all(
     "/mcp",
@@ -242,28 +278,13 @@ function attachIntegrationRoutes(app, limiter, allowedOrigins) {
     (req, res) => handleMcp(req, res, req.body)
   );
 
-  router.get("/integrations", (_req, res) =>
-    page(
-      res,
-      "Developer access",
-      `
-<p>Connect your MCP client to <code>${escape(mcpResource.href)}</code>. Sign in when prompted and enter the inbox to share.</p>
-${loginForm}
-<section id="grants" hidden>
-  <h2>Connections</h2>
-  <ul id="grant-list"></ul>
-  <h2>Create an API key</h2>
-  <form id="create-key">
-    ${inboxField}
-    <label>Key name <input name="name" maxlength="80" placeholder="Build script"></label>
-    <button>Create read-only key</button>
-  </form>
-  <output id="key-output" aria-live="polite"></output>
-</section>`
-    )
-  );
+  router.get("/integrations", (_req, res, next) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    next();
+  });
   router.get("/integrations/ui.js", (_req, res) => res.sendFile(path.join(__dirname, "integrationUi.js")));
   router.use("/api/integrations", requireOrigin, uncached);
+  router.get("/api/integrations/config", (_req, res) => res.json({ mcpUrl: mcpResource.href }));
   router.post("/api/integrations/consent/approve", session, checkInbox, async (req, res) => {
     const redirect = await access.finishConsent({
       consent: req.body.consent,
@@ -300,6 +321,56 @@ ${loginForm}
       return res.status(400).json({ error: "Use limit (1–50), search (1–80 characters), and the nextBefore cursor." });
     }
     res.json(await listMessages(req.integrationInbox, args.data));
+  });
+  router.get("/api/integrations/messages/wait", async (req, res) => {
+    const args = waitArgs.safeParse(req.query);
+    if (!args.success) {
+      return res.status(400).json({ error: "Use an after message ID, subject or sender (1–80 characters), and optional timeoutMs (1–25000)." });
+    }
+    const { timeoutMs = 10000, after, subject, sender } = args.data;
+    const query = { after: new ObjectId(after), subject, sender };
+    const disconnected = new AbortController();
+    const cancelWait = () => disconnected.abort();
+    const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), disconnected.signal]);
+    res.once("close", cancelWait);
+    if (res.destroyed) cancelWait();
+
+    let owner;
+    try {
+      const grant = await findScriptAccess(req, signal);
+      signal.throwIfAborted();
+      if (!grant) return denyScriptAccess(res);
+      const ownerId = grant.ownerId.toHexString();
+      const ownerWaits = waitsByOwner.get(ownerId) ?? 0;
+      if (activeWaits >= 32 || ownerWaits >= 4) {
+        return res.set("Retry-After", "1").status(429).json({ error: "Too many active waits. Try again shortly." });
+      }
+      waitsByOwner.set(ownerId, ownerWaits + 1);
+      activeWaits++;
+      owner = ownerId;
+
+      while (true) {
+        const match = await findMatchingMessage(grant.emailId, query, signal);
+        if (!match) await delay(1000, undefined, { signal });
+        const current = await findScriptAccess(req, signal);
+        signal.throwIfAborted();
+        if (!current?._id.equals(grant._id) || current.emailId !== grant.emailId) return denyScriptAccess(res);
+        if (match) return res.json({ inbox: grant.emailId, message: summary(match) });
+      }
+    } catch (error) {
+      if (!signal.aborted) throw error;
+      if (disconnected.signal.aborted) return;
+      if (owner) return res.status(204).end();
+      return res.status(503).json({ error: "The wait expired before access could be verified." });
+    } finally {
+      res.off("close", cancelWait);
+      if (owner) {
+        activeWaits--;
+        const remaining = waitsByOwner.get(owner) - 1;
+        if (remaining) waitsByOwner.set(owner, remaining);
+        else waitsByOwner.delete(owner);
+      }
+    }
   });
   router.get("/api/integrations/messages/:id", scriptAuth, async (req, res) => {
     if (!ID.test(req.params.id) || Object.keys(req.query).length) return res.status(400).json({ error: "Invalid message ID or query." });
