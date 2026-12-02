@@ -29,7 +29,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint 'src/**/*.{js,jsx,ts,tsx}'",
     "lint:fix": "eslint 'src/**/*.{js,jsx,ts,tsx}' --fix",
-    "inject-env": "react-inject-env"
+    "inject-env": "node --env-file-if-exists=.env ../scripts/runtime-env.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -45,7 +45,6 @@
     "jsdom": "^29.1.1",
     "playwright": "^1.65.1",
     "prettier": "^3.9.5",
-    "react-inject-env": "^2.1.0",
     "vite": "^8.1.5",
     "vitest": "^4.1.10"
   }
