@@ -1,11 +1,20 @@
 const { EventEmitter } = require("events");
 const config = require("../config");
-const { isPrivateMailbox } = require("../utils/mailboxes");
+const { ObjectId } = require("mongodb");
+const { getDB } = require("../db");
+const { canAccessEmailDomain } = require("../middleware/validationMiddleware");
+const { hasCurrentCredential } = require("./accountSessionService");
+const { isPrivateMailbox, liveMailbox, privateMailboxRole } = require("./privateMailboxService");
+
+const userProjection = {
+  disabled: 1, role: 1, allowedDomains: 1, "passkeys._id": 1,
+  "ssoIdentity.id": 1, "ssoIdentity.issuer": 1, "ssoIdentity.clientId": 1,
+};
 
 class SSEService extends EventEmitter {
   constructor() {
     super();
-    this.clientChecks = new WeakMap();
+    this.sessions = new WeakMap();
     this.clients = new Map();
     this.adminClients = new Set();
     this.allEmailsClients = new Set();
@@ -45,15 +54,14 @@ class SSEService extends EventEmitter {
   }
 
   // Returns false (and writes nothing) when the connection is not admitted.
-  addClient(emailId, res, { ip, userId, canReceive } = {}) {
-    if (!this._tryReserve(ip, userId)) return false;
+  addClient(emailId, res, { ip, userId, claims } = {}) {
+    if (!claims || !ObjectId.isValid(userId) || !this._tryReserve(ip, userId)) return false;
     if (!this.clients.has(emailId)) {
       this.clients.set(emailId, new Set());
     }
     this.clients.get(emailId).add(res);
-    if (canReceive) this.clientChecks.set(res, canReceive);
 
-    this.setupConnection(res, () => {
+    this.setupConnection(res, userId, claims, () => {
       const set = this.clients.get(emailId);
       if (set) {
         set.delete(res);
@@ -64,27 +72,27 @@ class SSEService extends EventEmitter {
     return true;
   }
 
-  addAdminClient(res, { ip, userId } = {}) {
-    if (!this._tryReserve(ip, userId)) return false;
+  addAdminClient(res, { ip, userId, claims } = {}) {
+    if (!claims || !ObjectId.isValid(userId) || !this._tryReserve(ip, userId)) return false;
     this.adminClients.add(res);
-    this.setupConnection(res, () => {
+    this.setupConnection(res, userId, claims, () => {
       this.adminClients.delete(res);
       this._release(ip, userId);
     });
     return true;
   }
 
-  addAllEmailsClient(res, { ip, userId } = {}) {
-    if (!this._tryReserve(ip, userId)) return false;
+  addAllEmailsClient(res, { ip, userId, claims } = {}) {
+    if (!claims || !ObjectId.isValid(userId) || !this._tryReserve(ip, userId)) return false;
     this.allEmailsClients.add(res);
-    this.setupConnection(res, () => {
+    this.setupConnection(res, userId, claims, () => {
       this.allEmailsClients.delete(res);
       this._release(ip, userId);
     });
     return true;
   }
 
-  setupConnection(res, onClose) {
+  setupConnection(res, userId, claims, onClose) {
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": res.getHeader?.("Cache-Control") || "no-cache",
@@ -97,6 +105,7 @@ class SSEService extends EventEmitter {
       if (closed) return;
       closed = true;
       clearInterval(heartbeat);
+      this.sessions.delete(res);
       try {
         onClose();
       } catch (_) {
@@ -114,6 +123,7 @@ class SSEService extends EventEmitter {
       this._safeWrite(res, ":\n\n");
     }, 30000);
 
+    this.sessions.set(res, { userId, claims, close: cleanup });
     res.on("close", cleanup);
     res.on("error", cleanup);
   }
@@ -134,47 +144,57 @@ class SSEService extends EventEmitter {
     }
   }
 
-  _broadcast(set, payload) {
-    for (const client of [...set]) {
-      if (!this._safeWrite(client, payload)) {
-        // Self-heal the registry even if "close"/"error" never fired.
-        set.delete(client);
-        try {
-          client.destroy();
-        } catch (_) {
-          /* already gone */
-        }
+  async _broadcast(set, payload, { emailId, admin = false } = {}) {
+    const clients = [...set];
+    if (clients.length === 0) return;
+    const sessions = clients.map(client => this.sessions.get(client));
+    const ids = [...new Set(sessions.filter(Boolean).map(session => session.userId))];
+    if (ids.length === 0) return;
+
+    try {
+      // Read each account once per delivery. A positive check is never cached
+      // across events, and idle heartbeats do not require database traffic.
+      const signal = AbortSignal.timeout(3000);
+      const privateInbox = isPrivateMailbox(emailId);
+      const [users, mailbox] = await Promise.all([
+        getDB().collection("users").find(
+          { _id: { $in: ids.map(id => new ObjectId(id)) } },
+          { projection: userProjection, signal },
+        ).toArray(),
+        privateInbox ? liveMailbox(emailId, signal) : null,
+      ]);
+      const accounts = new Map(users.map(user => [user._id.toString(), user]));
+      for (const client of clients) {
+        const session = this.sessions.get(client);
+        if (!session) continue;
+        const user = accounts.get(session.userId);
+        const allowed = user && !user.disabled &&
+          (session.claims.exp === undefined || session.claims.exp > Date.now() / 1000) &&
+          hasCurrentCredential(session.claims, user) &&
+          (!admin || user.role === "admin") &&
+          (!emailId || canAccessEmailDomain(emailId, user)) &&
+          (!privateInbox || privateMailboxRole(mailbox, user));
+        if (!allowed || !this._safeWrite(client, payload)) session.close();
       }
+    } catch {
+      // If the current account cannot be verified, close the stream before
+      // emitting content. Clients can reconnect through normal authentication.
+      for (const session of sessions) session?.close();
     }
   }
 
   sendUpdate(emailId, data) {
     const set = this.clients.get(emailId);
     if (!set) return;
-    const payload = `data: ${JSON.stringify(data)}\n\n`;
-    if (isPrivateMailbox(emailId)) {
-      for (const client of [...set]) {
-        const check = this.clientChecks.get(client);
-        Promise.resolve(check?.()).then(
-          (allowed) => {
-            if (allowed && this._safeWrite(client, payload)) return;
-            client.end();
-          },
-          () => client.end()
-        ).catch(() => client.destroy());
-      }
-      return;
-    }
-    this._broadcast(set, payload);
-    if (set.size === 0) this.clients.delete(emailId);
+    return this._broadcast(set, `data: ${JSON.stringify(data)}\n\n`, { emailId });
   }
 
   sendAdminUpdate(type, data) {
-    this._broadcast(this.adminClients, `data: ${JSON.stringify({ type, data })}\n\n`);
+    return this._broadcast(this.adminClients, `data: ${JSON.stringify({ type, data })}\n\n`, { admin: true });
   }
 
   sendAllEmailsUpdate(data) {
-    this._broadcast(this.allEmailsClients, `data: ${JSON.stringify(data)}\n\n`);
+    return this._broadcast(this.allEmailsClients, `data: ${JSON.stringify(data)}\n\n`, { admin: true });
   }
 
   getClientCount() {

@@ -20,6 +20,8 @@ If your server offers **Team SSO**, first sign in to your JSMails account with y
 
 Team SSO uses your provider's issuer and permanent account ID. Each team identity links to one existing, invite-created JSMails account. To disconnect it, select **Unlink team account** in Settings. Unlinking ends sessions created with that team identity on their next authenticated request. You can still sign in with your password or another enrolled method.
 
+Open inbox, All Mail, and audit-log streams recheck account and sign-in access before delivering each event. Removing an account, disabling it, or revoking the credential that started the stream closes it before the next event is sent. Demoting an administrator closes their All Mail and audit-log streams before another event is sent.
+
 ### Server configuration
 
 Register a confidential web client with one OpenID Connect issuer. Enable the authorization-code grant with PKCE S256, signed ID tokens and `client_secret_basic` token endpoint authentication. Use the callback URL `https://mail.example.com/api/auth/sso/callback`, replacing the origin with the exact HTTPS address where you host both the app and API.

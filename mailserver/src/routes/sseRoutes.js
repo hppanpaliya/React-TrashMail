@@ -2,12 +2,9 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const sseService = require("../services/sseService");
 const { validateEmailId, handleValidationErrors } = require("../middleware/validationMiddleware");
-const { getDB } = require("../db");
-const { ObjectId } = require("mongodb");
-const { hasCurrentCredential } = require("../services/accountSessionService");
 const { authMiddleware } = require("../middleware/authMiddleware");
 
-const { isPrivateMailbox, mailboxRole, requireMailboxAccess } = require("../services/privateMailboxService");
+const { requireMailboxAccess } = require("../services/privateMailboxService");
 
 const router = express.Router();
 
@@ -26,16 +23,7 @@ const sseLimiter = rateLimit({
 // so users can only subscribe to inboxes on domains they may view.
 router.get("/sse/:emailId", sseLimiter, authMiddleware, validateEmailId, handleValidationErrors, requireMailboxAccess(), (req, res) => {
   const { emailId } = req.params;
-  const userId = req.user.id;
-  const tokenExpiry = req.sessionClaims.exp;
-  const canReceive = isPrivateMailbox(emailId) ? async () => {
-    if (tokenExpiry && tokenExpiry <= Date.now() / 1000) return false;
-    const user = await getDB().collection("users").findOne(
-      { _id: new ObjectId(userId) }, { projection: { disabled: 1, allowedDomains: 1, "passkeys._id": 1, "ssoIdentity.id": 1, "ssoIdentity.issuer": 1, "ssoIdentity.clientId": 1 } }
-    );
-    return Boolean(user && hasCurrentCredential(req.sessionClaims, user) && await mailboxRole(emailId, user));
-  } : undefined;
-  if (!sseService.addClient(emailId, res, { ip: req.ip, userId, canReceive })) {
+  if (!sseService.addClient(emailId, res, { ip: req.ip, userId: req.user.id, claims: req.sessionClaims })) {
     return res.status(429).json({ message: "Too many concurrent connections" });
   }
 });
@@ -45,7 +33,7 @@ router.get("/sse-all", sseLimiter, authMiddleware, (req, res) => {
   if (req.user.role !== "admin") {
     return res.status(403).json({ message: "Forbidden: Insufficient permissions" });
   }
-  if (!sseService.addAllEmailsClient(res, { ip: req.ip, userId: req.user.id })) {
+  if (!sseService.addAllEmailsClient(res, { ip: req.ip, userId: req.user.id, claims: req.sessionClaims })) {
     return res.status(429).json({ message: "Too many concurrent connections" });
   }
 });

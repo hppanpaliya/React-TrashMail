@@ -22,7 +22,10 @@ async function liveMailbox(emailId, signal) {
 async function mailboxRole(emailId, user, signal) {
   if (!user || user.disabled || !canAccessEmailDomain(emailId.toLowerCase(), user)) return null;
   if (!isPrivateMailbox(emailId)) return "legacy";
-  const mailbox = await liveMailbox(emailId, signal);
+  return privateMailboxRole(await liveMailbox(emailId, signal), user);
+}
+
+function privateMailboxRole(mailbox, user) {
   if (!mailbox) return null;
   const id = user.id ?? user._id;
   if (mailbox.ownerId.equals(id)) return "owner";
@@ -60,6 +63,7 @@ module.exports = {
   activeMailbox,
   canOwnMailbox,
   liveMailbox,
+  privateMailboxRole,
   mailboxRole,
   canManageMailbox,
   requireMailboxAccess,

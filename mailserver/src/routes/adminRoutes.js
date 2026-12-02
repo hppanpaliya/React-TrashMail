@@ -12,7 +12,7 @@ router.use(checkRole(['admin']));
 // @route   GET api/admin/sse/logs
 // @desc    Real-time audit logs
 router.get("/sse/logs", (req, res) => {
-  if (!sseService.addAdminClient(res, { ip: req.ip, userId: req.user.id })) {
+  if (!sseService.addAdminClient(res, { ip: req.ip, userId: req.user.id, claims: req.sessionClaims })) {
     return res.status(429).json({ message: "Too many concurrent connections" });
   }
 });
