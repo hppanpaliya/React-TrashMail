@@ -67,7 +67,7 @@ COPY healthcheck.sh /healthcheck.sh
 RUN chmod +x /healthcheck.sh
 
 # Run as the non-root `node` user (UID/GID 1000, shipped with the base image).
-# All runtime-writable paths (.env, env.js move, first-run flag, attachments,
+# All runtime-writable paths (.env, env.js, attachments,
 # PM2 home) live under /React-TrashMail, chowned here. npx/pm2 need a writable
 # HOME as non-root. Binding SMTP port 25 as non-root requires
 # NET_BIND_SERVICE (see docker-compose.yml) or a high SMTP_PORT.

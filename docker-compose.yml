@@ -41,7 +41,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s # first run does npx react-inject-env + build move
+      start_period: 30s
     # --- hardening ---
     mem_limit: 512m
     cpus: "1.0"

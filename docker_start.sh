@@ -3,27 +3,13 @@
 # NOTE: This startup script no longer starts an embedded MongoDB.
 # The service should get its DB from the MONGO_URI environment variable (e.g. mongodb://mongo:27017)
 
-# Path to a flag file that indicates the first run is completed
-FIRST_RUN_FLAG="/React-TrashMail/.first-run-complete"
-
-# Check if it's the first run
-if [ ! -f "$FIRST_RUN_FLAG" ]; then
-    # Create .env file with runtime environment variables for React
-    echo "REACT_APP_API_URL=$REACT_APP_API_URL" > /React-TrashMail/react/.env
-    echo "REACT_APP_DOMAINS=$REACT_APP_DOMAINS" >> /React-TrashMail/react/.env
-
-    # Set environment variables in react
-    cd /React-TrashMail/react
-
-    # NOTE: deliberately npx, not `pnpm exec`. The image deletes
-    # react/node_modules after the Vite build, so pnpm exec cannot resolve
-    # react-inject-env here; npx fetches it on demand at first start.
-    npx react-inject-env set || true
-    mv ./build/env.js ../mailserver/src/build/ || true
-
-    # Create the flag file to indicate completion of first run
-    touch "$FIRST_RUN_FLAG"
-fi
+# Only these public options belong in the browser. Startup must work offline.
+node <<'JS' || exit 1
+const fs = require("node:fs");
+const keys = ["REACT_APP_API_URL", "REACT_APP_DOMAINS", "REACT_APP_API_TIMEOUT_MS"];
+const options = Object.fromEntries(keys.filter(key => key in process.env).map(key => [key, process.env[key]]));
+fs.writeFileSync("/React-TrashMail/mailserver/src/build/env.js", "window.env = " + JSON.stringify(options) + ";\n");
+JS
 
 # Create .env file for mailserver with all required variables.
 # Written with a restrictive umask + chmod 600 so secrets are never
