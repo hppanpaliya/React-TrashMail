@@ -1,3 +1,5 @@
+import { useTheme } from "../../../context/ThemeContext";
+import Select from "../../ui/Select";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Copy } from "lucide-react";
@@ -129,6 +131,7 @@ const IntegrationGrants = ({ token }) => {
 
 export const SettingsSections = () => {
   const { token, loading } = useAuth();
+  const { theme, setTheme, saving: savingTheme, error: themeError } = useTheme();
   const [config, setConfig] = useState(null);
   const [error, setError] = useState("");
   const showSnackbar = useSnackbar();
@@ -150,6 +153,15 @@ export const SettingsSections = () => {
 
   return (
     <>
+      {!loading && token && (
+        <section className={cardClass + " mb-6"} aria-labelledby="appearance-heading">
+          <h2 id="appearance-heading" className="font-semibold text-ink">Appearance</h2>
+          <Select className="mt-3 w-fit" label="Theme" value={theme} disabled={savingTheme}
+            onChange={(event) => void setTheme(event.target.value)}
+            options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+          {themeError && <p className="mt-2 text-sm text-danger" role="alert">{themeError}</p>}
+        </section>
+      )}
       <section className="grid gap-4" aria-labelledby="integrations-heading">
         <h2 id="integrations-heading" className="text-xl font-semibold text-ink">Integrations</h2>
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}

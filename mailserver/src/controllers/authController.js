@@ -1,3 +1,4 @@
+const { ObjectId } = require("mongodb");
 const bcrypt = require("bcrypt");
 const { getDB } = require("../db");
 const config = require("../config");
@@ -8,6 +9,8 @@ const { escapeRegex } = require("../utils/regex");
 // A real bcrypt hash used to equalize login timing when the username does not
 // exist, preventing username enumeration via response-time differences.
 const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", config.bcryptSaltRounds);
+
+const themes = new Set(["system", "light", "dark"]);
 
 const authController = {
   signup: async (req, res) => {
@@ -132,8 +135,6 @@ const authController = {
     try {
       const db = getDB();
       const usersCollection = db.collection("users");
-      const { ObjectId } = require("mongodb");
-
       const user = await usersCollection.findOne(
         { _id: new ObjectId(req.user.id) },
         { projection: { password: 0, passkeys: 0, ssoIdentity: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } }
@@ -143,11 +144,24 @@ const authController = {
         return res.status(401).json({ message: "User not found" });
       }
 
-      res.json(user);
+      res.set("Cache-Control", "no-store").json({ ...user, theme: themes.has(user.theme) ? user.theme : "system" });
     } catch (err) {
       console.error(err.message);
       res.status(500).send("Server error");
     }
+  },
+
+  updateTheme: async (req, res) => {
+    const theme = req.body?.theme;
+    if (!themes.has(theme) || Object.keys(req.body).some((name) => name !== "theme")) {
+      return res.status(400).json({ message: "Choose system, light, or dark." });
+    }
+    const updated = await getDB().collection("users").updateOne(
+      { _id: new ObjectId(req.user.id), disabled: { $ne: true } },
+      { $set: { theme } }
+    );
+    if (!updated.matchedCount) return res.sendStatus(404);
+    return res.set("Cache-Control", "no-store").json({ theme });
   },
 
   getAllUsers: async (req, res) => {

@@ -33,6 +33,7 @@ router.post(
 // @desc    Get current user
 // @access  Private
 router.get('/me', authMiddleware, authController.getMe);
+router.put('/me/theme', authMiddleware, authController.updateTheme);
 
 // @route   GET api/auth/admin
 // @desc    Test admin access

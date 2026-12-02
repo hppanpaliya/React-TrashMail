@@ -66,3 +66,18 @@ describe("POST /api/auth/login", () => {
     expect(res.body.error).toBe("Validation failed");
   });
 });
+
+test("theme defaults to system and writes only the authenticated account", async () => {
+  const users = getDB().collection("users");
+  const first = await users.findOne({ username: "loginuser" });
+  const { insertedId: second } = await users.insertOne({ username: "themesecond" });
+  const auth = (req, id = first._id) => req.set("Authorization", `Bearer ${jwt.sign({ id: String(id) }, config.jwtSecret)}`);
+  await request(app).put("/api/auth/me/theme").send({ theme: "dark" }).expect(401);
+  await auth(request(app).get("/api/auth/me")).expect(({ body }) => expect(body.theme).toBe("system"));
+  await auth(request(app).put("/api/auth/me/theme")).send({ theme: "dark", id: String(second) }).expect(400);
+  await auth(request(app).put("/api/auth/me/theme")).send({ theme: "blue" }).expect(400);
+  await auth(request(app).put("/api/auth/me/theme")).send({ theme: "dark" }).expect(200, { theme: "dark" });
+  await auth(request(app).get("/api/auth/me")).expect(({ body }) => expect(body.theme).toBe("dark"));
+  await auth(request(app).get("/api/auth/me"), second).expect(({ body }) => expect(body.theme).toBe("system"));
+  await auth(request(app).put("/api/auth/me/theme")).send({ theme: "system" }).expect(200, { theme: "system" });
+});

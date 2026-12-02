@@ -83,3 +83,7 @@ These browser captures use synthetic mail delivered over local SMTP. The Watch r
 Open **Settings → Test tools** and preview an .eml file up to 1 MB. Select **Save to my test inbox** to keep the sanitized preview. **My test inbox** lists your saved messages so you can reopen or delete them. The same file is saved only once while it remains in your inbox.
 
 Your test inbox holds up to ten messages for seven days per message. It has no SMTP address, and saved imports do not trigger delivery, forwarding, rules, webhooks, or notifications. The stored preview keeps the body and attachment names and counts. JSMails discards the uploaded source and attachment files.
+
+### Sync your theme
+
+In **Settings → Appearance**, choose **System**, **Light**, or **Dark**. The default follows each device's system preference, and your signed-in choice is saved to your account. Theme changes while signed out are stored in your current browser.
