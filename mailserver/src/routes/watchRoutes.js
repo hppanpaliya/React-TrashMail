@@ -44,7 +44,7 @@ function sameOriginForm(req, res, next) {
 function page(res, title, content, status = 200) {
   return res.status(status).type("html").send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)} · TrashMail</title><style>
+<title>${escape(title)} · React Trash Mail</title><style>
 :root{color-scheme:dark;font:15px system-ui,sans-serif;background:#11151b;color:#eff3f8}
 body{margin:0 auto;padding:0 10px 14px;max-width:30rem;overflow-wrap:anywhere}
 h1{font-size:1.15rem;margin:.6em 0}p{margin:.6em 0}small,time{color:#b4bdca}
@@ -58,7 +58,7 @@ input,button{box-sizing:border-box;min-height:44px;width:100%;margin:4px 0;borde
 }
 
 function pairingPage(res, notice = "", status = 200, pairedMailbox) {
-  return page(res, "Watch inbox", `<h1>TrashMail Watch</h1>
+  return page(res, "Watch inbox", `<h1>React Trash Mail Watch</h1>
 ${pairedMailbox ? `<a class="row" href="${watchPath(pairedMailbox)}">${escape(pairedMailbox)}</a>` : ""}
 ${notice ? `<p role="alert">${escape(notice)}</p>` : ""}
 <p>On your phone, open the inbox and choose Watch &amp; RSS to get a pairing code.</p>
@@ -140,7 +140,7 @@ watchRouter.get("/feed/:secret", async (req, res) => {
   if (!grant) return res.status(404).type("text").send("Feed unavailable");
 
   const messages = await latestEmails(grant.emailId, 50);
-  const title = `TrashMail · ${grant.emailId}`;
+  const title = `React Trash Mail · ${grant.emailId}`;
   const origin = `${req.secure ? "https" : "http"}://${req.get("host")}`;
   const link = `${origin}${watchPath(grant.emailId)}`;
   const items = messages.map((message) => {
@@ -151,7 +151,7 @@ watchRouter.get("/feed/:secret", async (req, res) => {
     return `<item><title>${xml(title)}</title><dc:creator>${xml(sender(message))}</dc:creator><guid isPermaLink="false">${message._id}</guid>${date ? `<pubDate>${date.toUTCString()}</pubDate>` : ""}</item>`;
   }).join("\n");
   return res.type("application/rss+xml").send(`<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>Recent mail in this TrashMail inbox</description>${items}</channel></rss>`);
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>Recent mail in this React Trash Mail inbox</description>${items}</channel></rss>`);
 });
 
 watchRouter.get(["/:emailId", "/:emailId/:id"], async (req, res) => {

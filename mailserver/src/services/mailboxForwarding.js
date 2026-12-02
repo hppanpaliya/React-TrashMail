@@ -21,8 +21,8 @@ async function requestCode(emailId, ownerId, requestedAddress) {
     ownerId,
     address,
     {
-      subject: "Confirm JSMails forwarding",
-      text: `A JSMails mailbox owner requested to forward mail to this address. To approve, share this code with the owner to enter in JSMails: ${code}\n\nThe code expires in 10 minutes. Ignore this message if you did not expect it.`,
+      subject: "Confirm React Trash Mail forwarding",
+      text: `A React Trash Mail mailbox owner requested to forward mail to this address. To approve, share this code with the owner to enter in React Trash Mail: ${code}\n\nThe code expires in 10 minutes. Ignore this message if you did not expect it.`,
     },
     async () => {
       const mailbox = await liveMailbox(emailId);
@@ -85,7 +85,7 @@ async function forwardMessage(emailId, parsedEmail, raw, envelopeSender) {
     mailbox.ownerId,
     to,
     {
-      subject: "Mail from your JSMails inbox",
+      subject: "Mail from your React Trash Mail inbox",
       text: "The original email is attached.",
       attachments: [{ filename: "original.eml", contentType: "message/rfc822", content: raw }],
     },

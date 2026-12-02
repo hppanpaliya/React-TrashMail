@@ -65,7 +65,7 @@ test("a test reaches only the registered device and runs the generic worker noti
     });
     const waitUntil = jest.fn();
     events.push({ data: { json: () => JSON.parse(payload) }, waitUntil });
-    expect(showNotification).toHaveBeenCalledWith("JSMails test notification", {
+    expect(showNotification).toHaveBeenCalledWith("React Trash Mail test notification", {
       body: "Notifications are working on this device.", icon: "/logo192.png", data: { path: "/" },
     });
     expect(waitUntil).toHaveBeenCalledTimes(1);

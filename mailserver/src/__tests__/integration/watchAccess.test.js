@@ -81,6 +81,7 @@ afterAll(async () => {
 
 test("one-time pairing makes Watch readable without JavaScript or changing read state", async () => {
   const home = await send().get("/watch").expect(200);
+  expect(home.text).toContain("<h1>React Trash Mail Watch</h1>");
   expect(home.text).toContain('<form method="post" action="/watch/pair">');
   expect(home.text).not.toContain("<script");
   await send().get(watchPath).expect(401);
@@ -135,6 +136,7 @@ test("feeds use their own scoped credentials and expose recent metadata only", a
   const response = await send().get(feedPath).expect("Content-Type", /application\/rss\+xml/).expect(200);
   expect(response.headers["cache-control"]).toContain("no-store");
   expect(response.text).toContain("<rss version=\"2.0\"");
+  expect(response.text).toContain(`<title>React Trash Mail · ${MAILBOX}</title>`);
   expect(response.text).toContain("Verification code [code hidden] &lt;test&gt;");
   expect(response.text).not.toContain("482913");
   expect(response.text).toContain("Sender &lt;test@watch.example&gt;");

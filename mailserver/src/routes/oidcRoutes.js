@@ -141,7 +141,7 @@ router.post("/link/finish", authMiddleware, async (req, res) => {
   } catch (error) {
     if (error.code !== 11000) throw error;
   }
-  return res.status(409).json({ error: "This team identity or JSMails account already has a link." });
+  return res.status(409).json({ error: "This team identity or React Trash Mail account already has a link." });
 });
 
 router.get("/link", authMiddleware, async (req, res) => {

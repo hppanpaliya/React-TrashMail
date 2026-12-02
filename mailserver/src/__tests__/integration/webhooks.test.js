@@ -227,7 +227,11 @@ describe("POST /api/webhooks/:emailId/test", () => {
     expect(delivery.headers["x-trashmail-signature"]).toBe(`sha256=${expected}`);
 
     const payload = JSON.parse(delivery.body);
-    expect(payload.event).toBe("webhook.test");
+    expect(payload).toMatchObject({
+      event: "webhook.test",
+      from: "React Trash Mail <test@trashmail.local>",
+      subject: "React Trash Mail webhook test",
+    });
     expect(payload.to).toBe(INBOX);
 
     // Outcome recorded on the webhook

@@ -76,7 +76,7 @@ router.post("/enroll/options", authMiddleware, async (req, res) => {
   }
   const { origin, hostname } = req.passkeyOrigin;
   const options = await generateRegistrationOptions({
-    rpName: "JSMails", rpID: hostname, userName: user.username, userID: new Uint8Array(user._id.id),
+    rpName: "React Trash Mail", rpID: hostname, userName: user.username, userID: new Uint8Array(user._id.id),
     attestationType: "none", timeout: 90_000,
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
     excludeCredentials: (user.passkeys || []).map(({ credentialId: id }) => ({ id })),

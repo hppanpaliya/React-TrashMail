@@ -242,10 +242,10 @@ function buildTestPayload(emailId) {
   return {
     event: "webhook.test",
     to: emailId,
-    from: "TrashMail <test@trashmail.local>",
-    subject: "TrashMail webhook test",
+    from: "React Trash Mail <test@trashmail.local>",
+    subject: "React Trash Mail webhook test",
     date: new Date().toISOString(),
-    text: "This is a test delivery from TrashMail. Your webhook is configured correctly.",
+    text: "This is a test delivery from React Trash Mail. Your webhook is configured correctly.",
     attachments: [],
   };
 }

@@ -101,6 +101,7 @@ test("verifies one destination, forwards a delivery once, and revokes forwarding
   );
   const confirmation = sendMail.mock.calls[0][0];
   expect(confirmation.envelope.to).toEqual([destination]);
+  expect(confirmation.subject).toBe("Confirm React Trash Mail forwarding");
   const code = confirmation.text.match(/: ([A-Za-z0-9_-]{24})/)[1];
   await auth(mail().get(forwarding))
     .expect(200)
@@ -125,6 +126,7 @@ test("verifies one destination, forwards a delivery once, and revokes forwarding
   await waitForStatus(address);
   expect(sendMail).toHaveBeenCalledTimes(2);
   const delivery = sendMail.mock.calls[1][0];
+  expect(delivery.subject).toBe("Mail from your React Trash Mail inbox");
   expect(delivery.envelope).toEqual({ from: `notifications@${domain}`, to: [destination] });
   expect(delivery.headers).toMatchObject({ "Auto-Submitted": "auto-generated", "X-TrashMail-Outbound": "forward" });
   expect(delivery.attachments[0].content.toString()).toContain("Subject: Private forward");

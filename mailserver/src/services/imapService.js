@@ -334,7 +334,7 @@ function attachSession(imap) {
       return write(socket, formatTagged(tag, "BAD", "Unsupported command"));
     }
 
-    await write(socket, "* OK [CAPABILITY IMAP4rev1] JSMails ready\r\n");
+    await write(socket, "* OK [CAPABILITY IMAP4rev1] React Trash Mail ready\r\n");
     let pending = Buffer.alloc(0);
     let commands = 0;
     for await (const chunk of socket) {

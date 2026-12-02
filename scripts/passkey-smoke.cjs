@@ -54,7 +54,9 @@ async function run() {
     const passwordToken = await page.evaluate(() => localStorage.getItem("token"));
     await page.goto(`${origin}/settings`);
     await page.getByLabel("Passkey name").fill("Virtual laptop");
+    const options = page.waitForResponse(`${api}/passkeys/enroll/options`);
     await page.getByRole("button", { name: "Add passkey", exact: true }).click();
+    assert.deepEqual((await (await options).json()).rp, { name: "React Trash Mail", id: new URL(origin).hostname });
     await page.getByText("Passkey added.", { exact: true }).waitFor();
     const keys = await (await context.request.get(`${api}/passkeys`, {
       headers: { "x-auth-token": passwordToken },

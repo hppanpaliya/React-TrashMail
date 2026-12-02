@@ -110,6 +110,7 @@ async function beginAuthorization(authMethod = "none") {
     state: "client-state",
   };
   const page = await api().get("/authorize").query(query).expect(200);
+  expect(page.text).toContain("Sign in with your React Trash Mail account.");
   expect(page.text).toContain("&lt;script&gt;Test Client&lt;&#x2F;script&gt;");
   expect(page.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   const consent = page.text.match(/name="consent" value="([\w-]+)"/)[1];
@@ -151,7 +152,10 @@ test("public discovery advertises the canonical OAuth and MCP URLs and the scope
   const challenge = await api().post("/mcp").send({}).expect(401);
   expect(challenge.headers["www-authenticate"]).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`);
   const prm = await api().get("/.well-known/oauth-protected-resource/mcp").expect(200);
-  expect(prm.body).toMatchObject({ resource: RESOURCE, authorization_servers: [`${ORIGIN}/`], scopes_supported: ["inbox:read"] });
+  expect(prm.body).toMatchObject({
+    resource: RESOURCE, resource_name: "React Trash Mail",
+    authorization_servers: [`${ORIGIN}/`], scopes_supported: ["inbox:read"],
+  });
   const oauth = await api().get("/.well-known/oauth-authorization-server").expect(200);
   expect(oauth.body).toMatchObject({
     authorization_endpoint: `${ORIGIN}/authorize`,
@@ -389,7 +393,7 @@ test("OAuth approval and exchange require a registered redirect, PKCE, the exact
     capabilities: {},
     clientInfo: { name: "Test", version: "1" },
   }).expect(200);
-  expect(init.body.result.serverInfo.name).toBe("JSMails");
+  expect(init.body.result.serverInfo).toMatchObject({ name: "JSMails", title: "React Trash Mail" });
   const list = await rpc(access_token, "tools/list").expect(200);
   expect(list.body.result.tools.map(({ name, annotations }) => [name, annotations.readOnlyHint])).toEqual([
     ["list_messages", true],
