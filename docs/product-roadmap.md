@@ -4,7 +4,7 @@
 
 Production release `6bcbff4` passed CI and is live on jsmails.com. The service reports healthy and SMTP responds. Local verification passed 260 backend tests and 32 frontend tests. [Release checks](https://github.com/hppanpaliya/React-TrashMail/actions/runs/46833025543). The feature matrix below retains the original requests and links to each implementation.
 
-- [x] Publish the static demo with fictional populated and empty inboxes. Check both with production API traffic blocked and inspect Mobile Safari in the iPhone simulator.
+- [x] Publish a fixture-backed showcase of the full application, including system administration, account settings, and populated and empty inboxes. Check both with production API traffic blocked and inspect Mobile Safari in the iPhone simulator.
 - [x] Refresh both application dependency trees, lockfiles and build tooling. Record the versions still held by the existing release-age policy.
 - [x] Implement private ownership, sharing, expiration, rules with undo, selected export and isolated test imports. Verify account isolation and retention before cleanup.
 - [x] Implement opt-in forwarding and replies, IMAP, passkeys, team SSO and the browser extension. Exercise local client/relay/identity-provider fixtures.
@@ -35,7 +35,7 @@ This checklist began with production release `ada8fc9` and is updated with each 
 | Named pins, private labels, saved views, temporary .eml preview, bounded mailbox export | Live | Exercise account isolation, native Back, MIME preview without delivery, mbox cap and skipped-message count. |
 | Webhook status/history, domain MX and TXT verification | Live | Ten redacted delivery outcomes, retry counts and admin-initiated DNS checks. Eligible failed email deliveries have a bounded manual replay using the original event key; external delivery confirmation is installation-specific. |
 | Update all application and development packages and toolchain | Committed and tested | [Version report](dependency-refresh.md) records the current direct entries, both lockfiles and the policy-held versions. |
-| Real frontend with editable dummy data, empty and populated demo states | Live | [Static demo](https://jsmails.com/demo/) uses the same components as production and was checked in iPhone Simulator Safari. A fixture edit changes the sample message. Deep links work with the production API unreachable; demo cannot read real sessions or mutate live mail. |
+| Real application showcase with fictional admin, account and mailbox data | Live | [Static demo](https://jsmails.com/demo/) uses the same components as production and was checked in iPhone Simulator Safari. A fixture edit changes the sample message. Deep links work with the production API unreachable; demo cannot read real sessions or mutate live mail. |
 | New private mailboxes, account ownership, sharing and per-mailbox lifetime | Live | [Private mailboxes](private-mailboxes.md) documents owner/reader access, expiry and the migration check for existing installations. |
 | Automatic sender/subject labeling rules with preview | Live | Account-private rules support preview, new deliveries and undoable bulk application to recent mail. |
 | Browser extension | Implemented; distribution is unsigned | Generate, copy and open a disposable address. See the [extension installation and verification guide](browser-extension.md). |

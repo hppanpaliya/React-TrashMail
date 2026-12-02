@@ -44,7 +44,7 @@ TrashMail is a web application for generating disposable/temporary email address
 
 ## Frontend
 
-[Explore the static browser demo](docs/static-demo.md).
+[Open the interactive product demo](https://jsmails.com/demo/) · [Explore Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [Edit the sample workspace](docs/static-demo.md)
 
 The React frontend provides the user interface for generating disposable emails, viewing the inbox, and reading emails.
 

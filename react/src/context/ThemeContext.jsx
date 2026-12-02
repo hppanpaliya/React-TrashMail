@@ -1,3 +1,4 @@
+import { getBrowserStorage } from "../utils/browserStorage";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
 import { useAuth } from "./AuthContext";
@@ -8,7 +9,7 @@ export const ThemeContext = createContext({ darkMode: true, theme: "system", set
 
 function localTheme() {
   try {
-    const stored = localStorage.getItem("darkMode");
+    const stored = getBrowserStorage().getItem("darkMode");
     if (stored !== null) return stored === "true" ? "dark" : "light";
   } catch {
     // Storage may be unavailable.
@@ -51,8 +52,8 @@ export const ThemeProvider = ({ children }) => {
       if (!account) {
         setDeviceTheme(value);
         try {
-          if (value === "system") localStorage.removeItem("darkMode");
-          else localStorage.setItem("darkMode", String(value === "dark"));
+          if (value === "system") getBrowserStorage().removeItem("darkMode");
+          else getBrowserStorage().setItem("darkMode", String(value === "dark"));
         } catch {
           // The current page can still use the setting.
         }

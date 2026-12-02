@@ -1,3 +1,4 @@
+import { getBrowserStorage } from "../../../utils/browserStorage";
 import { useLocale } from "../../../context/LocaleContext";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -37,7 +38,7 @@ const Generate = () => {
   const hasDomains = domains.length > 0;
 
   const getInitialState = () => {
-    const lastEmail = window.localStorage.getItem("lastEmailId");
+    const lastEmail = getBrowserStorage().getItem("lastEmailId");
     if (lastEmail && lastEmail.includes("@")) {
       const parts = lastEmail.split("@");
       const domain = parts.pop();

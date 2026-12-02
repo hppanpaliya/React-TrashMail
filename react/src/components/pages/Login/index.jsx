@@ -12,12 +12,12 @@ import IconButton from "../../ui/IconButton";
 
 const Login = () => {
   const { t } = useLocale();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const { demo, login, loginWithPasskey } = useAuth();
+  const [username, setUsername] = useState(demo ? "studio-admin" : "");
+  const [password, setPassword] = useState(demo ? "sample-password" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { login, loginWithPasskey } = useAuth();
   const passkeyConfig = useAuthMethodConfig("/api/auth/passkeys/config");
   const ssoConfig = useAuthMethodConfig("/api/auth/sso/config");
   const reduceMotion = useReducedMotion();
@@ -37,6 +37,7 @@ const Login = () => {
 
   const startSso = () => signIn(async () => {
     try {
+      if (demo) return login();
       const { data } = await api.post("/api/auth/sso/login/start");
       window.location.assign(data.redirectUrl);
       return { success: true };
@@ -83,7 +84,8 @@ const Login = () => {
             label={t("Username")}
             id="username"
             name="username"
-            autoComplete="username"
+            autoComplete={demo ? "off" : "username"}
+            readOnly={demo}
             required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
@@ -93,7 +95,8 @@ const Login = () => {
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
+            autoComplete={demo ? "off" : "current-password"}
+            readOnly={demo}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -107,7 +110,7 @@ const Login = () => {
             {t(submitting ? "Signing in…" : "Sign In")}
           </Button>
         </form>
-        {passkeyConfig?.enabled && window.PublicKeyCredential && (
+        {passkeyConfig?.enabled && (demo || window.PublicKeyCredential) && (
           <Button disabled={submitting} className="mt-3 w-full" onClick={() => signIn(loginWithPasskey)}>{t("Sign in with a passkey")}</Button>
         )}
 

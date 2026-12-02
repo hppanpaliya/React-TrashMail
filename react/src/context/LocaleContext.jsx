@@ -1,3 +1,4 @@
+import { getBrowserStorage } from "../utils/browserStorage";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import es from "../locales/es";
 
@@ -17,7 +18,7 @@ function translate(locale, message, values) {
 const LocaleContext = createContext({ locale: "en", setLocale: () => {}, t: (message, values) => translate("en", message, values) });
 
 export function LocaleProvider({ children }) {
-  const [locale, setLocale] = useState(() => selectLocale(localStorage.getItem(languageKey) || navigator.language));
+  const [locale, setLocale] = useState(() => selectLocale(getBrowserStorage().getItem(languageKey) || navigator.language));
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -26,7 +27,7 @@ export function LocaleProvider({ children }) {
     locale,
     setLocale: (next) => {
       if (!supported.includes(next)) return;
-      localStorage.setItem(languageKey, next);
+      getBrowserStorage().setItem(languageKey, next);
       setLocale(next);
     },
     t: (message, values) => translate(locale, message, values),

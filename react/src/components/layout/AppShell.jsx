@@ -64,7 +64,10 @@ const ThemeToggle = ({ size = "md" }) => {
 };
 
 const SkipLink = ({ label }) => (
-  <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-raised focus:px-4 focus:py-2 focus:text-ink focus-ring">
+  <a href="#main-content" onClick={event => {
+    event.preventDefault();
+    document.getElementById("main-content")?.focus();
+  }} className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-raised focus:px-4 focus:py-2 focus:text-ink focus-ring">
     {label}
   </a>
 );

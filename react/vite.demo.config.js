@@ -14,8 +14,9 @@ export default defineConfig({
   resolve: {
     // Share mailbox components while keeping production requests and sessions out of this build.
     alias: [
+      { find: /^(?:\.\.?\/)+(?:utils\/)?browserStorage$/, replacement: demoFile("storage.js") },
       { find: /^(?:\.\.?\/)+(?:api|sse)$/, replacement: demoFile("api.js") },
-      { find: /^(?:\.\.?\/)+(?:context\/)?AuthContext$/, replacement: demoFile("session.js") },
+      { find: /^(?:\.\.?\/)+(?:context\/)?AuthContext$/, replacement: demoFile("session.jsx") },
     ],
   },
   build: {

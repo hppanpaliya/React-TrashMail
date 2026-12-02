@@ -1,10 +1,11 @@
+import { getBrowserStorage } from "../../utils/browserStorage";
 import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 
 function readViews(storageKey, filterOptions, sortOptions) {
   try {
-    const views = JSON.parse(localStorage.getItem(storageKey));
+    const views = JSON.parse(getBrowserStorage().getItem(storageKey));
     if (Array.isArray(views)) {
       return views.filter((view) =>
         typeof view?.name === "string" && view.name.trim() && typeof view.searchTerm === "string" &&
@@ -25,7 +26,7 @@ export default function SavedMailViews({ storageKey, currentView, filterOptions,
 
   useEffect(() => {
     const syncViews = (event) => {
-      if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) {
+      if (event.storageArea === getBrowserStorage() && (event.key === storageKey || event.key === null)) {
         setViews(readViews(storageKey, filterOptions, sortOptions));
       }
     };
@@ -35,7 +36,7 @@ export default function SavedMailViews({ storageKey, currentView, filterOptions,
 
   const writeViews = (next) => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      getBrowserStorage().setItem(storageKey, JSON.stringify(next));
       setViews(next);
       setError("");
       return true;

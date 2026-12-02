@@ -151,7 +151,7 @@ const MailRoutes = () => {
   );
 };
 
-const AppContent = () => {
+const AppContent = ({ showcaseControls, watchPairing }) => {
   const { pathname } = useLocation();
   const { token } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -167,6 +167,7 @@ const AppContent = () => {
   if (isWatch) {
     return (
       <Routes>
+        {watchPairing && <Route path="/watch/pair/:code" element={watchPairing} />}
         <Route
           path="/watch"
           element={
@@ -189,6 +190,7 @@ const AppContent = () => {
 
   return (
     <AppShell onOpenPalette={token ? openPalette : undefined}>
+      {showcaseControls}
       <MailRoutes />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onShowShortcuts={openShortcuts} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
@@ -197,23 +199,23 @@ const AppContent = () => {
 };
 
 // Router sits outermost so every provider below may safely use router hooks.
-const App = () => {
+const App = ({ RouterComponent = Router, showcaseControls, watchPairing }) => {
   return (
-    <Router>
+    <RouterComponent>
       <AuthProvider>
         <ConfigProvider>
           <ThemeProvider>
             <LocaleProvider>
               <SnackbarProvider>
                 <ErrorBoundary>
-                  <AppContent />
+                  <AppContent showcaseControls={showcaseControls} watchPairing={watchPairing} />
                 </ErrorBoundary>
               </SnackbarProvider>
             </LocaleProvider>
           </ThemeProvider>
         </ConfigProvider>
       </AuthProvider>
-    </Router>
+    </RouterComponent>
   );
 };
 

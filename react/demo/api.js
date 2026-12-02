@@ -1,82 +1,38 @@
-import fixtures from "./fixtures.json";
+import { adminRequest, demoConfig, subscribeAdmin } from "./admin";
+import { mailboxes, mailRequest } from "./mail";
+import { settingsRequest } from "./settings";
 
-const now = Date.now();
-const mailboxes = new Map();
-const attachments = new Map();
+export const isCanceled = error => error?.name === "AbortError";
+export const openSSE = (path, { onData } = {}) =>
+  path === "/api/admin/sse/logs" ? subscribeAdmin(onData) : () => {};
 
-for (const { address, messages } of fixtures.inboxes) {
-  mailboxes.set(address, messages.map((message) => {
-    const { sender, senderAddress, receivedHoursAgo, html, attachments: files = [], ...mail } = message;
-    const date = new Date(now - receivedHoursAgo * 3_600_000).toISOString();
-    const from = { text: `${sender} <${senderAddress}>`, value: [{ name: sender, address: senderAddress }] };
-    const template = document.createElement("template");
-    template.innerHTML = html || "";
-    // Keep sample markup navigationally inert in the reader.
-    template.content.querySelectorAll("[href], meta").forEach((element) => {
-      if (element.localName === "meta") element.remove();
-      else element.removeAttribute("href");
-    });
-    return {
-      ...mail,
-      emailId: address,
-      date,
-      from,
-      html: template.innerHTML,
-      htmlOriginal: html,
-      headerLines: [
-        { line: "From: " + from.text },
-        { line: "To: " + address },
-        { line: "Subject: " + message.subject },
-        { line: "Date: " + new Date(date).toUTCString() },
-      ],
-      attachments: files.map(({ content, ...file }) => {
-        const directory = address + ":" + message._id;
-        attachments.set(`/api/attachment/${encodeURIComponent(directory)}/${encodeURIComponent(file.filename)}`, { ...file, content });
-        return { ...file, directory };
-      }),
-    };
-  }));
+export function serviceUrl(path) {
+  const base = new URL(import.meta.env.BASE_URL, window.location.origin);
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) throw new Error("Invalid showcase path");
+  if (path.startsWith(base.pathname)) return new URL(path, base).href;
+  return base.href + "#" + path;
 }
 
-function list(messages, params) {
-  const { page = 1, limit = 50, search = "", filter, label, sortBy, sortOrder } = params;
-  const query = search.toLowerCase();
-  const rows = messages.filter(message =>
-    (filter !== "read" || message.readStatus === true) &&
-    (filter !== "unread" || message.readStatus !== true) &&
-    (!label || message.labels?.some(item => item.toLowerCase() === label.toLowerCase())) &&
-    [message.from.text, message.subject, message.text].some(value => value?.toLowerCase().includes(query))
-  );
-  const sortValue = message => sortBy === "from" ? message.from.text : message[sortBy] || message.date;
-  const direction = sortOrder === "asc" ? 1 : -1;
-  rows.sort((a, b) => direction * sortValue(a).localeCompare(sortValue(b)) || b.date.localeCompare(a.date));
-  return {
-    data: rows.slice((page - 1) * limit, page * limit),
-    headers: { "x-total-count": rows.length, "x-total-pages": Math.ceil(rows.length / limit) },
-  };
+async function request(method, url, body, options = {}) {
+  options.signal?.throwIfAborted();
+  const parsed = new URL(url, "https://showcase.invalid");
+  if (parsed.origin !== "https://showcase.invalid" || !parsed.pathname.startsWith("/api/")) throw new Error("Unknown showcase URL");
+  const path = parsed.pathname;
+  const verb = method.toLowerCase();
+  const config = { ...options, params: { ...Object.fromEntries(parsed.searchParams), ...options.params }, mailboxes };
+  if (verb === "get" && path === "/api/config") return { data: demoConfig(), headers: {} };
+  for (const handler of [adminRequest, settingsRequest, mailRequest]) {
+    const result = await handler(verb, path, body, config, mailboxes);
+    if (result !== undefined) return result;
+  }
+  throw Object.assign(new Error("Unsupported demo action: " + verb + " " + path), { response: { status: 404, data: { message: "This demo action is unavailable." } } });
 }
-
-const readOnly = () => { throw new Error("Only sample mail is available in the demo"); };
-
-export const isCanceled = (error) => error?.name === "AbortError";
-export const serviceUrl = readOnly;
-export const openSSE = readOnly;
 
 export default {
-  async get(path, { params = {}, signal } = {}) {
-    signal?.throwIfAborted();
-    const [, , endpoint, key, id, ...rest] = path.split("/");
-    if (endpoint === "emails-list") return list(mailboxes.get(decodeURIComponent(key)) || [], params);
-    if (endpoint === "email" && id && rest.length === 0) {
-      const message = (mailboxes.get(decodeURIComponent(key)) || []).find(item => item._id === id);
-      return { data: message ? [message] : [] };
-    }
-    const file = attachments.get(path);
-    if (file) return { data: new Blob([file.content], { type: file.contentType }) };
-    return readOnly();
-  },
-  delete: readOnly,
-  post: readOnly,
-  put: readOnly,
-  request: readOnly,
+  get: (url, config) => request("get", url, null, config),
+  delete: (url, config) => request("delete", url, config?.data, config),
+  post: (url, data, config) => request("post", url, data, config),
+  put: (url, data, config) => request("put", url, data, config),
+  patch: (url, data, config) => request("patch", url, data, config),
+  request: config => request(config.method || "get", config.url, config.data, config),
 };

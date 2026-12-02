@@ -10,6 +10,7 @@ const adminId = "demo-admin";
 const iso = (time = Date.now()) => new Date(time).toISOString();
 const daysAgo = (days) => iso(Date.now() - days * day);
 const settings = { ...sample.settings };
+export const demoConfig = () => ({ retentionDays: settings.emailRetentionDays, domains: Object.keys(sample.domains) });
 const users = new Map(sample.users.map((user) => [user._id, { ...user }]));
 const listeners = new Set();
 

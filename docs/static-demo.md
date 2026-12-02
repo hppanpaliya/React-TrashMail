@@ -1,33 +1,52 @@
-# JSMails browser demo
+# JSMails product showcase
 
-The [public read-only demo](https://jsmails.com/demo/) includes a populated sample inbox, an empty inbox, a formatted receipt with HTML and text views, a plain-text message, and a downloadable sample attachment. The inbox and message reader use the same React components as JSMails. Search, filters, and sorting run on the sample data in the browser.
+[Open the demo](https://jsmails.com/demo/) · [Admin dashboard](https://jsmails.com/demo/#/admin) · [System settings](https://jsmails.com/demo/#/admin?section=settings) · [Sample inbox](https://jsmails.com/demo/#/inbox/studio%40demo.example)
 
-[iPhone simulator screenshot](screenshots/static-demo-ios.png)
+The demo starts on **All Mail** as a fictional administrator. It mounts the production application shell, routes, and page components. **View as** switches between Administrator, Member, and Signed out. **Sample inboxes** opens examples including an empty inbox, delivery examples and private mailboxes with different access levels.
 
-## Preview and host
+| Explore | What visitors can try |
+| --- | --- |
+| Generate and Inbox | Generate or pin an address, create a private mailbox, change sharing, filter and label messages, open HTML/text/source views, inspect attachments, and export EML or mbox. |
+| Watch and RSS | Generate a sample pairing link, try the compact Watch reader, view a fictional feed and revoke sample grants. The demo pairing flow stays in the same tab and clears on reload. |
+| Admin | Open all ten sections: Overview, Audit Logs, Conflicts, Users, Invites, System Emails, Received Emails, Top Inboxes, Attachments and Settings. Try sorting, pagination, user/invite changes, retention settings, and simulated DNS and delivery checks. |
+| Account and system settings | Explore sample API keys, OAuth connections, passkeys, SSO, IMAP credentials, labeling rules, test inbox imports, appearance, and language. Member view exposes account settings; Administrator view includes the operator controls. |
+| Delivery integrations | Inspect and simulate forwarding, replies, Web Push, signed webhooks, delivery history and replay. Mail and DNS operations operate on fixtures. |
 
-With frontend dependencies installed, build and preview from the `react/` directory.
+Changes live in memory until reload. Sample keys, credentials and verification results are fictional. No production account, database, mail server, external identity provider or device permission is needed. The static demo has its own build-time API and storage adapters. Sign-in and signup use preset fictional credentials.
+
+[Desktop admin preview](screenshots/showcase-admin.png) · [Mobile inbox preview](screenshots/showcase-mobile.png)
+
+Open **Client examples** to explore the toolbar extension preview, a sample MCP/REST result, and the installed-app notification experience.
+
+## Preview or host
+
+With frontend dependencies installed, run these commands from `react/`:
 
 ```sh
 pnpm run build
 pnpm run preview
 ```
 
-Open [localhost:4173/demo/](http://localhost:4173/demo/). Both Docker build paths serve the demo from `/demo/` alongside the main app. For standalone hosting, run `pnpm run build:demo` and publish `react/build/demo/` as the `/demo/` directory on a static web server. Inbox and reader links use a hash fragment, so they can be opened directly without a server rewrite.
+Open [localhost:4173/demo/](http://localhost:4173/demo/). For standalone hosting, run `pnpm run build:demo` and publish `react/build/demo/` at `/demo/`. Hash routes support direct links on a static host. Both Docker build paths include the demo alongside the main app.
 
-## Edit the examples
+## Change the sample data
 
-Edit [fixtures.json](../react/demo/fixtures.json) and run `pnpm run build:demo` again. The first entry opens by default. Give each inbox a distinct address and each message a distinct URL-safe `_id` within its inbox. Set `receivedHoursAgo` to control relative timestamps, add `html` for a rich-text example, and put sample text files in `attachments` with `filename`, `contentType`, and `content`. Use fictional addresses and messages.
+Edit the relevant JSON file, then run `pnpm run build:demo`. UI changes in shared application components appear in the next demo build automatically.
 
-The demo uses the built-in fixtures and has no account access or API connection. Its available attachment downloads come from the bundled fixtures. Account storage, sharing, notifications, integrations, and write controls are outside the demo.
+- [Mailbox fixtures](../react/demo/fixtures.json) define the addresses, messages, private mailbox examples and downloadable files.
+- [Admin fixtures](../react/demo/admin-fixtures.json) define the sample users, invites, audit activity, operational metrics, domain diagnostics and other operator examples.
+- [Settings fixtures](../react/demo/settings-fixtures.json) define sample connections, rules, webhook outcomes and test mail.
+
+Use fictional data. The public static bundle contains all sample records. Use a unique URL-safe message ID per inbox. Set `receivedHoursAgo` for relative dates; a message may have HTML, plain text and sample attachments.
 
 ## Verify
 
-With frontend and backend dependencies installed and the build present, run from the repository root.
+Build the frontend and demo, install the backend test dependencies and Playwright browsers, then run from the repository root:
 
 ```sh
 node scripts/demo-smoke.cjs chromium
-node scripts/demo-smoke.cjs firefox
+node scripts/demo-admin-smoke.cjs chromium
+node scripts/demo-settings-smoke.cjs chromium
 ```
 
-The smoke check serves the build through the same static middleware as the Docker app. It blocks requests outside the demo, seeds and guards existing JSMails account storage, and checks inbox navigation, filtering, live fixture text, HTML rendering, and the sample download.
+All three runners also accept `firefox`. They exercise the built application with off-demo requests blocked. The checks cover navigation and role changes, admin and account controls, fixture downloads, simulated actions and production storage isolation.

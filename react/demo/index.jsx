@@ -1,54 +1,58 @@
 import { createRoot } from "react-dom/client";
-import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Mail } from "lucide-react";
+import { HashRouter, Link, useNavigate } from "react-router-dom";
+import { useAuth } from "./session";
 import "@fontsource-variable/inter";
 import "./index.css";
-import InboxList from "../src/components/pages/InboxList";
-import InboxEmail from "../src/components/pages/InboxEmail";
-import { SnackbarProvider } from "../src/context/SnackbarContext";
+import App from "../src/App";
 import { inboxPath } from "../src/utils/routes";
 import fixtures from "./fixtures.json";
+import ClientExamples from "./ClientExamples";
+import WatchPairing from "./WatchPairing";
 
-const firstInbox = inboxPath(fixtures.inboxes[0].address);
+function DemoRouter({ children }) {
+  return <HashRouter useTransitions={false}>{children}</HashRouter>;
+}
 
-function Demo() {
-  const { pathname } = useLocation();
+function ShowcaseControls() {
+  const { persona, changePersona } = useAuth();
+  const navigate = useNavigate();
   return (
-    <>
-      <header className="border-b border-hairline bg-raised">
-        <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
-          <Link to={firstInbox} className="inline-flex items-center gap-2 rounded-md font-display text-lg font-semibold text-ink focus-ring">
-            <Mail aria-hidden="true" className="h-5 w-5 text-accent" />
-            JSMails demo
-          </Link>
-          <p className="mt-1 text-sm text-muted">Explore sample inboxes with fictional mail.</p>
-          <nav aria-label="Sample inboxes" className="mt-4 flex flex-wrap gap-2">
-            {fixtures.inboxes.map(({ name, address }) => (
-              <NavLink key={address} to={inboxPath(address)} className={({ isActive }) =>
-                "rounded-lg border px-3 py-2 text-sm font-medium focus-ring " +
-                (isActive ? "border-accent bg-accent-soft text-accent" : "border-hairline text-ink hover:bg-raised")
-              }>
-                {name}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto min-w-0 max-w-5xl px-4 py-5 sm:px-6">
-        <Routes key={pathname}>
-          <Route path="/inbox/:emailId" element={<InboxList />} />
-          <Route path="/inbox/:emailId/:email_id" element={<InboxEmail />} />
-          <Route path="*" element={<Navigate to={firstInbox} replace />} />
-        </Routes>
-      </main>
-    </>
+    <section aria-label="Demo controls" className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-hairline pb-3 text-sm">
+      <div>
+        <strong className="text-ink">JSMails demo</strong>
+        <p className="mt-0.5 text-xs text-muted">Fictional workspace. Changes reset on reload.</p>
+      </div>
+      <label className="flex items-center gap-2 text-muted">
+        View as
+        <select className="min-h-10 rounded-lg border border-hairline bg-raised px-2 text-ink focus-ring"
+          value={persona} onChange={event => {
+            const next = event.target.value;
+            changePersona(next);
+            navigate(next === "admin" ? "/admin" : next === "member" ? "/settings" : "/login");
+          }}>
+          <option value="admin">Administrator</option>
+          <option value="member">Member</option>
+          <option value="guest">Signed out</option>
+        </select>
+      </label>
+      {persona !== "guest" && <nav aria-label="Demo examples" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <label className="flex items-center gap-1.5 text-muted">
+          Sample inboxes
+          <select aria-label="Open sample inbox" className="min-h-9 rounded-md border border-hairline bg-raised px-1.5 text-ink focus-ring" value=""
+            onChange={event => navigate(inboxPath(event.target.value))}>
+            <option value="" disabled>Choose inbox</option>
+            {fixtures.inboxes.map(inbox => <option key={inbox.address} value={inbox.address}>{inbox.name}</option>)}
+          </select>
+        </label>
+        <Link className="py-2 text-accent underline focus-ring" to="/settings">{persona === "admin" ? "Admin settings" : "Account settings"}</Link>
+      </nav>}
+      {persona !== "guest" && <ClientExamples />}
+    </section>
   );
 }
 
+// Preserve bookmarks and start a fresh tour with a populated mail list.
+if (!window.location.hash) window.history.replaceState(null, "", "#/all");
 createRoot(document.getElementById("root")).render(
-  <HashRouter>
-    <SnackbarProvider>
-      <Demo />
-    </SnackbarProvider>
-  </HashRouter>
+  <App RouterComponent={DemoRouter} showcaseControls={<ShowcaseControls />} watchPairing={<WatchPairing />} />
 );

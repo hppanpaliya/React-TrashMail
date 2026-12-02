@@ -68,12 +68,18 @@ async function run() {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url);
-    await page.getByText("JSMails demo", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "All Mail", exact: true }).waitFor();
+    await page.getByLabel("View as").selectOption("member");
+    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Admin", exact: true }).count(), 0);
+    await page.getByLabel("View as").selectOption("admin");
+    await page.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    await page.getByLabel("Open sample inbox").selectOption(sample.address);
     await page.getByRole("heading", { name: sample.address, exact: true }).waitFor();
     const inbox = page.getByRole("list", { name: "Inbox messages" });
     await inbox.waitFor();
     assert.equal(await inbox.getByRole("link").count(), sample.messages.length);
-    assert.equal(await page.getByRole("button", { name: /Delete|Webhook|Share address|Save view/ }).count(), 0);
+    await page.getByRole("button", { name: "Webhook settings", exact: true }).waitFor();
 
     await page.getByRole("searchbox", { name: "Search emails" }).fill(plain.subject);
     await page.getByText("Showing 1 of 1 emails (Page 1 of 1)").waitFor();
@@ -91,7 +97,7 @@ async function run() {
     assert.equal(await page.locator("pre").textContent(), receipt.text);
     await page.getByRole("button", { name: "HTML source", exact: true }).click();
     assert.equal(await page.locator("pre").textContent(), receipt.html);
-    assert.equal(await page.getByRole("button", { name: /Delete|Message labels|Download raw/ }).count(), 0);
+    await page.getByRole("button", { name: "Download raw email (.eml)", exact: true }).waitFor();
     await page.getByRole("button", { name: "Show email headers" }).click();
     await page.getByText(receipt.sender + " <" + receipt.senderAddress + ">").last().waitFor();
 
@@ -106,12 +112,19 @@ async function run() {
     assert.equal(download.suggestedFilename(), file.filename);
     assert.equal(await readFile(await download.path(), "utf8"), file.content);
 
-    await page.getByRole("link", { name: empty.name, exact: true }).click();
+    await page.getByLabel("Open sample inbox").selectOption(empty.address);
     await page.getByRole("heading", { name: empty.address, exact: true }).waitFor();
     await page.getByRole("heading", { name: "Your inbox is empty" }).waitFor();
     await page.getByText("There are no sample messages in this inbox.").waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
+    await page.getByLabel("View as").selectOption("guest");
+    await page.getByRole("heading", { name: "Welcome Back" }).waitFor();
+    assert(await page.getByLabel("Password", { exact: true }).getAttribute("readonly") !== null);
+    await page.getByRole("link", { name: "Sign Up" }).click();
+    await page.getByRole("heading", { name: "Create Account" }).waitFor();
+    await page.getByRole("button", { name: "Sign Up", exact: true }).click();
+    await page.getByRole("heading", { name: "Create an address" }).waitFor();
     assert.deepEqual(storageAccesses, []);
     assert.deepEqual(await page.evaluate(() => window.demoStoredValues()), {
       token: "existing-production-session",
@@ -120,7 +133,7 @@ async function run() {
     });
     assert.deepEqual(network, []);
     assert.deepEqual(errors, []);
-    console.log("PASS " + engine + " demo: shared inbox and reader, deep links, fixture download, no account storage access or production requests");
+    console.log("PASS " + engine + " demo: admin/member/guest showcase, shared routes, inboxes, reader and downloads, no production requests or account storage access");
   } finally {
     await browser?.close();
     server.closeAllConnections();

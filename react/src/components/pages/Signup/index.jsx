@@ -10,13 +10,13 @@ import IconButton from "../../ui/IconButton";
 
 const Signup = () => {
   const { t } = useLocale();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const { demo, signup, user, loading } = useAuth();
+  const [username, setUsername] = useState(demo ? "studio-member" : "");
+  const [password, setPassword] = useState(demo ? "sample-password" : "");
+  const [inviteCode, setInviteCode] = useState(demo ? "SAMPLE-INVITE" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { signup, user, loading } = useAuth();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
 
@@ -78,7 +78,8 @@ const Signup = () => {
             label={t("Username")}
             id="username"
             name="username"
-            autoComplete="username"
+            autoComplete={demo ? "off" : "username"}
+            readOnly={demo}
             required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
@@ -88,7 +89,8 @@ const Signup = () => {
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
+            autoComplete={demo ? "off" : "new-password"}
+            readOnly={demo}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -102,6 +104,7 @@ const Signup = () => {
             label={t("Invite Code")}
             id="inviteCode"
             name="inviteCode"
+            readOnly={demo}
             required
             value={inviteCode}
             onChange={(event) => setInviteCode(event.target.value)}
