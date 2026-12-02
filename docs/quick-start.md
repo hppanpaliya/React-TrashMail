@@ -1,5 +1,7 @@
 # JSMails quick start
 
+To explore before signing up or installing anything, open the [interactive demo](https://jsmails.com/demo/) or jump to [Admin settings](https://jsmails.com/demo/#/admin?section=settings).
+
 ## Read your first message
 
 1. Sign in with your existing account, or use an administrator’s invite to sign up.

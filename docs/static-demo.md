@@ -14,7 +14,7 @@ The demo starts on **All Mail** as a fictional administrator. It mounts the prod
 
 Changes live in memory until reload. Sample keys, credentials and verification results are fictional. No production account, database, mail server, external identity provider or device permission is needed. The static demo has its own build-time API and storage adapters. Sign-in and signup use preset fictional credentials.
 
-[Desktop admin preview](screenshots/showcase-admin.png) · [Mobile inbox preview](screenshots/showcase-mobile.png)
+[Desktop admin preview](screenshots/showcase-admin.png) · [Mobile inbox preview](screenshots/showcase-mobile.png) · [15-second walkthrough](media/product-tour.mp4)
 
 Open **Client examples** to explore the toolbar extension preview, a sample MCP/REST result, and the installed-app notification experience.
 

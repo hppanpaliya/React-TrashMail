@@ -1,390 +1,107 @@
-# TrashMail - Disposable Email Service
+# JSMails
 
-TrashMail is a web application for generating disposable/temporary email addresses and viewing emails sent to those addresses. The project consists of a React frontend and a Node.js and MongoDB backend mail server.
+A self-hosted disposable email workspace. Generate an address, receive a message over SMTP, and open it in a live inbox. Use a catch-all address for a quick test, or create an expiring private mailbox and choose who can read it.
 
-[Quick start](docs/quick-start.md) · [Backup and restore](docs/backup-restore.md) · [Domain setup](docs/domain-setup.md) · [Browser extension](docs/browser-extension.md) · [Watch and RSS](docs/watch-rss.md) · [API and MCP](docs/integrations.md) · [Product roadmap and competitor research](docs/product-roadmap.md)
+**[Launch the interactive demo →](https://jsmails.com/demo/)** · [Jump to Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [15-second walkthrough](#watch-the-walkthrough) · [Self-host locally](#self-host-locally)
 
-## Features
+[![The Juniper Coffee receipt in the JSMails dark-mode desktop reader](docs/screenshots/showcase-reader.png)](https://jsmails.com/demo/#/inbox/studio%40demo.example/coffee-receipt)
 
-- **Disposable Emails**: Generate random or custom disposable email addresses.
-- **Real-time Updates**: Receive emails instantly without refreshing the page (Server-Sent Events - SSE).
-- **Authentication System**: Secure signup (invite-only) and login with JWT tokens.
-- **Role-Based Access Control (RBAC)**: User and Admin roles with different permissions.
-- **[Read-only IMAP](docs/imap.md)**: Optional TLS access to an owned private mailbox.
-- **[Private mailboxes](docs/private-mailboxes.md)**: Create a private address, grant read access to other accounts, and choose an optional expiration.
-- **Admin Dashboard**: Manage users, view audit logs, generate invites, and monitor [delivery health](docs/operator-overview.md).
-- **Search, Filter & Sort**: Advanced email management with search, filtering, and sorting capabilities.
-- **Pagination**: Efficient handling of large email lists with pagination support.
-- **Dark Mode**: Toggle between light and dark themes for better user experience.
-- **Responsive Design**: Optimized for desktop and mobile devices, with a bottom tab bar on small screens.
-- **Command Palette & Shortcuts**: ⌘K / Ctrl+K fuzzy-searchable actions plus single-key shortcuts (`/`, `c`, `n`, `d`, `?`).
-- **Per-Address Webhooks**: HMAC-signed POST deliveries (with retries and SSRF protection) whenever an inbox receives mail, configurable per address from the inbox header.
-- **Expiry Countdowns**: Every email shows when it will be auto-deleted, driven by the server's `EMAIL_RETENTION_DAYS` via `GET /api/config`.
-- **Watch Mode**: `/watch` — an ultra-compact, text-first inbox reader for ~200px viewports (Apple Watch WebKit) with automatic OTP-code detection and tap-to-copy.
-- **QR Codes**: Scan any address (or its watch-mode URL) to open it on another device.
-- **Raw Email Download**: Download the original RFC822 source as an `.eml` file.
-- **Secure**:
-    - **Audit Logging**: Comprehensive logging of user and admin activities.
-    - **Sanitization**: All inputs and email content are sanitized to prevent XSS and NoSQL injection.
-    - **Rate Limiting**: Protects against abuse.
-- **Scalable**: Optimized database schema (single collection) and pagination for large inboxes.
-- **Attachments**: Support for email attachments with secure file serving.
-- **Testing**: Comprehensive API tests with JWT authentication.
+## Take the tour
 
-## Table of Contents
+The demo opens on **All Mail** as a fictional administrator. It runs the same React pages as the live app. You can edit settings, revoke a sample credential, read mail, or delete a sample message. Changes stay in the tab and reset when you reload. No sign-in is required.
 
-- [Frontend](#frontend)
-- [Backend](#backend)
-- [Deployment](#deployment)
-- [Testing](#testing)
-- [Account sign-in methods](docs/account-sign-in.md)
-- [Conclusion](#conclusion)
-- [Support](#support)
-- [Acknowledgments](#acknowledgments)
+| Start here | Try this |
+| --- | --- |
+| [Sample inbox](https://jsmails.com/demo/#/inbox/studio%40demo.example) | Open the Juniper Coffee receipt. Switch between HTML, text, and source, then go back to the message list. |
+| [Generate an address](https://jsmails.com/demo/#/generate) | Choose a domain, pin an address, or create a private mailbox with an expiration date. |
+| [Admin dashboard](https://jsmails.com/demo/#/admin) | Check delivery health, search the audit log, inspect a conflict, and try user and invite management. All ten admin sections are available. |
+| [System settings](https://jsmails.com/demo/#/admin?section=settings) | Change retention, inspect sample MX and TXT records, or try the API key and connection controls. |
+| [Empty inbox](https://jsmails.com/demo/#/inbox/empty%40demo.example) | See the waiting state. Use **View as** to explore member permissions or the signed-out experience. |
 
-## Frontend
+[![JSMails Admin Overview with delivery health and the full admin navigation](docs/screenshots/showcase-admin.png)](https://jsmails.com/demo/#/admin)
 
-[Open the interactive product demo](https://jsmails.com/demo/) · [Explore Admin settings](https://jsmails.com/demo/#/admin?section=settings) · [Edit the sample workspace](docs/static-demo.md)
+### Watch the walkthrough
 
-The React frontend provides the user interface for generating disposable emails, viewing the inbox, and reading emails.
+In 15 seconds, open a receipt, visit Admin Overview, and check the sample domain’s MX record. [Download the MP4 video](https://raw.githubusercontent.com/hppanpaliya/React-TrashMail/main/docs/media/product-tour.mp4)
 
-### Features
+<details>
+<summary>Show the animated preview</summary>
 
-- Generate a random disposable email address
-- Enter a custom disposable email address
-- View all received emails for an address with pagination
-- Search, filter, and sort emails
-- Read a specific email (HTML / plain-text / original views) and attachments
-- Delete a single email or clear the whole inbox
-- Real-time email updates via SSE with automatic reconnect
-- Command palette (⌘K) and keyboard shortcuts
-- Webhook settings per inbox (URL, signing secret, test delivery)
-- Expiry countdown chips and QR codes for every address
-- Watch mode (`/watch`) for tiny wearable screens with OTP tap-to-copy
-- Dark/light theme (dark-first, persisted, system-pref default)
-- Responsive design: desktop nav rail, mobile bottom tab bar
-- Authentication: Login and Signup pages with invite codes
-- Admin Dashboard: Manage users, view logs, generate invites (admin only)
+![Recorded preview of the JSMails product tour](docs/media/product-tour.gif)
 
-### Tech Stack
+</details>
 
-- React 19 + Vite 8
-- React Router
-- Tailwind CSS v4 (custom design system, no component library)
-- Axios
-- Framer Motion 12
+### On a phone and a watch
 
-### Pages
+| Mobile inbox | Watch reader |
+| --- | --- |
+| <img src="docs/screenshots/showcase-mobile.png" alt="Mobile inbox with sample messages, address actions and bottom navigation" width="275"> | <img src="docs/screenshots/watch.png" alt="Compact, text-first Watch reader showing a sample message" width="190"> |
+| Copy or share an address, open an attachment, and return to your filtered list. | Scan or share a pairing link, tap **Pair watch**, and read mail with JavaScript disabled on the live service. |
 
-- **Login/Signup**: Secure access to the service with invite codes.
-- **Home**: Explains the service and contains buttons to generate or enter an email
-- **Inbox**: Lists received emails for an address with search, filter, sort, and pagination
-- **Email**: Displays the content of a specific email with attachments
-- **Admin Dashboard**: Admin-only page for user management and system monitoring
+## What you can build with it
 
-### Installation
+| Workflow | Capabilities |
+| --- | --- |
+| Receive and organize mail | Live delivery over server-sent events, search, read filters, private labels, named views, pinned inboxes, and automatic labeling rules with preview and undo. [Labels and rules](docs/message-labels.md) |
+| Read and test email | Sandboxed HTML with remote-image consent, text and original source, inline-image diagnostics, attachment previews and downloads. Import a fictional or test `.eml` into your isolated test inbox, or export selected mail as an mbox archive. [Mailbox quick start](docs/quick-start.md) |
+| Share access | Private mailbox owners grant reader access and set expiration. Catch-all addresses use the installation’s domain permissions. Forwarding and replies use an explicitly configured outbound relay. [Ownership, sharing and delivery](docs/private-mailboxes.md) |
+| Use another device | Pair a script-free Watch reader, subscribe to a revocable private RSS feed, install the PWA, or opt into notifications per inbox and device. Generate and copy addresses from the browser toolbar. [Watch and RSS](docs/watch-rss.md) · [Browser extension](docs/browser-extension.md) |
+| Automate a test | REST scripts and compatible MCP clients can search, read, or wait for mail in an authorized inbox. Signed webhooks support retries, delivery history, and replay of eligible failures. [API and MCP quick start](docs/integrations.md) |
+| Operate an installation | Manage invites, users, account domains, access conflicts, retention and SMTP health. MX checks show where senders route mail. Optional TXT verification records evidence of DNS control. [Admin overview](docs/operator-overview.md) · [Domain setup](docs/domain-setup.md) |
+| Connect accounts and mail clients | Password and invite-based sign-up are built in. Operators can enable passkeys, team OIDC SSO, and TLS-only read-only IMAP for private mailboxes. [Account sign-in](docs/account-sign-in.md) · [IMAP setup](docs/imap.md) |
 
-```shell
-cd react
-pnpm install
+## Self-host locally
+
+With Docker Compose and OpenSSL installed, run the following from a fresh checkout. Keep the generated `JWT_SECRET` in your deployment’s protected environment so sessions survive container recreation.
+
+```sh
+git clone https://github.com/hppanpaliya/React-TrashMail.git
+cd React-TrashMail
+export JWT_SECRET="$(openssl rand -hex 32)"
+docker compose up -d
+docker compose ps
+curl -fsS http://localhost:4000/health
+docker compose exec app pnpm create-invite-admin
 ```
 
-(The project is pnpm-only — `pnpm-lock.yaml` is the single source of truth; there is no `package-lock.json` or `yarn.lock`.)
+Open [local sign-up](http://localhost:4000/signup) and use the printed invite. The supplied Compose file exposes the web app on port **4000** and local SMTP on **2525**. It runs MongoDB alongside the app and mounts `mailserver/attachments/` for attachment files. The [quick start](docs/quick-start.md) includes a test message you can send through local SMTP.
 
-- **Supply-chain policy**: new dependency releases are held back for 14 days before they can be installed (`minimumReleaseAge: 20160` in each app's `pnpm-workspace.yaml`).
+For internet-facing email, configure your own recipient domains and route public SMTP port 25 to the receiver. If mail already arrives, an “awaiting TXT” status only refers to the optional ownership check. [Domain and DNS guide](docs/domain-setup.md) · [Backup and restore](docs/backup-restore.md)
 
-### Running
+<details>
+<summary>Deployment settings and troubleshooting</summary>
 
-```shell
-pnpm start
+| Setting | What to configure |
+| --- | --- |
+| `ALLOWED_DOMAINS` | Recipient domains the SMTP server should accept. Compose defaults to `example.com` for local testing. |
+| `JWT_SECRET` | A strong, persistent session-signing secret, required by Compose. |
+| `MONGO_URI` and `DB_NAME` | Compose connects to the bundled `mongo` service and defaults to the `myemails` database. |
+| `TRUST_PROXY` and `FORCE_HTTPS` | Match the actual reverse-proxy chain. Enable forced HTTPS only where TLS is configured. |
+| `INTEGRATIONS_ORIGIN` | The public origin advertised to REST and MCP clients. |
+| Attachment storage | Make the bind mount writable by the container’s `node` user (UID 1000) and back it up with the database. |
+
+For an unhealthy container, check `docker compose logs app mongo` and `/health`. For mail that fails to arrive, check the recipient domain, public MX target and port 25 routing.
+
+</details>
+
+## Develop and test
+
+The project uses **React, Vite, and Tailwind CSS** for the frontend and **Node.js, Express, and MongoDB** for SMTP ingestion, storage and APIs. The repository targets Node 26 LTS and pins pnpm in each package manifest. Both apps enforce a 14-day minimum release age for dependency updates. [Dependency report](docs/dependency-refresh.md)
+
+```sh
+(cd mailserver && pnpm install --frozen-lockfile)
+(cd react && pnpm install --frozen-lockfile)
+(cd mailserver && pnpm test --runInBand)
+(cd react && pnpm run lint && pnpm test && pnpm run build)
 ```
 
-The frontend will run on [http://localhost:3000](http://localhost:3000)
-
-## Backend
-
-The Node.js backend provides the mail server functionality for receiving emails via SMTP and managing emails via a REST API.
-
-### Features
-
-- SMTP server to receive emails
-- Save emails and attachments to MongoDB database
-- Retrieve emails for an address with pagination, search, filter, sort
-- Delete emails
-- Serve attachment files
-- Authentication with JWT tokens
-- Role-based access control (User/Admin)
-- Admin routes for user management and audit logs
-- Real-time updates via Server-Sent Events (SSE)
-- MongoDB sanitization middleware
-- Comprehensive audit logging
-
-### Tech Stack
-
-- Node.js >= 24.15.0 (26 LTS recommended)
-- Express 5
-- MongoDB
-- SMTP Server
-- Mailparser
-- JWT for authentication
-- Bcrypt for password hashing
-
-### API Endpoints
-
-All routes are served under the `/api` base path.
-
-#### Authentication
-- `POST /api/auth/signup` - User signup with invite code
-- `POST /api/auth/login` - User login
-- `GET /api/auth/me` - Get current user info
-- `GET /api/auth/admin` - Check admin access
-
-#### Emails
-- `GET /api/emails-list/:emailId` - Get emails for an address (pagination, search, filter, sort via query params)
-- `GET /api/emails-list/:emailId/unread-count` - Unread count for tab badges
-- `GET /api/all-emails` - Get all emails (admin only, same query params)
-- `GET /api/email/:emailId/:email_id` - Get specific email (marks it read)
-- `GET /api/email/:emailId/:email_id/raw` - Download raw RFC822 source (`.eml`)
-- `DELETE /api/email/:emailId/:email_id` - Delete email
-- `DELETE /api/emails/:emailId` - Delete ALL emails in an inbox
-
-#### Config & Webhooks
-- `GET /api/config` - `{ retentionDays, domains }` for the authenticated user (drives frontend expiry chips and domain picker)
-- `GET|PUT|DELETE /api/webhooks/:emailId` - Per-inbox webhook configuration (HMAC-signed deliveries with retries and SSRF protection)
-- `POST /api/webhooks/:emailId/test` - Send a test delivery
-- `POST /api/webhooks/:emailId/replay/:eventId` - Replay an eligible failed email delivery once to its original configured URL
-
-Webhook requests include an `Idempotency-Key`. Keep that key when processing a request so retries and manual replays can be deduplicated. In the inbox webhook dialog, open **Recent deliveries** to replay a failed email delivery. Replay is available for up to 24 hours and only while the original message remains stored, the webhook remains enabled, and its URL and signing secret are unchanged. The newest ten delivery outcomes are retained. A replay makes one request and uses the original event's key.
-
-See `mailserver/README.md` for full request/response details.
-
-#### Attachments
-- `GET /api/attachment/:directory/:filename` - Serve attachment file
-
-#### SSE (Server-Sent Events)
-- `GET /api/sse/:emailId` - Real-time updates for specific email address
-- `GET /api/sse-all` - Real-time updates for all emails (admin)
-
-#### Admin Routes
-- `GET /api/admin/users` - Get all users
-- `PUT /api/admin/users/:userId/domains` - Update user domain access
-- `POST /api/admin/invites` - Generate new invite codes
-- `GET /api/admin/logs` - Get audit logs
-- `DELETE /api/admin/logs` - Clear audit logs
-- `GET /api/admin/conflicts` - Get recent inbox access conflicts between current accounts
-- `GET /api/admin/system-emails` - Get system emails
-- `GET /api/admin/received-emails` - Get received emails stats
-- `GET /api/admin/top-emails` - Get top email addresses
-
-### Installation
-
-```shell
-cd mailserver
-pnpm install
-```
-
-### Configuration
-
-Create a `.env` file in the `mailserver` directory with the following variables:
-
-```env
-PORT=4000
-MONGO_URI=mongodb://localhost:27017
-DB_NAME=trashmail
-SMTP_PORT=2525
-DOMAIN=localhost
-ALLOWED_DOMAINS=localhost,example.com
-JWT_SECRET=your_super_secret_jwt_key
-BCRYPT_SALT_ROUNDS=10
-JWT_EXPIRY=24h
-EMAIL_RETENTION_DAYS=30
-# TRUST_PROXY: Configure based on your deployment
-# 0 = No proxy (local development)
-# 1 = Behind one proxy (e.g., Nginx)
-# 2 = Behind two proxies (e.g., Cloudflare + Nginx)
-TRUST_PROXY=0
-# FORCE_HTTPS: set to true ONLY when serving behind TLS — enables HSTS and
-# the upgrade-insecure-requests CSP directive. Leaving it unset keeps
-# plain-HTTP self-hosted deployments working in modern browsers.
-FORCE_HTTPS=false
-# WEBHOOK_ALLOW_PRIVATE: set to true to allow webhook URLs that point at
-# private/loopback addresses (self-hosted escape hatch; SSRF checks skipped).
-WEBHOOK_ALLOW_PRIVATE=false
-```
-
-**IMPORTANT - TRUST_PROXY Security:**
-- Set `TRUST_PROXY=0` for local development (no reverse proxy)
-- Set `TRUST_PROXY=1` if behind one proxy (e.g., Nginx only)
-- Set `TRUST_PROXY=2` if behind Cloudflare + Nginx
-- **Incorrect values allow attackers to bypass rate limiting!**
-- Count your proxy hops: Client → Cloudflare (1) → Nginx (2) → Docker → App
-
-### Running
-
-```shell
-node server.js
-```
-
-The backend will run on port 4000, SMTP on port 2525
-
-## Testing
-
-### Backend Tests
-
-The backend includes comprehensive API tests with JWT authentication.
-
-```shell
-cd mailserver
-pnpm test
-```
-
-### Email Testing Script
-
-A test script is provided to send complex HTML emails with attachments via local SMTP.
-
-```shell
-./test_email.sh
-```
-
-This script sends a test email to `test@domain.com` with HTML content and attachments.
-
-## Deployment
-
-The frontend and backend can be deployed separately. The React frontend can be built and served using any web server. The Node.js backend can be deployed to a server or hosting service like AWS or Home Server like Raspberry Pi with port forwarding. Make sure to configure the frontend to point to the correct backend URL.
-
-### Deploying with Docker
-
-For those who prefer a containerized deployment, Docker can be used to easily set up and run TrashMail. The repository includes a Dockerfile (based on `node:26-bookworm-slim`, Node 26 LTS) and a `docker-compose.yml` to simplify this process.
-
-#### Docker Setup
-
-1. **Build the Docker Image**:
-   Ensure you are in the root directory of the project and run:
-
-   ```shell
-   docker build -t trashmail-app .
-   ```
-
-2. **Run the Docker Container**:
-   After building the image, you can start the container using:
-
-   ```shell
-   sudo docker run -d \
-     -p 4000:4000 \
-     -p 2525:25 \
-     -v ./attachments:/React-TrashMail/mailserver/attachments \
-     -e REACT_APP_API_URL= \
-     -e REACT_APP_DOMAINS='["example.com"]' \
-     -e JWT_SECRET=your-super-secret-key-change-in-production \
-     -e ALLOWED_DOMAINS=example.com \
-     -e EMAIL_RETENTION_DAYS=30 \
-     --name trashmail-container \
-     hppanpaliya/react-trashmail:latest
-   ```
-
-   **Important**: Always set a strong `JWT_SECRET` in production!
-   
-   This command starts the TrashMail application and exposes it on ports 4000 (API) and 2525 (SMTP).
-   
-3. **Docker Compose (recommended for local or simple setups)**
-
-   A `docker-compose.yml` is provided which by default pulls your published image `hppanpaliya/react-trashmail:latest` and runs it alongside a `mongo` (MongoDB 8) service. To start the stack:
-
-   ```shell
-   docker-compose up -d
-   ```
-
-   The compose file will set `MONGO_URI=mongodb://mongo:27017` for the app by default.
-
-   To build and use the local Dockerfile instead of pulling the published image, uncomment the `build:` section in `docker-compose.yml`.
-
-4. **Accessing the Application**:
-   Once the container(s) are running, the app (frontend + API, served from the same origin) is available at [http://localhost:4000](http://localhost:4000).
-
-#### Docker environment variables and volume options:
-
-| Option/Variable                                            | Description                                                                                                                           | Default |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `-e REACT_APP_API_URL=`                                    | Sets the API URL. Leave empty or set to the backend URL if hosted externally. Example: `-e REACT_APP_API_URL=http://backendhost:4000` | Empty (uses same host) |
-| `-e REACT_APP_DOMAINS='["example.com", "example.org"]'`    | Specifies the domains for the email service. Set to desired domains.                                                                  | Required |
-| `-e PORT=4000`                                             | Backend API server port                                                                                                               | 4000 |
-| `-e MONGO_URI=mongodb://localhost:27017`                   | MongoDB connection string                                                                                                             | mongodb://localhost:27017 |
-| `-e DB_NAME=trashmail`                                     | Database name                                                                                                                         | trashmail |
-| `-e SMTP_PORT=2525`                                        | SMTP server port                                                                                                                      | 25 (in-image default; docker-compose sets 2525) |
-| `-e ALLOWED_DOMAINS=example.com,test.org`                  | Comma-separated list of allowed email domains                                                                                          | example.com |
-| `-e JWT_SECRET=your-secret-key`                            | **Required** - Secret key for JWT token signing. **Must be changed in production!**                                                   | your-secret-key-change-this-in-prod |
-| `-e JWT_EXPIRY=24h`                                        | JWT token expiration time                                                                                                             | 24h |
-| `-e BCRYPT_SALT_ROUNDS=10`                                 | Bcrypt salt rounds for password hashing                                                                                               | 10 |
-| `-e EMAIL_RETENTION_DAYS=30`                               | Number of days to retain emails before automatic cleanup                                                                              | 30 |
-| `-e FORCE_HTTPS=true`                                      | Enable HSTS + upgrade-insecure-requests. Only set when serving behind TLS; breaks plain-HTTP deployments if enabled without it.        | false |
-| `-e WEBHOOK_ALLOW_PRIVATE=true`                            | Allow webhook deliveries to private/loopback addresses (skips SSRF protection)                                                         | false |
-| `-v ./attachments:/React-TrashMail/mailserver/attachments` | Volume mount for attachments. Maps a local directory to a container directory.                                                        | Required |
-| `-v /my/local/mongodb:/data/db`                            | (Optional) Volume mount for MongoDB data. Maps a local directory to the MongoDB data directory in the container.                      | Optional |
-
-These options and environment variables are crucial for configuring the TrashMail application within the Docker environment, especially for handling backend API communication and data persistence.
-
-### Docker Troubleshooting
-
-#### Container Status Shows "unhealthy"
-
-Check container logs:
-```shell
-docker logs trashmail-container
-```
-
-#### "invalid ELF header" or bcrypt errors
-
-This occurs when node_modules from your host machine are present during build. Solutions:
-
-1. **Clean build** (recommended):
-   ```shell
-   # Remove local node_modules before building
-   rm -rf mailserver/node_modules react/node_modules
-   docker build -t trashmail-app .
-   ```
-
-2. **Add .dockerignore file**:
-   Create a `.dockerignore` file in the project root:
-   ```
-   node_modules
-   npm-debug.log
-   .git
-   .env
-   ```
-
-#### Check Container Health
-```shell
-# View running containers and their status
-docker ps
-
-# Access container shell for debugging
-docker exec -it trashmail-container /bin/bash
-
-# View real-time logs
-docker logs -f trashmail-container
-```
-
-#### Restart Container
-```shell
-docker restart trashmail-container
-```
-
-#### Clean Restart
-```shell
-# Stop and remove container
-docker stop trashmail-container
-docker rm trashmail-container
-
-# Rebuild image and run
-docker build -t trashmail-app .
-docker run -d -p 4000:4000 -p 2525:25 [...options...] trashmail-app
-```
-
-
-## Support
-
-If you encounter any issues or have any questions or suggestions, please open an issue in the GitHub repository.
-
-## Acknowledgments
-
-Thanks to the contributors of the libraries used in this project for their excellent work.
+The frontend build produces the live app in `react/build/` and the standalone demo in `react/build/demo/`. To change the sample workspace, edit the [mail](react/demo/fixtures.json), [admin](react/demo/admin-fixtures.json), or [settings](react/demo/settings-fixtures.json) fixtures. Rebuild the demo with `(cd react && pnpm run build:demo)`. [Demo development and browser checks](docs/static-demo.md)
+
+| Repository guide | Contents |
+| --- | --- |
+| [Frontend](react/README.md) | Vite development server, runtime configuration, UI and frontend scripts |
+| [Mail server](mailserver/README.md) | Backend configuration, API routes, SMTP, authentication and testing |
+| [Release plan](docs/product-roadmap.md) | Shipped features, competitive research, acceptance checks and remaining operator verification |
+| [Support](https://github.com/hppanpaliya/React-TrashMail/issues) | Bug reports and feature requests |
+
+JSMails is built on open-source projects. Thanks to the contributors who maintain them.
