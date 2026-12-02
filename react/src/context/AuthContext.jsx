@@ -1,6 +1,6 @@
 import { createContext, useState, useEffect, useContext, useCallback, useMemo } from "react";
 import { env } from "../env";
-import { setUnauthorizedHandler } from "../api";
+import api, { setUnauthorizedHandler } from "../api";
 
 const AuthContext = createContext(null);
 
@@ -112,12 +112,23 @@ export const AuthProvider = ({ children }) => {
 
   const login = useCallback((username, password) => authenticate("/api/auth/login", { username, password }, "Login failed"), [authenticate]);
 
+  const loginWithPasskey = useCallback(async () => {
+    try {
+      const { data: options } = await api.post("/api/auth/passkeys/login/options");
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const response = await startAuthentication({ optionsJSON: options });
+      return authenticate("/api/auth/passkeys/login/verify", { challenge: options.challenge, response }, "Passkey sign-in failed.");
+    } catch (error) {
+      return { success: false, message: error.response?.data?.error || "Could not sign in with a passkey. Try again or use your password." };
+    }
+  }, [authenticate]);
+
   const signup = useCallback(
     (username, password, inviteCode) => authenticate("/api/auth/signup", { username, password, inviteCode }, "Signup failed"),
     [authenticate]
   );
 
-  const value = useMemo(() => ({ user, token, loading, login, signup, logout, mailListHistory }), [user, token, loading, login, signup, logout, mailListHistory]);
+  const value = useMemo(() => ({ user, token, loading, login, loginWithPasskey, signup, logout, mailListHistory }), [user, token, loading, login, loginWithPasskey, signup, logout, mailListHistory]);
 
   if (verificationFailed && token) {
     return <main className="mx-auto max-w-md px-5 py-12">

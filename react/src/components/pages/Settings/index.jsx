@@ -9,6 +9,7 @@ import Button from "../../ui/Button";
 import Input from "../../ui/Input";
 import EmlPreview from "./EmlPreview";
 import MessageRules from "./MessageRules";
+import Passkeys from "./Passkeys";
 
 const grantsPath = "/api/integrations/grants";
 const cardClass = "glass min-w-0 rounded-3xl p-5 shadow-card sm:p-6";
@@ -169,6 +170,7 @@ export const SettingsSections = () => {
         )}
       </section>
       {!loading && token && <MessageRules key={`rules-${token}`} />}
+      {!loading && token && <Passkeys key={`passkeys-${token}`} />}
       {!loading && token && <EmlPreview key={token} />}
     </>
   );

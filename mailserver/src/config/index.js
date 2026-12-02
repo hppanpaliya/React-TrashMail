@@ -78,6 +78,7 @@ const config = {
   webPort: parseIntEnv(process.env.PORT, 4000),
   emailRetentionDays: parseIntEnv(process.env.EMAIL_RETENTION_DAYS, 30),
   jwtSecret,
+  passkeyOrigin: process.env.PASSKEY_ORIGIN,
   jwtExpiry: process.env.JWT_EXPIRY || "5d",
   bcryptSaltRounds: parseIntEnv(process.env.BCRYPT_SALT_ROUNDS, 10),
   allowedDomains: parseDomains(process.env.ALLOWED_DOMAINS),

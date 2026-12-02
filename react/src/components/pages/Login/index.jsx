@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { LogIn, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
+import { useAuthMethodConfig } from "../../../hooks/useAuthMethodConfig";
 import Input from "../../ui/Input";
 import Button from "../../ui/Button";
 import IconButton from "../../ui/IconButton";
@@ -13,15 +14,15 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
+  const passkeyConfig = useAuthMethodConfig("/api/auth/passkeys/config");
   const reduceMotion = useReducedMotion();
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const signIn = async (action) => {
     setError("");
     setSubmitting(true);
     try {
-      const result = await login(username, password);
+      const result = await action();
       if (!result.success) {
         setError(result.message);
       }
@@ -60,7 +61,10 @@ const Login = () => {
           </motion.div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          void signIn(() => login(username, password));
+        }} noValidate className="mt-6 flex flex-col gap-4">
           <Input
             label="Username"
             id="username"
@@ -90,12 +94,18 @@ const Login = () => {
             {submitting ? "Signing in…" : "Sign In"}
           </Button>
         </form>
+        {passkeyConfig?.enabled && window.PublicKeyCredential && (
+          <Button disabled={submitting} className="mt-3 w-full" onClick={() => signIn(loginWithPasskey)}>Sign in with a passkey</Button>
+        )}
 
         <p className="mt-5 text-center text-[13px] text-muted">
           Don&apos;t have an account?{" "}
           <Link to="/signup" className="font-medium text-accent hover:underline focus-ring rounded">
             Sign Up
           </Link>
+        </p>
+        <p className="mt-2 text-center text-[13px]">
+          <a href="/demo/" className="rounded font-medium text-accent hover:underline focus-ring">Try the demo</a>
         </p>
       </motion.div>
     </div>

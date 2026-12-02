@@ -1,8 +1,8 @@
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
 const { getDB } = require("../db");
 const config = require("../config");
 const auditService = require("../services/auditService");
+const { issueAccountToken } = require("../services/accountSessionService");
 const { escapeRegex } = require("../utils/regex");
 
 // A real bcrypt hash used to equalize login timing when the username does not
@@ -81,19 +81,7 @@ const authController = {
       // Log Signup
       await auditService.logActivity(userId, "SIGNUP", { username }, user.role);
 
-      // 6. Return JWT
-      const payload = {
-        user: {
-          id: userId,
-          username: user.username,
-          role: user.role,
-        },
-      };
-
-      jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiry }, (err, token) => {
-        if (err) throw err;
-        res.json({ token });
-      });
+      return res.json({ token: issueAccountToken({ ...user, _id: userId }) });
     } catch (err) {
       console.error(err.message);
       res.status(500).send("Server error");
@@ -133,19 +121,7 @@ const authController = {
       // Log Login
       await auditService.logActivity(user._id, "LOGIN", { ip: req.ip }, user.role || "user");
 
-      // 4. Return JWT
-      const payload = {
-        user: {
-          id: user._id,
-          username: user.username,
-          role: user.role || "user",
-        },
-      };
-
-      jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiry }, (err, token) => {
-        if (err) throw err;
-        res.json({ token });
-      });
+      return res.json({ token: issueAccountToken(user) });
     } catch (err) {
       console.error(err.message);
       res.status(500).send("Server error");
@@ -160,7 +136,7 @@ const authController = {
 
       const user = await usersCollection.findOne(
         { _id: new ObjectId(req.user.id) },
-        { projection: { password: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } }
+        { projection: { password: 0, passkeys: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } }
       );
 
       if (!user) {
@@ -194,7 +170,7 @@ const authController = {
       const sort = { [sortField]: sortOrder === "asc" ? 1 : -1 };
 
       const users = await usersCollection
-        .find(filter, { projection: { password: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } })
+        .find(filter, { projection: { password: 0, passkeys: 0, pinnedInboxes: 0, messageRules: 0, messageRuleApplication: 0 } })
         .sort(sort)
         .skip(skip)
         .limit(limit)

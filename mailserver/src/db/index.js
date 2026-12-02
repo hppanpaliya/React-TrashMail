@@ -57,6 +57,15 @@ async function connectWithRetry(retries = 5, delay = 5000) {
       } catch (indexErr) {
         console.error("Warning: could not create unique index on invites.code:", indexErr.message);
       }
+      config.passkeyIndexesReady = false;
+      try {
+        await db.collection("users").createIndex({ "passkeys.credentialId": 1 }, { unique: true, sparse: true });
+        await db.collection("passkeyChallenges").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+        config.passkeyIndexesReady = true;
+      } catch (indexErr) {
+        console.error("Passkeys are unavailable: could not create passkey indexes:", indexErr.message);
+      }
+
       // Idempotent inbound delivery: SMTP retries must not duplicate emails.
       // sparse so pre-existing documents without a dedupeKey are excluded.
       try {

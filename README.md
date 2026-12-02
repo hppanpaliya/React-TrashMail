@@ -36,6 +36,7 @@ TrashMail is a web application for generating disposable/temporary email address
 - [Backend](#backend)
 - [Deployment](#deployment)
 - [Testing](#testing)
+- [Account sign-in methods](docs/account-sign-in.md)
 - [Conclusion](#conclusion)
 - [Support](#support)
 - [Acknowledgments](#acknowledgments)

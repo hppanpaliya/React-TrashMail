@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { getDB } = require('../db');
+const { hasCurrentCredential } = require('../services/accountSessionService');
 const { ObjectId } = require('mongodb');
 
 const authMiddleware = async (req, res, next) => {
@@ -37,6 +38,11 @@ const authMiddleware = async (req, res, next) => {
       return res.status(403).json({ message: 'Account disabled' });
     }
 
+    if (!hasCurrentCredential(decoded, user)) {
+      return res.status(401).json({ message: 'Sign-in method was revoked' });
+    }
+
+    req.sessionClaims = decoded;
     req.user = {
       id: user._id.toString(),
       username: user.username,
