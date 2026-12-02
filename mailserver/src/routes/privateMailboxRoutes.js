@@ -8,6 +8,10 @@ const { emailAccessLimit, canAccessEmailDomain } = require("../middleware/valida
 const { isRecipientAllowed } = require("../services/smtpService");
 const { isPrivateMailbox, mailboxes, activeMailbox, canOwnMailbox, requireMailboxAccess } = require("../services/privateMailboxService");
 
+const { outboundRelay } = require("../services/outboundMailService");
+const { requestCode, confirmForwarding } = require("../services/mailboxForwarding");
+const auditService = require("../services/auditService");
+
 const router = express.Router();
 const DAY = 86_400_000;
 const MAX_READERS = 20;
@@ -136,6 +140,47 @@ router.delete("/:emailId/readers/:id", requireMailboxAccess("owner"), async (req
   if (!ObjectId.isValid(req.params.id)) return res.sendStatus(404);
   const result = await mailboxes().updateOne(ownedMailbox(req), { $pull: { readerIds: new ObjectId(req.params.id) } });
   return res.sendStatus(result.matchedCount ? 204 : 404);
+});
+
+router.use("/:emailId/forwarding", requireMailboxAccess("owner"));
+
+router.get("/:emailId/forwarding", async (req, res) => {
+  const mailbox = await mailboxes().findOne(ownedMailbox(req));
+  if (!mailbox) return res.sendStatus(404);
+  const pending = mailbox.forwardingPending;
+  return res.json({
+    configured: Boolean(outboundRelay(req.mailbox)),
+    forwarding: mailbox.forwarding ?? null,
+    pending: pending?.expiresAt > new Date() ? { address: pending.address, expiresAt: pending.expiresAt } : null,
+  });
+});
+
+function forwardingResult(res, status) {
+  if (status === "accepted") return res.sendStatus(204);
+  const errors = {
+    unconfigured: [503, "Forwarding is unavailable."],
+    unavailable: [404, "Mailbox unavailable."],
+    limited: [429, "Forwarding confirmation limit reached. Try again later."],
+    invalid: [400, "Enter a valid external address or a current confirmation code."],
+    failed: [502, "The relay could not send the confirmation."],
+  };
+  const [code, message] = errors[status];
+  return res.status(code).json({ message });
+}
+
+router.post("/:emailId/forwarding/request", async (req, res) => {
+  return forwardingResult(res, await requestCode(req.mailbox, accountId(req), req.body?.address));
+});
+
+router.post("/:emailId/forwarding/confirm", async (req, res) => {
+  return forwardingResult(res, await confirmForwarding(req.mailbox, accountId(req), req.body?.code));
+});
+
+router.delete("/:emailId/forwarding", async (req, res) => {
+  const result = await mailboxes().updateOne(ownedMailbox(req), { $unset: { forwarding: "", forwardingPending: "" } });
+  if (!result.matchedCount) return res.sendStatus(404);
+  await auditService.logActivity(accountId(req), "FORWARDING_REVOKED", { emailId: req.mailbox });
+  return res.sendStatus(204);
 });
 
 module.exports = router;

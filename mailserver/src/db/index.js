@@ -31,6 +31,7 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         await db.collection("emails").createIndex({ privateExpiresAt: 1 }, { sparse: true });
         await db.collection("privateMailboxes").createIndex({ ownerId: 1 });
         await db.collection("privateMailboxes").createIndex({ readerIds: 1 });
+        await db.collection("outboundMailQuotas").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
       } catch (indexErr) {
         console.error("Warning: could not create emails indexes:", indexErr.message);
       }

@@ -6,6 +6,7 @@ const { getDB } = require("../db");
 const { applyIncomingRules } = require("./messageRuleService");
 const { ObjectId, Binary } = require("mongodb");
 const { isPrivateMailbox, liveMailbox } = require("./privateMailboxService");
+const { forwardMessage } = require("./mailboxForwarding");
 const sseService = require("./sseService");
 const { notifyInbox } = require("./pushService");
 const webhookService = require("./webhookService");
@@ -102,7 +103,7 @@ function bufferStream(stream, maxBytes) {
  * Insert one email document for a single recipient. `parsedEmail` is treated
  * as read-only shared state; every recipient gets a fresh document.
  */
-async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuffer) {
+async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuffer, envelopeSender) {
   // Generate a new MongoDB ObjectId; it doubles as the attachment folder name.
   const objectId = new ObjectId();
   const attachmentFolder = objectId.toHexString();
@@ -211,6 +212,10 @@ async function saveEmailToDB(parsedEmail, originalAttachments, toAddress, rawBuf
       });
     }
 
+    if (mailbox?.forwarding) {
+      forwardMessage(toAddress, parsedEmail, rawBuffer, envelopeSender).catch(() => console.warn("Mailbox forwarding failed"));
+    }
+
     notifyInbox(toAddress, emailDoc._id).catch(() => console.warn("Push dispatch failed"));
 
     // Fire-and-forget webhook delivery; a .catch (not try/catch) is required
@@ -271,7 +276,7 @@ async function handleIncomingEmail(stream, session) {
     const failures = [];
     for (const toAddress of session.envelope.rcptTo) {
       try {
-        await saveEmailToDB(parsedEmail, originalAttachments, toAddress.address.toLowerCase(), rawBuffer);
+        await saveEmailToDB(parsedEmail, originalAttachments, toAddress.address.toLowerCase(), rawBuffer, session.envelope.mailFrom?.address);
       } catch (err) {
         failures.push({ address: toAddress.address, err });
         console.error(`Failed to persist for ${toAddress.address}:`, err);

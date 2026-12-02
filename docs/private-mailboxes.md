@@ -2,7 +2,7 @@
 
 On **Create an address**, choose a mail domain and select **Create private mailbox**. The server allocates a new address, and the account that creates it owns it. The same page lists active mailboxes you own or can read.
 
-Open your mailbox and select **Manage readers** to add an existing account by username or remove a reader. Readers need access to the mailbox's domain. A mailbox supports up to 20 readers. Owners can view, download and delete mail, manage readers, and configure Watch, RSS, webhooks and API or MCP connections. Readers can view and download messages, attachments, and mailbox exports. Reading a message as a reader leaves the shared read status unchanged. Personal labels and browser notifications follow the signed-in account's access.
+Open your mailbox and select **Mailbox settings** to add an existing account by username or remove a reader. Readers need access to the mailbox's domain. A mailbox supports up to 20 readers. Owners can view, download and delete mail, manage readers, and configure Watch, RSS, webhooks and API or MCP connections. Readers can view and download messages, attachments, and mailbox exports. Reading a message as a reader leaves the shared read status unchanged. Personal labels and browser notifications follow the signed-in account's access.
 
 Disabling, deleting, or removing domain access from the owner suspends delivery and access for the mailbox.
 
@@ -45,3 +45,13 @@ for (const [collection, field] of [
   print(collection, db.getCollection(collection).countDocuments({ [field]: reserved }))
 }
 ```
+
+## Forwarding
+
+An operator can enable outbound email by setting `OUTBOUND_SMTP_URL` and `OUTBOUND_SMTP_FROM` on the application. Use an authorized SMTP relay and a bare sender address that the relay accepts. The URL must use `smtps://` or `smtp://`. The latter requires STARTTLS. Credentials can be included as percent-encoded URL user information. Forwarding is available for source mailboxes on domains explicitly configured in `ALLOWED_DOMAINS`.
+
+In **Mailbox settings**, the owner can request a confirmation code for one external address. The recipient receives the code and shares it with the owner to enter in JSMails. The code is valid for ten minutes and can be used once. Owners can disable forwarding at any time. A pending replacement takes effect only after confirmation.
+
+New messages up to 10 MiB are forwarded as an original email attachment. Automatic messages, mailing-list messages, bounces, and likely loops are skipped. Forwarding runs after the local delivery has been saved and deduplicated. The relay is tried once per message. If the relay declines a message or a limit is reached, the message remains in the inbox.
+
+Confirmation messages are limited to three per account and two per destination per hour. Forwarding is limited to 50 per account and 100 per destination per day. Outbound traffic is also limited to 500 messages per day per instance. The forwarding settings show the last relay result when a delivery was attempted.

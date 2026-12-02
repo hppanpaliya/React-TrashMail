@@ -5,6 +5,7 @@ import { inboxPath } from "../../utils/routes";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import Input from "../ui/Input";
+import MailboxForwarding from "./MailboxForwarding";
 import Select from "../ui/Select";
 
 const apiPath = "/api/private-mailboxes";
@@ -159,6 +160,7 @@ function ReaderSettings({ address }) {
               </li>
             ))}
           </ul>
+          <MailboxForwarding path={path} />
         </>
       )}
       {error && (
@@ -177,7 +179,7 @@ export function PrivateMailboxAccess({ address }) {
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        Manage readers
+        Mailbox settings
       </Button>
       <Dialog open={open} onClose={close} title="Manage private mailbox">
         {open && <ReaderSettings address={address} />}
