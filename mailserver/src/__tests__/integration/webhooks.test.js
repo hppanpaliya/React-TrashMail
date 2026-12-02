@@ -276,10 +276,10 @@ describe("Incoming email triggers webhook delivery", () => {
     }
   });
 
-  const deliverEmail = async (to, subject, text) => {
+  const deliverEmail = async (to, subject, text, date = new Date()) => {
     const emailStream = new Readable();
     emailStream.push(
-      Buffer.from(`From: Sender <sender@example.com>\r\nTo: ${to}\r\nSubject: ${subject}\r\nDate: Mon, 06 Jul 2026 10:00:00 +0000\r\n\r\n${text}`)
+      Buffer.from(`From: Sender <sender@example.com>\r\nTo: ${to}\r\nSubject: ${subject}\r\nDate: ${date.toUTCString()}\r\n\r\n${text}`)
     );
     emailStream.push(null);
     await handleIncomingEmail(emailStream, { envelope: { rcptTo: [{ address: to }] } });
@@ -354,6 +354,15 @@ describe("Incoming email triggers webhook delivery", () => {
     // Email is still stored normally
     const stored = await getDB().collection("emails").findOne({ emailId: INBOX, subject: "No webhook" });
     expect(stored).toBeTruthy();
+  });
+
+  test("does not dispatch an already aged message before cleanup", async () => {
+    await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl(), secret: SECRET, enabled: true });
+    const old = new Date(Date.now() - (config.emailRetentionDays + 2) * 86_400_000);
+    await deliverEmail(INBOX, "Aged fixture", "Should not be delivered", old);
+    expect(await getDB().collection("emails").findOne({ emailId: INBOX, subject: "Aged fixture" })).toBeTruthy();
+    expect(deliveries).not.toHaveBeenCalled();
+    expect(received).toHaveLength(0);
   });
 
   test("does not deliver for inboxes without a webhook", async () => {
