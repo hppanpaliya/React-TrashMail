@@ -2,9 +2,9 @@
 
 ## Execution checklist
 
-Baseline production release for this checklist is `ada8fc9`. “Live” means deployed and checked. “In progress” means implementation or verification is underway. Queued items have an acceptance check and dependency below. A passing simulator or mocked-service test is recorded separately from a physical-device or external-provider check.
+This checklist began with production release `ada8fc9` and is updated with each delivery. “Live” means deployed and checked. “Implemented” refers to code in this checkout. Operator-dependent and physical-device tests are tracked separately.
 
-| User request or feature | Status at baseline | Completion evidence or next acceptance check |
+| User request or feature | Delivery status | Completion evidence or next acceptance check |
 | --- | --- | --- |
 | Read prior session, inspect the supplied production email and All Mail in signed-in Chrome | Live fixes verified | Compared four sender layouts; reproduced malformed nested tables and verified the corrected original. Maintain redacted fixtures and screenshots. |
 | Responsive, stylish inbox and reader, across desktop, Android, iPhone and Watch | Live; physical coverage partial | Compact rows, preserved list navigation, consent-based remote images, attachment downloads, labels and saved views. Continue screen-reader, zoom, RTL and physical-device checks. |
@@ -15,15 +15,15 @@ Baseline production release for this checklist is `ada8fc9`. “Live” means de
 | Installable PWA, native share and service-worker notifications | Live; real-device push pending | Check a real subscription on iPhone Home Screen and Android, receive with app closed, open notification, then unsubscribe. |
 | Quick starts, broad competitor research, screenshots and self-host operations | Published; operational checks ongoing | Links and comparisons below; verify clean installation, backup/restore, MX reachability and test receipt on a disposable installation. |
 | Named pins, private labels, saved views, temporary .eml preview, bounded mailbox export | Live | Exercise account isolation, native Back, MIME preview without delivery, mbox cap and skipped-message count. |
-| Webhook status/history, domain MX and TXT verification | Live | Ten redacted delivery outcomes, retry counts and admin-initiated DNS checks. Manual replay and external delivery confirmation remain open. |
-| Update all application and development packages and toolchain | Committed and tested | [Version report](dependency-refresh.md) records 56 entries, both lockfiles and the policy-held versions. |
-| Real frontend with editable dummy data, empty and populated demo states | Implemented; release verification | Static site uses the same components as production. A fixture edit changes the sample message. Deep links work with the production API unreachable; demo cannot read real sessions or mutate live mail. |
-| New private mailboxes, account ownership, sharing and per-mailbox lifetime | Implemented; release verification | [Private mailboxes](private-mailboxes.md) documents owner/reader access, expiry and the migration check for existing installations. |
-| Automatic sender/subject labeling rules with preview | Implemented; release verification | Account-private rules support preview, new deliveries and undoable bulk application to recent mail. |
+| Webhook status/history, domain MX and TXT verification | Live | Ten redacted delivery outcomes, retry counts and admin-initiated DNS checks. Eligible failed email deliveries have a bounded manual replay using the original event key; external delivery confirmation is installation-specific. |
+| Update all application and development packages and toolchain | Committed and tested | [Version report](dependency-refresh.md) records the current direct entries, both lockfiles and the policy-held versions. |
+| Real frontend with editable dummy data, empty and populated demo states | Live | [Static demo](https://jsmails.com/demo/) uses the same components as production and was checked in iPhone Simulator Safari. A fixture edit changes the sample message. Deep links work with the production API unreachable; demo cannot read real sessions or mutate live mail. |
+| New private mailboxes, account ownership, sharing and per-mailbox lifetime | Live | [Private mailboxes](private-mailboxes.md) documents owner/reader access, expiry and the migration check for existing installations. |
+| Automatic sender/subject labeling rules with preview | Live | Account-private rules support preview, new deliveries and undoable bulk application to recent mail. |
 | Browser extension | Implemented; distribution is unsigned | Generate, copy and open a disposable address. See the [extension installation and verification guide](browser-extension.md). |
-| Persistent imports into account-owned test inboxes; selectable exports | Queued after ownership | Imports are private and do not deliver via SMTP or trigger notifications/webhooks. Confirm export boundaries and cleanup. |
-| Forwarding and replies | Forwarding implemented; replies in progress | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
-| IMAP access | Queued after ownership | Start with read-only mailbox listing and fetching, scoped revocable credentials, TLS, and a real client round trip. |
+| Persistent imports into account-owned test inboxes; selectable exports | Implemented | Imports are private and do not deliver via SMTP or trigger notifications/webhooks. Confirm export boundaries and cleanup. |
+| Forwarding and replies | Implemented, relay opt-in | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
+| IMAP access | Implemented, operator opt-in | A TLS-only read-only inbox was tested with ImapFlow, including UID reads, rejected writes, and credential revocation. [Setup and protocol scope](imap.md). |
 | Passkeys and SSO | Implemented, operator opt-in | Passkeys support enrollment, sign-in and revocation. Team SSO links a verified issuer and subject to an existing account. Both retain password recovery. |
 | Localization, accessibility, rendering diagnostics and observability | Queued / partially verified | Define supported locales, test fallback and RTL, explain blocked vs missing images, measure actual delivery/cleanup lag and browser usability. |
 | Parallel GPT-6.2 Sol implementation, review, repository updates and rollout | Active delivery process | Agents work on separate branches. Integrate and test each feature, publish immutable releases and check the deployed routes before marking items live. |
@@ -82,23 +82,15 @@ The repository includes the renderer/list fixes, recent-conflicts report, named 
 
 Physical-device acceptance is tracked separately from browser-engine checks. Opt-in delivery on iPhone and Android still needs testing with a real device subscription. A standards-client test cannot certify that every commercial AI provider accepts a custom remote connector.
 
-## Subsequent feature backlog
+## Operating checks that require a particular installation
 
-| Priority | Feature | Evidence of completion / dependency |
-| --- | --- | --- |
-| Implemented | Pinned and named inboxes | Saved on the account, with a 20-pin cap. Test opening, renaming and unpinning after login, as well as changed domain permissions. |
-| Implemented / next | Webhook delivery status | Webhook settings show the latest ten test and email delivery results, including completion time and attempt count. Eligible failed email deliveries can be replayed once with the original idempotency key for up to 24 hours. |
-| Implemented / next | Bounded REST wait and developer test inbox | The scoped wait endpoint supports a cursor, literal sender/subject filters, timeout, cancellation and concurrency limits. Creating and managing a dedicated test mailbox lifecycle remains planned. |
-| Implemented / next | Custom domain setup | Admin Settings shows MX and optional verification of DNS control with TXT. Confirm delivery separately with an external test receipt; the app never edits public DNS. |
-| Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |
-| Later | Mailbox-specific lifetimes and explicit ownership | Introduce a mailbox record and migration for existing catch-all addresses. Decide address reuse and export/deletion semantics before exposing permanent addresses or team sharing. |
-| Later | Team roles, shared inboxes, account-scoped preferences | Define owner/reader roles, audit sharing/revocation and test two people opening the same message. Distinguish shared and per-user read state. |
-| Implemented / later | Import/export and attachment inspection | Settings accepts a bounded temporary .eml upload for a private preview. Raw .eml download is available in the reader. The inbox can export available raw mail from its latest 25 messages as a bounded mboxrd file. Persistent import into a private test inbox remains planned. |
-| Implemented | Saved views, message rules and labels | Named saved views are available for Inbox and All Mail. You can label messages privately and filter an inbox by exact label. Account-private rules apply labels to incoming messages based on sender or subject and offer a match preview. An explicit bulk apply labels matching recent mail and offers undo. |
-| Explore | Forwarding, replies, IMAP, browser extension and mobile share actions | Prioritize by user demand. Forwarding/reply needs sender verification, delivery feedback, quotas and abuse handling. Native clients need revocable credentials and explicit deletion semantics. |
-| Explore | Localization | Prioritize languages and terminology from actual users. Test locale fallback and right-to-left layout. |
+- Run an external delivery and reply through the operator’s configured SMTP relay. Confirm DNS ownership and return-path policy for the actual sending domain. The app leaves outbound sending off without explicit relay configuration.
+- Configure the intended OIDC tenant and IMAP certificate, then check the intended identity provider and mail client. Local regression uses a disposable issuer, a virtual passkey and TLS loopback IMAP.
+- Exercise an actual iPhone Home Screen and an Android device with notifications permitted, including locked-device receipt and tap-through. Simulator and browser-engine tests cover layout and navigation.
+- Confirm assistive-technology usability with VoiceOver/TalkBack on physical hardware; automated semantics, focus, wrapping and zoom tests cover different failure modes.
+- Rehearse deployment-specific backups with the operator’s secret storage, attachment path and database. The [restore check](backup-restore.md) restored original raw message bytes and the matching attachment to a fresh database.
 
-## Delivery sequence for the remaining work
+## Implementation sequence and acceptance criteria
 
 | Workstream | First usable increment | Acceptance before enabling |
 | --- | --- | --- |
