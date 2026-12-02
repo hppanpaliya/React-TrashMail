@@ -60,6 +60,8 @@ router.delete("/invites/:id", adminController.revokeInvite);
 // @route   GET api/admin/settings
 // @desc    Get global settings (email retention)
 router.get("/settings", adminController.getSettings);
+router.get("/settings/domains", adminController.getDomainSettings);
+router.get("/settings/domains/:domain/mx", adminController.checkDomainMx);
 
 // @route   PUT api/admin/settings
 // @desc    Update global settings (email retention)

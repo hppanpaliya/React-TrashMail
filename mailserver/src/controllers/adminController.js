@@ -1,6 +1,10 @@
 const { getDB } = require("../db");
 const { ObjectId } = require("mongodb");
 const crypto = require("crypto");
+const { Resolver } = require("node:dns/promises");
+const { domainToASCII } = require("node:url");
+const { isFQDN } = require("validator");
+const config = require("../config");
 const auditService = require("../services/auditService");
 const { escapeRegex } = require("../utils/regex");
 
@@ -15,6 +19,19 @@ const buildSort = (sortBy, sortOrder, allowed, fallback) => {
 
 const EMAIL_SORT_FIELDS = ["date", "subject", "emailId", "from.text"];
 const ALLOWED_INVITE_ROLES = ["user", "admin"];
+const mxResolver = new Resolver({ timeout: 2000, tries: 1 });
+
+function configuredDomains() {
+  if (!config.allowedDomainsConfigured) return [];
+  return [
+    ...new Set(
+      config.allowedDomains
+        .filter((domain) => isFQDN(domain))
+        .map((domain) => domainToASCII(domain))
+        .filter(Boolean)
+    ),
+  ];
+}
 
 // Walking the attachments tree is IO-heavy, so the total is cached briefly.
 let attachmentSizeCache = { value: 0, computedAt: 0 };
@@ -350,6 +367,29 @@ const adminController = {
     } catch (error) {
       console.error("Error fetching settings:", error);
       res.status(500).json({ message: "Server error" });
+    }
+  },
+
+  getDomainSettings: (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ domains: configuredDomains(), smtpPort: config.smtpPort });
+  },
+
+  checkDomainMx: async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const { domain } = req.params;
+    if (!configuredDomains().includes(domain)) {
+      return res.status(404).json({ message: "This domain is not configured in ALLOWED_DOMAINS." });
+    }
+
+    try {
+      const answers = await mxResolver.resolveMx(`${domain}.`);
+      const records = answers.map(({ exchange, priority }) => ({ exchange: exchange || ".", priority })).sort((a, b) => a.priority - b.priority);
+      const status = records.length === 1 && records[0].exchange === "." && records[0].priority === 0 ? "null-mx" : "found";
+      res.json({ status: records.length ? status : "empty", records });
+    } catch (error) {
+      if (error.code === "ENOTFOUND") return res.json({ status: "not-found", records: [] });
+      if (error.code === "ENODATA") return res.json({ status: "empty", records: [] });
+      res.status(502).json({ status: "error", message: "The DNS resolver could not complete the MX lookup. Try again shortly." });
     }
   },
 

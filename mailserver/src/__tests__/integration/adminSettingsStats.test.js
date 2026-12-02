@@ -1,4 +1,5 @@
 const request = require("supertest");
+const { Resolver } = require("node:dns/promises");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
@@ -102,6 +103,41 @@ describe("GET /api/admin/stats", () => {
     expect(typeof res.body.emailRetentionDays).toBe("number");
     expect(typeof res.body.disabledUsers).toBe("number");
   });
+});
+
+test("admin MX lookup is explicit and scoped to configured domains", async () => {
+  const { allowedDomains, allowedDomainsConfigured } = config;
+  config.allowedDomains = ["MAIL-TEST.example", "not a hostname"];
+  config.allowedDomainsConfigured = true;
+  const resolve = jest.spyOn(Resolver.prototype, "resolveMx");
+  const root = "/api/admin/settings/domains";
+  const check = (domain) => request(app).get(`${root}/${domain}/mx`);
+  const auth = (req) => req.set("Authorization", `Bearer ${adminToken}`);
+
+  try {
+    await check("mail-test.example").expect(401);
+    await auth(check("external.example")).expect(404);
+    await auth(check("not%20a%20hostname")).expect(404);
+    const settings = await auth(request(app).get(root)).expect(200);
+    expect(settings.body).toEqual({ domains: ["mail-test.example"], smtpPort: config.smtpPort });
+    expect(resolve).not.toHaveBeenCalled();
+
+    const records = [{ exchange: "mx.mail-test.example", priority: 10 }];
+    resolve.mockResolvedValueOnce(records);
+    await auth(check("mail-test.example")).expect(200, { status: "found", records });
+    expect(resolve).toHaveBeenLastCalledWith("mail-test.example.");
+
+    resolve.mockRejectedValueOnce(Object.assign(new Error(), { code: "ENODATA" }));
+    await auth(check("mail-test.example")).expect(200, { status: "empty", records: [] });
+    resolve.mockResolvedValueOnce([{ exchange: "", priority: 0 }]);
+    await auth(check("mail-test.example")).expect(200, { status: "null-mx", records: [{ exchange: ".", priority: 0 }] });
+    resolve.mockRejectedValueOnce(Object.assign(new Error(), { code: "ETIMEOUT" }));
+    const failed = await auth(check("mail-test.example")).expect(502);
+    expect(failed.body.status).toBe("error");
+  } finally {
+    resolve.mockRestore();
+    Object.assign(config, { allowedDomains, allowedDomainsConfigured });
+  }
 });
 
 describe("DELETE /api/admin/logs confirmDeleteAll", () => {
