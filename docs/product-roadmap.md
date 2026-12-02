@@ -59,7 +59,7 @@ Physical-device acceptance is tracked separately from browser-engine checks. Opt
 | Priority | Feature | Evidence of completion / dependency |
 | --- | --- | --- |
 | Implemented | Pinned and named inboxes | Saved on the account, with a 20-pin cap. Test opening, renaming and unpinning after login, as well as changed domain permissions. |
-| Implemented / next | Webhook delivery status | Settings expose the last delivery outcome, attempt count and completion time. A multi-event history and deliberate replay require persisted event IDs and deduplication. |
+| Implemented / next | Webhook delivery status | Webhook settings show the latest ten test and email delivery results, including completion time and attempt count. Manual replay still requires persisted event IDs and deduplication. |
 | Implemented / next | Bounded REST wait and developer test inbox | The scoped wait endpoint supports a cursor, literal sender/subject filters, timeout, cancellation and concurrency limits. Creating and managing a dedicated test mailbox lifecycle remains planned. |
 | Next | Custom domain setup | Guided MX/hostname and external SMTP reachability checks, confirmed domain ownership and a test receipt with actionable failure details. |
 | Next | Troubleshooting and accessibility | Distinguish a blocked remote image from a missing inline part. Add keyboard, VoiceOver/TalkBack, 200% zoom, RTL, long URLs, Unicode attachment names and slow-network cases to the release matrix. |

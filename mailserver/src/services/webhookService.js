@@ -341,17 +341,19 @@ async function recordOutcome(webhook, outcome, kind) {
     lastAttempts: outcome.attempts,
     lastDeliveryKind: kind,
   };
+  const historyEntry = { status: summary.lastStatus, kind, attempts: outcome.attempts, at: new Date() };
+  const appendHistory = { deliveryHistory: { $each: [historyEntry], $position: 0, $slice: 10 } };
   if (outcome.ok) {
     await getWebhooksCollection().updateOne(
       query,
-      { $set: { ...summary, consecutiveFailures: 0 }, $currentDate: { lastAttemptAt: true, lastDeliveredAt: true } }
+      { $set: { ...summary, consecutiveFailures: 0 }, $push: appendHistory, $currentDate: { lastAttemptAt: true, lastDeliveredAt: true } }
     );
     return;
   }
   // mongodb driver v6+: findOneAndUpdate resolves to the document itself.
   const updated = await getWebhooksCollection().findOneAndUpdate(
     query,
-    { $set: summary, $currentDate: { lastAttemptAt: true }, $inc: { consecutiveFailures: 1 } },
+    { $set: summary, $push: appendHistory, $currentDate: { lastAttemptAt: true }, $inc: { consecutiveFailures: 1 } },
     { returnDocument: "after" }
   );
   const failures = updated && (updated.consecutiveFailures ?? (updated.value && updated.value.consecutiveFailures));

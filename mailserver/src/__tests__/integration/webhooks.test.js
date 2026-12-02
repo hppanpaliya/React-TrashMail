@@ -122,6 +122,7 @@ describe("Webhook CRUD endpoints", () => {
       lastAttemptAt: null,
       lastAttempts: null,
       lastDeliveryKind: null,
+      deliveryHistory: [],
     });
     expect(JSON.stringify(response.body)).not.toContain(SECRET);
 
@@ -301,6 +302,8 @@ describe("Incoming email triggers webhook delivery", () => {
 
   test("records the final retry result and clears it when the endpoint changes", async () => {
     await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl(), secret: SECRET });
+    const recent = Array.from({ length: 10 }, () => ({ status: "success", kind: "email", attempts: 1, at: new Date() }));
+    await getDB().collection("webhooks").updateOne({ emailId: INBOX }, { $set: { deliveryHistory: recent } });
     const fetchImpl = jest.fn().mockResolvedValue({ status: 503, ok: false });
     await deliverForEmail(INBOX, { text: "Private email payload" }, { fetchImpl, schedule: [0], maxAttempts: 3 });
     expect(fetchImpl).toHaveBeenCalledTimes(3);
@@ -314,10 +317,12 @@ describe("Incoming email triggers webhook delivery", () => {
       lastDeliveredAt: null,
     });
     expect(Date.parse(status.body.lastAttemptAt)).not.toBeNaN();
+    expect(status.body.deliveryHistory).toHaveLength(10);
+    expect(status.body.deliveryHistory[0]).toMatchObject({ status: "failed", kind: "email", attempts: 3 });
     expect(JSON.stringify(status.body)).not.toMatch(/HTTP 503|Private email payload|integration-secret/);
 
     const updated = await auth(api().put(`/api/webhooks/${INBOX}`)).send({ url: receiverUrl("/different") });
-    expect(updated.body).toMatchObject({ lastStatus: null, lastAttemptAt: null, lastAttempts: null });
+    expect(updated.body).toMatchObject({ lastStatus: null, lastAttemptAt: null, lastAttempts: null, deliveryHistory: [] });
   });
 
   test("does not deliver when the webhook is disabled", async () => {

@@ -14,6 +14,7 @@ const toResponse = (doc) => ({
   lastAttemptAt: doc.lastAttemptAt || (doc.lastStatus === "success" ? doc.lastDeliveredAt : null) || null,
   lastAttempts: doc.lastAttempts || null,
   lastDeliveryKind: doc.lastDeliveryKind || null,
+  deliveryHistory: (doc.deliveryHistory || []).slice(0, 10).map(({ status, kind, attempts, at }) => ({ status, kind, attempts, at })),
 });
 
 const webhookController = {
@@ -57,7 +58,7 @@ const webhookController = {
       if (existing && existing.url !== url) {
         Object.assign(unset, {
           lastStatus: "", lastError: "", lastDeliveredAt: "", lastAttemptAt: "", lastAttempts: "",
-          lastDeliveryKind: "", consecutiveFailures: "", disabledReason: "",
+          lastDeliveryKind: "", consecutiveFailures: "", disabledReason: "", deliveryHistory: "",
         });
       }
       // Secret semantics: omitted -> keep existing, empty string -> clear,

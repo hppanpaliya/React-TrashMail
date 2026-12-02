@@ -179,6 +179,20 @@ const WebhookDialog = ({ open, onClose, emailId }) => {
                     {status.lastDeliveryKind === "test" && " · Test delivery"}
                     {status.lastAttempts && ` · ${status.lastAttempts} ${status.lastAttempts === 1 ? "attempt" : "attempts"}`}
                   </p>
+                  {status.deliveryHistory?.length > 1 && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer rounded focus-ring">Recent deliveries</summary>
+                      <ol className="mt-1 divide-y divide-hairline">
+                        {status.deliveryHistory.map((entry, index) => (
+                          <li key={index} className="py-1.5">
+                            <time dateTime={entry.at}>{formatAbsoluteTime(entry.at)}</time>
+                            {" · "}{entry.kind === "test" ? "Test" : "Email"} · {entry.status === "success" ? "Delivered" : "Failed"}
+                            {" · "}{entry.attempts} {entry.attempts === 1 ? "attempt" : "attempts"}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
                   {status.lastAttemptAt && (
                     <time className="mt-1 block tabular-nums" dateTime={status.lastAttemptAt}>
                       {formatAbsoluteTime(status.lastAttemptAt)}
