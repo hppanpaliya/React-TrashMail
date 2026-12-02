@@ -58,7 +58,7 @@ For public mail, publish MX and address records, route external SMTP port 25 to 
 
 Install JSMails from a supported browser’s install menu. On iPhone/iPad, add it to the Home Screen and open the installed app. A network connection is needed to read mail. The service worker displays an offline retry page without storing mail or private links.
 
-Web Push needs a stable VAPID key pair and a contact address. Generate the keys once with `docker compose exec app ./node_modules/.bin/web-push generate-vapid-keys`, store them as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to an operator contact such as `mailto:postmaster@example.org`. Recreate the app container with these settings. Avoid committing keys. In a supported browser, choose **Notify me for this inbox** and grant permission. The bell toggles notifications for that inbox on the current device. The lock screen shows generic new-mail text.
+Web Push needs a stable VAPID key pair and a contact address. Generate the keys once with `docker compose exec app ./node_modules/.bin/web-push generate-vapid-keys`, store them as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT` to an operator contact such as `mailto:postmaster@example.org`. Recreate the app container with these settings. Avoid committing keys. In a supported browser, choose **Notify me for this inbox** and grant permission. The bell toggles notifications for that inbox on the current device. The lock screen shows generic new-mail text. Once subscribed, select **Test notifications on this device** beside the bell to send a generic check through your existing subscription. The confirmation means the push service accepted the request. Look for the notification to confirm it reached the device.
 
 ## Connect other clients
 
@@ -70,7 +70,7 @@ Web Push needs a stable VAPID key pair and a contact address. Generate the keys 
 
 Install dependencies in both `mailserver` and `react` with `pnpm install --frozen-lockfile`. From `react`, run `pnpm run build` and `pnpm exec playwright install chromium firefox webkit`. From the repository root run `node scripts/browser-smoke.cjs chromium`, then repeat with `firefox` and `webkit`. To use installed Google Chrome set `CHROME_CHANNEL=chrome` for the chromium run. Each run starts a disposable MongoDB, SMTP and web service on loopback. It creates its own account and sends a synthetic message.
 
-On macOS, the Playwright WebKit run disables service worker registration because the browser can terminate and reload the test page after an invalid IPC message. Chromium checks the offline fallback with the worker enabled. Installed PWA behavior on physical devices remains unverified. [Related Playwright report](https://github.com/microsoft/playwright/issues/43010)
+On macOS, the Playwright WebKit run disables service worker registration because the browser can terminate and reload the test page after an invalid IPC message. Chromium checks the offline fallback with the worker enabled. The automated notification check passes the server’s test payload to the service worker in a simulated delivery. Physical verification remains for iPhone Home Screen and Android installs. On each device, subscribe, run the test, and verify arrival with the app closed and the device locked. Open the notification, turn off the inbox subscription, and confirm the test is no longer available. [Related Playwright report](https://github.com/microsoft/playwright/issues/43010)
 
 ## Screens on desktop, phone and watch
 

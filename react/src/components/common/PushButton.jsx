@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, BellRing } from "lucide-react";
+import { Bell, BellRing, Send } from "lucide-react";
 import api from "../../api";
 import { useSnackbar } from "../../context/SnackbarContext";
 import IconButton from "../ui/IconButton";
@@ -42,7 +42,36 @@ export default function PushButton({ emailId }) {
     } catch { show("Could not update inbox notifications", "error"); }
     finally { setBusy(false); }
   };
-  return <IconButton label={status.subscribed ? "Turn off inbox notifications" : "Notify me for this inbox"} size="sm" disabled={busy} onClick={toggle}>
-    {status.subscribed ? <BellRing /> : <Bell />}
-  </IconButton>;
+  const testDevice = async () => {
+    setBusy(true);
+    try {
+      const subscription = await status.registration.pushManager.getSubscription();
+      if (!subscription) {
+        setStatus(current => current === status ? { ...status, subscribed: false } : current);
+        show("Turn on notifications to test this device.", "warning");
+        return;
+      }
+      await api.post(path + "/test", { endpoint: subscription.endpoint });
+      show("Test notification requested.", "success");
+    } catch (error) {
+      if ([404, 410].includes(error.response?.status)) {
+        setStatus(current => current === status ? { ...status, subscribed: false } : current);
+      }
+      show(error.response?.data?.message || "Could not test notifications on this device.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <IconButton label={status.subscribed ? "Turn off inbox notifications" : "Notify me for this inbox"} size="sm" disabled={busy} onClick={toggle}>
+        {status.subscribed ? <BellRing /> : <Bell />}
+      </IconButton>
+      {status.subscribed && (
+        <IconButton label="Test notifications on this device" size="sm" disabled={busy} onClick={testDevice}>
+          <Send />
+        </IconButton>
+      )}
+    </>
+  );
 }

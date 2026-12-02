@@ -1,3 +1,6 @@
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const { runInNewContext } = require("node:vm");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 const { ObjectId } = require("mongodb");
 const request = require("supertest");
@@ -30,6 +33,57 @@ test("only browser push endpoints and authorized inboxes can subscribe", async (
   expect((await post("enable", { endpoint, keys }, "alerts@unavailable.test")).status).toBe(400);
   expect((await post("enable", { endpoint, keys: {} })).status).toBe(400);
 });
+test("a test reaches only the registered device and runs the generic worker notification", async () => {
+  const other = new ObjectId();
+  const otherEndpoint = "https://web.push.apple.com/another-QA-device";
+  const subscriptions = getDB().collection("push_subscriptions");
+  const users = getDB().collection("users");
+  await users.insertOne({ _id: other, username: "another-push-user", allowedDomains: ["example.test"] });
+  const otherToken = jwt.sign({ id: other.toString() }, config.jwtSecret);
+  const dispatch = webpush.sendNotification.mockResolvedValue({});
+  try {
+    await post("test", { endpoint }).expect(404);
+    await post("enable", { endpoint, keys }).expect(204);
+    await post("test", { endpoint }, "other@example.test").expect(404);
+    await post("test", { endpoint: otherEndpoint }).expect(404);
+    await request(app).post("/api/push/" + inbox + "/test").set("Authorization", "Bearer " + otherToken).send({ endpoint }).expect(404);
+    expect(dispatch).not.toHaveBeenCalled();
+
+    const responses = await Promise.all([post("test", { endpoint, keys: {} }), post("test", { endpoint })]);
+    expect(responses.map(response => response.status).sort()).toEqual([204, 429]);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const [storedSubscription, payload] = dispatch.mock.calls[0];
+    expect(storedSubscription).toEqual({ endpoint, keys });
+    expect(JSON.parse(payload)).toEqual({ type: "device-test" });
+
+    const events = {};
+    const showNotification = jest.fn().mockResolvedValue(undefined);
+    const openWindow = jest.fn().mockResolvedValue(undefined);
+    const worker = path.resolve(__dirname, "../../../../react/public/sw.js");
+    runInNewContext(readFileSync(worker, "utf8"), {
+      self: { addEventListener: (event, callback) => { events[event] = callback; }, registration: { showNotification }, clients: { openWindow } },
+    });
+    const waitUntil = jest.fn();
+    events.push({ data: { json: () => JSON.parse(payload) }, waitUntil });
+    expect(showNotification).toHaveBeenCalledWith("JSMails test notification", {
+      body: "Notifications are working on this device.", icon: "/logo192.png", data: { path: "/" },
+    });
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    events.notificationclick({ notification: { close: jest.fn(), data: showNotification.mock.calls[0][1].data }, waitUntil });
+    expect(openWindow).toHaveBeenCalledWith("/");
+
+    await post("enable", { endpoint: otherEndpoint, keys }).expect(204);
+    dispatch.mockRejectedValueOnce({ statusCode: 410 });
+    await post("test", { endpoint: otherEndpoint }).expect(410);
+    expect((await post("status", { endpoint: otherEndpoint })).body.subscribed).toBe(false);
+    expect((await post("status", { endpoint })).body.subscribed).toBe(true);
+  } finally {
+    dispatch.mockReset();
+    await subscriptions.deleteMany({ inbox });
+    await users.deleteOne({ _id: other });
+  }
+});
+
 test("repeat registration, generic delivery, disabling and expired subscriptions", async () => {
   const send = webpush.sendNotification.mockResolvedValue({});
   try {

@@ -26,6 +26,19 @@ function subscriptionId(userId, inbox, endpoint) {
   return crypto.createHash("sha256").update(JSON.stringify([userId, inbox, endpoint])).digest("hex");
 }
 
+async function deliverPush(sub, message, vapid) {
+  try {
+    await webpush.sendNotification(sub.subscription, JSON.stringify(message), {
+      vapidDetails: vapid, TTL: 300, timeout: 5000
+    });
+    return true;
+  } catch (error) {
+    if (error.statusCode !== 404 && error.statusCode !== 410) throw error;
+    await getDB().collection("push_subscriptions").deleteOne({ _id: sub._id });
+    return false;
+  }
+}
+
 async function notifyInbox(inbox, messageId) {
   const vapid = vapidDetails();
   if (!vapid) return;
@@ -38,14 +51,11 @@ async function notifyInbox(inbox, messageId) {
       continue;
     }
     try {
-      await webpush.sendNotification(sub.subscription, JSON.stringify({ inbox, messageId }), {
-        vapidDetails: vapid, TTL: 300, timeout: 5000
-      });
+      await deliverPush(sub, { inbox, messageId }, vapid);
     } catch (err) {
-      if (err.statusCode === 404 || err.statusCode === 410) await subscriptions.deleteOne({ _id: sub._id });
-      else console.warn("Push delivery failed", err.statusCode || "network error");
+      console.warn("Push delivery failed", err.statusCode || "network error");
     }
   }
 }
 
-module.exports = { vapidDetails, validEndpoint, subscriptionId, notifyInbox };
+module.exports = { vapidDetails, validEndpoint, subscriptionId, deliverPush, notifyInbox };

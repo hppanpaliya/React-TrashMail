@@ -1,14 +1,18 @@
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../db");
 const { authMiddleware } = require("../middleware/authMiddleware");
 const { validateEmailId, handleValidationErrors } = require("../middleware/validationMiddleware");
-const { vapidDetails, validEndpoint, subscriptionId } = require("../services/pushService");
+const { vapidDetails, validEndpoint, subscriptionId, deliverPush } = require("../services/pushService");
 
 const { requireMailboxAccess } = require("../services/privateMailboxService");
 
 const router = express.Router();
 router.use(authMiddleware);
+const testInterval = 60_000;
+const testRequests = rateLimit({ windowMs: testInterval, limit: 6, keyGenerator: (req) => req.user.id });
+router.post("/:emailId/test", testRequests);
 router.post("/:emailId/:action", validateEmailId, handleValidationErrors, requireMailboxAccess(), async (req, res) => {
   res.set("Cache-Control", "no-store");
   const { emailId, action } = req.params;
@@ -24,6 +28,29 @@ router.post("/:emailId/:action", validateEmailId, handleValidationErrors, requir
   if (action === "disable") {
     await subscriptions.deleteOne({ _id });
     return res.sendStatus(204);
+  }
+  if (action === "test") {
+    if (!vapid) return res.status(503).json({ message: "Push is unavailable" });
+    const scope = { _id, userId: new ObjectId(req.user.id), inbox: emailId, "subscription.endpoint": endpoint };
+    const now = new Date();
+    const sub = await subscriptions.findOneAndUpdate(
+      { ...scope, $or: [{ lastTestAt: { $exists: false } }, { lastTestAt: { $lte: new Date(now.getTime() - testInterval) } }] },
+      { $set: { lastTestAt: now } },
+      { projection: { subscription: 1 } }
+    );
+    if (!sub) {
+      if (!await subscriptions.findOne(scope, { projection: { _id: 1 } })) {
+        return res.status(404).json({ message: "This device is not subscribed to this inbox" });
+      }
+      return res.set("Retry-After", "60").status(429).json({ message: "Wait a minute before testing again" });
+    }
+    try {
+      return await deliverPush(sub, { type: "device-test" }, vapid)
+        ? res.sendStatus(204)
+        : res.status(410).json({ message: "This device subscription has expired" });
+    } catch {
+      return res.status(502).json({ message: "The push service could not accept the test" });
+    }
   }
   if (action !== "enable") return res.sendStatus(404);
   if (!vapid) return res.status(503).json({ message: "Push is unavailable" });

@@ -12,11 +12,17 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let message = {};
   try { message = event.data?.json() || {}; } catch { /* Show a generic notification. */ }
-  const inbox = typeof message.inbox === "string" ? message.inbox : "";
+  if (message?.type === "device-test") {
+    event.waitUntil(self.registration.showNotification("JSMails test notification", {
+      body: "Notifications are working on this device.", icon: "/logo192.png", data: { path: "/" }
+    }));
+    return;
+  }
+  const inbox = typeof message?.inbox === "string" ? message.inbox : "";
   const path = inbox ? "/inbox/" + encodeURIComponent(inbox) : "/";
   event.waitUntil(self.registration.showNotification("New mail", {
     body: "Open JSMails to read your message.", icon: "/logo192.png",
-    data: { path: /^[a-f\d]{24}$/i.test(message.messageId) ? path + "/" + message.messageId : path }
+    data: { path: /^[a-f\d]{24}$/i.test(message?.messageId) ? path + "/" + message.messageId : path }
   }));
 });
 
