@@ -12,7 +12,7 @@ This checklist began with production release `ada8fc9` and is updated with each 
 | Integrations belong in existing Settings; avoid duplicate admin gear and generator link | Live | Admin → Settings for admins; one Settings destination for ordinary users. Old bookmarks resolve according to the signed-in role. |
 | Watch without JavaScript or password entry; code embedded in QR and shareable URL | Live | Fresh browser opens a one-time pairing link and submits the server-rendered confirmation. Revocation, expiry and account restrictions apply. |
 | Private RSS and scoped REST/MCP on the public domain with existing sign-in | Live; provider coverage partial | Browse/read/search/wait, protected discovery, OAuth consent, revoke. Verify each named third-party AI client before advertising it. |
-| Installable PWA, native share and service-worker notifications | Live; real-device push pending | Check a real subscription on iPhone Home Screen and Android, receive with app closed, open notification, then unsubscribe. |
+| Installable PWA, native share and service-worker notifications | Live; real-device push pending | A subscribed device has an explicit test-notification action. Verify physical iPhone Home Screen and Android delivery with the app closed, notification click and unsubscribe. |
 | Quick starts, broad competitor research, screenshots and self-host operations | Published; operational checks ongoing | Links and comparisons below; verify clean installation, backup/restore, MX reachability and test receipt on a disposable installation. |
 | Named pins, private labels, saved views, temporary .eml preview, bounded mailbox export | Live | Exercise account isolation, native Back, MIME preview without delivery, mbox cap and skipped-message count. |
 | Webhook status/history, domain MX and TXT verification | Live | Ten redacted delivery outcomes, retry counts and admin-initiated DNS checks. Eligible failed email deliveries have a bounded manual replay using the original event key; external delivery confirmation is installation-specific. |
@@ -25,8 +25,12 @@ This checklist began with production release `ada8fc9` and is updated with each 
 | Forwarding and replies | Implemented, relay opt-in | Verify destination and sender, loop prevention, quotas, bounces, resource limits and opt-in configuration. Test against a controlled relay before enabling real delivery. |
 | IMAP access | Implemented, operator opt-in | A TLS-only read-only inbox was tested with ImapFlow, including UID reads, rejected writes, and credential revocation. [Setup and protocol scope](imap.md). |
 | Passkeys and SSO | Implemented, operator opt-in | Passkeys support enrollment, sign-in and revocation. Team SSO links a verified issuer and subject to an existing account. Both retain password recovery. |
-| Localization, accessibility, rendering diagnostics and observability | Queued / partially verified | Define supported locales, test fallback and RTL, explain blocked vs missing images, measure actual delivery/cleanup lag and browser usability. |
+| Localization, accessibility, reader diagnostics, preferences and observability | Implemented; physical AT pending | English and Spanish cover core controls with English fallback. Browser tests cover focus, RTL and text reflow. Reader explains remote vs missing inline images. Appearance syncs per account. [Admin overview](operator-overview.md) reports server-measured SMTP latency, failed webhooks and cleanup lag without exposing mail content. |
 | Parallel GPT-6.2 Sol implementation, review, repository updates and rollout | Active delivery process | Agents work on separate branches. Integrate and test each feature, publish immutable releases and check the deployed routes before marking items live. |
+
+## Feature guides
+
+[Demo and fixtures](static-demo.md) · [Private mailbox ownership, sharing, forwarding and replies](private-mailboxes.md) · [Message labels and rules](message-labels.md) · [IMAP setup](imap.md) · [Passkeys and team SSO](account-sign-in.md) · [Browser extension](browser-extension.md) · [Operator overview](operator-overview.md) · [Backup and restore](backup-restore.md)
 
 ## What people should be able to do
 
@@ -46,7 +50,7 @@ Four production messages and the All Mail list were opened in a signed-in deskto
 | All Mail | Five complete cards visible on a desktop window, though a page contained 50 messages. | Reuse a denser accessible row in both list views. Test keyboard, touch, long recipients, BCC and the route back to the originating list. |
 | Admin conflicts | Seven historic visits, only one current account, zero retained messages. Historical access was grouped before looking up current accounts. | Count recent views from at least two existing enabled accounts. Preserve historical audit records. |
 
-The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. The baseline repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. The release records two deliberate shortcuts. The reader estimates short-message height and offers Expand for unusual sender layouts. The macOS Playwright WebKit smoke run blocks worker registration after a reproducible networking-process crash; re-enable it when the engine passes that case. No per-repository cost or speed savings have been measured.
+The latest baseline commit at review time, `566713f`, corrected the selected tab for plain-text mail. Its test did not model a sender using spanning table cells. The baseline repository-wide scan found zero explicit `shortcut:` or `ponytail:` comment markers. That count measures recorded shortcuts only. The initial reader/PWA release recorded two deliberate shortcuts. The reader estimates short-message height and offers Expand for unusual sender layouts. The macOS Playwright WebKit smoke run blocks worker registration after a reproducible networking-process crash; re-enable it when the engine passes that case. No per-repository cost or speed savings have been measured.
 
 ## Competitive research
 
