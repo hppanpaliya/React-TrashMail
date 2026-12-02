@@ -17,6 +17,25 @@ The endpoint serves the 2026-07-28 MCP revision and 2025-era Streamable HTTP cli
 
 OAuth access tokens expire after one hour. Refresh tokens rotate and the connection expires 30 days after the connection is established. Open **Settings → Integrations** to revoke a connection. Administrators open **Admin → Settings → Integrations**. An account’s current domain permissions apply to every request. A grant covers only the address selected at approval, under JSMails’ existing domain-level access model.
 
+### Codex CLI
+
+```sh
+codex mcp add jsmails --url https://mail.example.com/mcp --oauth-client-registration dcr
+```
+
+If the browser consent prompt does not open, run `codex mcp login jsmails --oauth-client-registration dcr` and approve the inbox on JSMails. Codex CLI 0.172.0 was verified against an isolated loopback inbox through its app server. It completed OAuth registration and consent, called `list_messages` and `read_message`, and preserved unread status. The check used a synthetic message with no model invocation. [Codex MCP guide](https://developers.openai.com/codex/mcp)
+
+### Claude Code
+
+```sh
+claude mcp add --transport http jsmails https://mail.example.com/mcp
+claude mcp login jsmails
+```
+
+Run the login command in an interactive terminal. Approve the inbox on JSMails, then use `claude mcp get jsmails` to check the connection. This recipe follows the Claude Code documentation. Server registration was checked with Claude Code 2.1.325. The isolated OAuth test stopped at credential exchange, so completed sign-in and message reads remain unverified with that client. [Claude Code MCP guide](https://code.claude.com/docs/en/mcp)
+
+Other clients can use the generic connection steps if they support the required transport and OAuth flow. The repository also tests independent OAuth discovery, PKCE authorization, and read-only tool calls with the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
+
 ## Read an inbox from a script
 
 Open `https://mail.example.com/settings` to reach the settings for your account. In **Integrations**, enter an inbox address and create a read-only API key. Copy the key when it appears. It expires after 30 days and can be revoked on the same page.
