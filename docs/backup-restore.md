@@ -10,11 +10,13 @@ For the repository Compose installation, run from the directory containing `dock
 set -eu
 umask 077
 snapshot=$(mktemp -d ./jsmails-backup.XXXXXX)
+(
 docker compose stop app
 trap 'docker compose start app' EXIT
 docker compose exec -T mongo mongodump --db "${DB_NAME:-myemails}" --gzip --archive > "$snapshot/mail.archive.gz"
 tar -czf "$snapshot/attachments.tgz" -C mailserver attachments
 (cd "$snapshot" && shasum -a 256 mail.archive.gz attachments.tgz > SHA256SUMS)
+)
 ```
 
 ## Rehearse a restore
