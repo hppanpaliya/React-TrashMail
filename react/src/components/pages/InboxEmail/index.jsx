@@ -242,7 +242,7 @@ const InboxEmail = () => {
               )}
 
               <div className="ms-auto flex items-center">
-                {!demo && <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />}
+                <MessageLabels messageUrl={messageUrl} initialLabels={emailData?.labels || []} />
                 <IconButton
                   label={t(showHeaders ? "Hide email headers" : "Show email headers")}
                   size="sm"
@@ -251,7 +251,6 @@ const InboxEmail = () => {
                 >
                   <Info />
                 </IconButton>
-                {!demo && <>
                 <IconButton label={t("Download raw email (.eml)")} size="sm" onClick={handleDownloadRaw}>
                   <Download />
                 </IconButton>
@@ -263,13 +262,14 @@ const InboxEmail = () => {
                   <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">{t("Delete")}</span>
                 </Button>}
-                </>}
               </div>
             </motion.div>
 
             {emailData.replyStatus && (
               <p role="status" className="text-sm text-muted">
-                {emailData.replyStatus === "accepted" ? "The relay accepted your reply." : "A reply was attempted. Relay acceptance is unconfirmed."}
+                {emailData.replyStatus === "accepted"
+                  ? demo ? "Sample reply recorded." : "The relay accepted your reply."
+                  : "A reply was attempted. Relay acceptance is unconfirmed."}
               </p>
             )}
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import api, { isCanceled } from "../../api";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 
 export default function MailboxForwarding({ path }) {
+  const demo = useAuth()?.demo;
   const [settings, setSettings] = useState(null);
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
@@ -64,14 +66,14 @@ export default function MailboxForwarding({ path }) {
           <Input
             type="email"
             aria-label="Forwarding address"
-            placeholder="Forwarding address"
+            placeholder={demo ? "name@sample.example" : "Forwarding address"}
             required
             maxLength={254}
             value={address}
             onChange={(event) => setAddress(event.target.value)}
           />
           <Button type="submit" disabled={busy}>
-            Send confirmation code
+            {demo ? "Generate sample code" : "Send confirmation code"}
           </Button>
         </form>
       )}
@@ -83,7 +85,11 @@ export default function MailboxForwarding({ path }) {
             void change("confirm");
           }}
         >
-          <p className="w-full break-all text-sm text-muted">Enter the code sent to {settings.pending.address}.</p>
+          <p className="w-full break-all text-sm text-muted">
+            {settings.pending.demoCode
+              ? <>Sample code for {settings.pending.address} is <code>{settings.pending.demoCode}</code>.</>
+              : <>Enter the code sent to {settings.pending.address}.</>}
+          </p>
           <Input
             aria-label="Forwarding confirmation code"
             placeholder="Confirmation code"

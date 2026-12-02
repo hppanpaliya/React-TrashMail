@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Rss } from "lucide-react";
 import api, { isCanceled, serviceUrl } from "../../api";
+import { useAuth } from "../../context/AuthContext";
 import { useSnackbar } from "../../context/SnackbarContext";
 import { copyText } from "../../utils/clipboard";
 import Button from "../ui/Button";
@@ -15,6 +16,7 @@ const labels = { pairing: "Pairing code", watch: "Paired watch", rss: "Private R
 
 const InboxAccessDialog = ({ onClose, emailId }) => {
   const showSnackbar = useSnackbar();
+  const demo = useAuth()?.demo;
   const [grants, setGrants] = useState(null);
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -81,13 +83,16 @@ const InboxAccessDialog = ({ onClose, emailId }) => {
           <div className="flex flex-col gap-2 rounded-lg border border-hairline p-3">
             {pairingUrl && <>
               <MailQrCode value={pairingUrl} label="Watch pairing QR code" />
-              <a href={pairingUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline">Open Watch pairing link</a>
+              <a href={pairingUrl} target={demo ? undefined : "_blank"} rel="noreferrer" className="break-all text-accent underline">Open Watch pairing link</a>
             </>}
             <Input label={created.code ? "One-time pairing code" : "Private RSS URL"} readOnly value={secret} onFocus={(event) => event.target.select()} />
-            <p>{created.code ? "Open the pairing link or enter the code on your watch within 10 minutes." : "Anyone with this URL can read the feed until it expires or you revoke it."}</p>
+            <p>{created.code
+              ? demo ? "Open the pairing link in this tab within 10 minutes." : "Open the pairing link or enter the code on your watch within 10 minutes."
+              : demo ? "This sample feed contains fixture messages." : "Anyone with this URL can read the feed until it expires or you revoke it."}</p>
             <div className="flex flex-wrap gap-2">
               {pairingUrl && <Button size="sm" onClick={() => copy(pairingUrl)}>Copy pairing link</Button>}
               {pairingUrl && <ShareButton label="Share pairing link" size="sm" data={{ url: pairingUrl }} />}
+              {demo && !created.code && <a href={secret} download="sample-feed.xml" className="self-center text-accent underline">Download sample RSS feed</a>}
               <Button size="sm" onClick={() => copy(secret)}>{created.code ? "Copy code" : "Copy RSS URL"}</Button>
             </div>
           </div>

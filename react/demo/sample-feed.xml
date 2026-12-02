@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>JSMails demo inbox</title>
+    <description>Fictional message subjects and senders from the browser demo.</description>
+    <link>https://demo.example/</link>
+    <item>
+      <title>Your Juniper Coffee receipt</title>
+      <description>Juniper Coffee &lt;orders@juniper.example&gt;</description>
+      <guid isPermaLink="false">jsmails-demo-coffee-receipt</guid>
+    </item>
+    <item>
+      <title>Saturday studio arrival</title>
+      <description>Mira at Paper Street &lt;mira@paperstreet.example&gt;</description>
+      <guid isPermaLink="false">jsmails-demo-studio-arrival</guid>
+    </item>
+  </channel>
+</rss>

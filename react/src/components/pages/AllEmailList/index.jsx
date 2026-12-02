@@ -21,7 +21,7 @@ const AllEmailList = () => {
   const [error, setError] = useState(null);
   const [emailToDelete, setEmailToDelete] = useState(null);
   const [openModal, setOpenModal] = useState(false);
-  const { token } = useAuth();
+  const { token, demo } = useAuth();
   const showSnackbar = useSnackbar();
 
   const { searchTerm, setSearchTerm, debouncedSearch, filterRead, setFilterRead, sortBy, setSortBy, page, setPage, applyView, linkProps } =
@@ -42,7 +42,7 @@ const AllEmailList = () => {
   }, [emailData]);
 
   const unreadCount = emailData.filter((email) => !email.readStatus).length;
-  useUnreadTitle(unreadCount);
+  useUnreadTitle(unreadCount, demo ? "JSMails demo" : undefined);
 
   // Query signature: a query change while on page > 1 resets the page first
   // and skips the fetch for the stale page, so exactly one request fires.
@@ -204,13 +204,13 @@ const AllEmailList = () => {
                 href={address ? `${inboxPath(address)}/${email._id}` : undefined}
                 linkProps={linkProps}
                 recipient={address}
-                onDelete={() => confirmDeleteEmail(email)}
+                onDelete={email.mailboxRole === "reader" ? undefined : () => confirmDeleteEmail(email)}
               />
             );
           })}
         </ul>
       ) : (
-        <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} />
+        <NoEmailDisplay loading={loading} waiting={!hasActiveQuery} demo={demo} />
       )}
 
       {!loading && !error && <Pagination page={page} totalPages={totalPages} onChange={handlePageChange} className="mb-6 mt-8" />}

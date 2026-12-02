@@ -1,5 +1,6 @@
 import { useState } from "react";
 import api, { serviceUrl } from "../../api";
+import { useAuth } from "../../context/AuthContext";
 import { useSnackbar } from "../../context/SnackbarContext";
 import { copyText } from "../../utils/clipboard";
 import Button from "../ui/Button";
@@ -14,6 +15,7 @@ function OpenQrCodeDialog({ onClose, value, title }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const showSnackbar = useSnackbar();
+  const demo = useAuth()?.demo;
 
   const createPairing = async () => {
     if (busy) return;
@@ -42,8 +44,8 @@ function OpenQrCodeDialog({ onClose, value, title }) {
             {busy && <p role="status">Creating pairing link…</p>}
             {error && <p role="alert">Could not create a pairing link.</p>}
             {pairing && <>
-              <a href={pairing.url} rel="noreferrer" target="_blank" className="break-all text-xs text-accent underline">{pairing.url}</a>
-              <p className="text-center text-xs text-muted">Scan or open this link and tap Pair watch. One use, valid until {new Date(pairing.expiresAt).toLocaleTimeString()}.</p>
+              <a href={pairing.url} rel="noreferrer" target={demo ? undefined : "_blank"} className="break-all text-xs text-accent underline">{pairing.url}</a>
+              <p className="text-center text-xs text-muted">{demo ? "Open this link in this tab" : "Scan or open this link"} and tap Pair watch. One use, valid until {new Date(pairing.expiresAt).toLocaleTimeString()}.</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button size="sm" onClick={async () => {
                   const copied = await copyText(pairing.url);

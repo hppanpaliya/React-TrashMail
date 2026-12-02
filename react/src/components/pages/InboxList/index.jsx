@@ -75,8 +75,8 @@ const EmailList = () => {
 
   // Track this inbox as recently visited.
   useEffect(() => {
-    if (!demo) addRecentInbox(emailId);
-  }, [emailId, demo]);
+    addRecentInbox(emailId);
+  }, [emailId]);
 
   // Unread badge in the document title, driven by fetched data + SSE.
   const unreadCount = emailData.filter((email) => !email.readStatus).length;
@@ -278,7 +278,7 @@ const EmailList = () => {
         <h1 className="min-w-0 break-all font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
           <bdi dir="ltr">{emailId}</bdi>
         </h1>
-        {!demo && <div className="flex flex-wrap items-center gap-0.5">
+        <div className="flex flex-wrap items-center gap-0.5">
           <IconButton label={t("Copy address")} size="sm" onClick={handleCopyAddress}>
             <Copy />
           </IconButton>
@@ -291,7 +291,7 @@ const EmailList = () => {
           {canManage && <IconButton label={t("Webhook settings")} size="sm" onClick={() => setOpenWebhookDialog(true)}>
             <Webhook />
           </IconButton>}
-          {canManage && <IconButton label={t("Open watch view")} size="sm" onClick={() => navigate(watchPath(emailId))}>
+          {(demo ? canRead : canManage) && <IconButton label={t("Open watch view")} size="sm" onClick={() => navigate(watchPath(emailId))}>
             <Watch />
           </IconButton>}
           {canManage && <InboxAccessButton key={emailId} emailId={emailId} />}
@@ -308,7 +308,7 @@ const EmailList = () => {
           {canManage && <IconButton label={t("Delete all emails")} size="sm" tone="danger" disabled={totalCount === 0} onClick={() => setOpenDeleteAllModal(true)}>
             <Trash2 />
           </IconButton>}
-        </div>}
+        </div>
       </div>
 
       <EmailListControls
@@ -338,7 +338,7 @@ const EmailList = () => {
         </form>
       </EmailListControls>
 
-      {!demo && canRead && selectedIds.length > 0 && (
+      {canRead && selectedIds.length > 0 && (
         <div className="my-3 flex flex-wrap items-center gap-2" role="group" aria-label="Selected messages">
           <span className="text-sm text-muted" role="status">{selectedIds.length} of {MAX_EXPORT_SELECTION} selected</span>
           <Button size="sm" variant="outline" disabled={exporting} onClick={() => void handleExport(selectedIds)}>Export selected as mbox</Button>
@@ -358,8 +358,8 @@ const EmailList = () => {
               email={email}
               href={`${inboxPath(emailId)}/${email._id}`}
               linkProps={linkProps}
-              onDelete={!demo && canManage ? () => confirmDeleteEmail(email) : undefined}
-              selection={!demo && canRead ? {
+              onDelete={canManage ? () => confirmDeleteEmail(email) : undefined}
+              selection={canRead ? {
                 checked: selectedIds.includes(email._id),
                 disabled: exporting || (selectedIds.length >= MAX_EXPORT_SELECTION && !selectedIds.includes(email._id)),
                 onChange: () => toggleSelected(email._id),
@@ -401,10 +401,8 @@ const EmailList = () => {
         onCancel={() => setOpenDeleteAllModal(false)}
       />
 
-      {!demo && <>
-        <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={emailId} />
-        <WebhookDialog open={openWebhookDialog} onClose={() => setOpenWebhookDialog(false)} emailId={emailId} />
-      </>}
+      <QrCodeDialog open={openQrDialog} onClose={() => setOpenQrDialog(false)} value={emailId} />
+      <WebhookDialog open={openWebhookDialog} onClose={() => setOpenWebhookDialog(false)} emailId={emailId} />
     </div>
   );
 };

@@ -46,6 +46,68 @@
       "name": "Empty inbox",
       "address": "empty@demo.example",
       "messages": []
+    },
+    {
+      "name": "Delivery examples",
+      "address": "studio+classes@demo.example",
+      "messages": [
+        {
+          "_id": "spring-bcc",
+          "subject": "Your verification code is 483721",
+          "sender": "Paper Street Studio",
+          "senderAddress": "studio@paperstreet.example",
+          "receivedHoursAgo": 3,
+          "visibleTo": [],
+          "text": "Enter verification code 483721 to confirm your sample workshop registration."
+        },
+        {
+          "_id": "long-recipient",
+          "subject": "Spring workshop coordination",
+          "sender": "Mira at Paper Street",
+          "senderAddress": "mira@paperstreet.example",
+          "receivedHoursAgo": 25,
+          "visibleTo": ["spring-workshop-registration-and-logistics@paperstreet.example", "studio+classes@demo.example"],
+          "text": "The updated schedule is ready for everyone coordinating the spring workshop."
+        }
+      ]
+    },
+    {
+      "name": "Private mailbox owner",
+      "address": "private-00000000000000000000000000000001@demo.example",
+      "role": "owner",
+      "expiresInDays": 30,
+      "messages": [
+        {
+          "_id": "studio-reply",
+          "subject": "Can you confirm the setup time?",
+          "sender": "Mira at Paper Street",
+          "senderAddress": "mira@paperstreet.example",
+          "receivedHoursAgo": 4,
+          "replyEligible": true,
+          "text": "Could you confirm whether our setup starts at 9:00 or 9:30? Thanks, Mira"
+        }
+      ]
+    },
+    {
+      "name": "Shared private mailbox",
+      "address": "private-00000000000000000000000000000002@demo.example",
+      "role": "reader",
+      "messages": [
+        {
+          "_id": "shared-checklist",
+          "subject": "Shared studio checklist",
+          "sender": "Sam at Paper Street",
+          "senderAddress": "sam@paperstreet.example",
+          "receivedHoursAgo": 8,
+          "labels": ["Planning"],
+          "text": "Check the paper stock, set out drying racks, and rotate the sign at the entrance."
+        }
+      ]
+    },
+    {
+      "name": "Unavailable private mailbox",
+      "address": "private-00000000000000000000000000000003@demo.example",
+      "messages": []
     }
   ]
 }

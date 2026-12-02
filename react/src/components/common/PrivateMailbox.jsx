@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { isCanceled } from "../../api";
+import { useAuth } from "../../context/AuthContext";
 import { inboxPath } from "../../utils/routes";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
@@ -82,6 +83,7 @@ export function PrivateMailboxes({ domain }) {
 }
 
 function ReaderSettings({ address }) {
+  const demo = useAuth()?.demo;
   const path = `${apiPath}/${encodeURIComponent(address)}`;
   const [mailbox, setMailbox] = useState(null);
   const [username, setUsername] = useState("");
@@ -139,7 +141,7 @@ function ReaderSettings({ address }) {
           >
             <Input
               aria-label="Reader username"
-              placeholder="Username"
+              placeholder={demo ? "samdemo or alexdemo" : "Username"}
               required
               minLength={3}
               maxLength={30}
