@@ -75,3 +75,9 @@ On macOS, the Playwright WebKit run disables service worker registration because
 These browser captures use synthetic mail delivered over local SMTP. The Watch reader runs with JavaScript disabled.
 
 [Desktop All Mail](screenshots/all-mail.png) · [Phone message reader](screenshots/mobile-reader.png) · [Watch message reader](screenshots/watch.png)
+
+### Save a test message
+
+Open **Settings → Test tools** and preview an .eml file up to 1 MB. Select **Save to my test inbox** to keep the sanitized preview. **My test inbox** lists your saved messages so you can reopen or delete them. The same file is saved only once while it remains in your inbox.
+
+Your test inbox holds up to ten messages for seven days per message. It has no SMTP address, and saved imports do not trigger delivery, forwarding, rules, webhooks, or notifications. The stored preview keeps the body and attachment names and counts. JSMails discards the uploaded source and attachment files.

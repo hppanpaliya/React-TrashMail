@@ -1,6 +1,7 @@
 const cron = require("node-cron");
 const { getOldEmails, deleteEmailAndAttachments } = require("../controllers/emailController");
 const config = require("../config");
+const { pruneExpiredTestMessages } = require("./testInboxService");
 const settingsService = require("./settingsService");
 
 function setupCronJobs() {
@@ -8,6 +9,7 @@ function setupCronJobs() {
     "0 2 * * *",
     async () => {
       console.log("Running a daily check for old emails and attachments...");
+      await pruneExpiredTestMessages().catch((error) => console.error("Test inbox cleanup failed:", error));
       try {
         const oldEmails = (await getOldEmails(await settingsService.getEffectiveRetentionDays())) || [];
         let deleted = 0;

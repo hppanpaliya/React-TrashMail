@@ -35,6 +35,7 @@ async function connectWithRetry(retries = 5, delay = 5000) {
         if (config.imapEnabled) {
           await db.collection("privateMailboxes").createIndex({ "imapCredential.id": 1 }, { unique: true, sparse: true });
         }
+        await db.collection("testInboxes").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
       } catch (indexErr) {
         console.error("Warning: could not create emails indexes:", indexErr.message);
       }
